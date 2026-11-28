@@ -61,7 +61,7 @@ describe("styles.css cascade order", () => {
       '.collapse-btn .stacked-collapse,\n  .collapse-btn[aria-pressed="true"] .stacked-expand',
     );
     const toolbar = css.indexOf(
-      ".toolbar-actions .collapse-btn .stacked-collapse",
+      '.toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse',
     );
     assert.ok(base >= 0, "base stacked collapse missing");
     assert.ok(toolbar >= 0, "toolbar-actions stacked collapse missing");
