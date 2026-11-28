@@ -12,6 +12,10 @@ const root = path.resolve(
   "../..",
 );
 
+/** Critical-path entry budgets (HTTP/2 + content-hashed cache). */
+const APP_ENTRY_MAX_RAW_BYTES = 300 * 1024;
+const APP_ENTRY_MAX_BROTLI_BYTES = 100 * 1024;
+
 function run(cmd, args, opts = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
@@ -211,14 +215,20 @@ describe("production build invariants", { timeout: 180_000 }, () => {
         jsBundle,
         /allow-same-origin allow-popups allow-modals/,
       );
-      const gz = gunzipSync(
-        await fs.readFile(path.join(dist, `${appFile}.gz`)),
-      );
-      const br = brotliDecompressSync(
-        await fs.readFile(path.join(dist, `${appFile}.br`)),
-      );
+      const gzBytes = await fs.readFile(path.join(dist, `${appFile}.gz`));
+      const brBytes = await fs.readFile(path.join(dist, `${appFile}.br`));
+      const gz = gunzipSync(gzBytes);
+      const br = brotliDecompressSync(brBytes);
       assert.deepEqual(gz, original);
       assert.deepEqual(br, original);
+      assert.ok(
+        original.byteLength <= APP_ENTRY_MAX_RAW_BYTES,
+        `${appFile} raw ${original.byteLength} exceeds ${APP_ENTRY_MAX_RAW_BYTES} byte budget`,
+      );
+      assert.ok(
+        brBytes.byteLength <= APP_ENTRY_MAX_BROTLI_BYTES,
+        `${appFile} brotli ${brBytes.byteLength} exceeds ${APP_ENTRY_MAX_BROTLI_BYTES} byte budget`,
+      );
 
       // Source icons must be untouched by the build
       const icon = await fs.readFile(
