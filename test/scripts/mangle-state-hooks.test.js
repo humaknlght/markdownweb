@@ -110,8 +110,13 @@ describe("mangle-state-hooks", () => {
     const joined = result.outputFiles.map((f) => f.text).join("\n");
     assert.match(
       joined,
-      /allow-same-origin allow-popups allow-modals/,
+      /allow-same-origin allow-modals/,
       "PRINT_FRAME_SANDBOX must survive mangler + bundle",
+    );
+    assert.doesNotMatch(
+      joined,
+      /allow-popups/,
+      "print/preview frames must not regain allow-popups",
     );
   });
 

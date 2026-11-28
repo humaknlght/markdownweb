@@ -206,7 +206,11 @@ describe("production build invariants", { timeout: 180_000 }, () => {
             .map((f) => fs.readFile(path.join(dist, f), "utf8")),
         )
       ).join("\n");
-      assert.match(jsBundle, /allow-same-origin allow-popups allow-modals/);
+      assert.match(jsBundle, /allow-same-origin allow-modals/);
+      assert.doesNotMatch(
+        jsBundle,
+        /allow-same-origin allow-popups allow-modals/,
+      );
       const gz = gunzipSync(
         await fs.readFile(path.join(dist, `${appFile}.gz`)),
       );

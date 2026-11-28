@@ -4,6 +4,8 @@ import { JSDOM } from "jsdom";
 import {
   applyLinkTargetAttributes,
   isSameDocumentHref,
+  openSafeExternalUrl,
+  safeExternalUrl,
   shouldOpenLinkInNewTab,
 } from "../../src/lib/link-targets.js";
 import { renderMarkdownHtml } from "../helpers/render.js";
@@ -38,6 +40,57 @@ describe("isSameDocumentHref / shouldOpenLinkInNewTab", () => {
     assert.equal(shouldOpenLinkInNewTab(""), false);
     assert.equal(shouldOpenLinkInNewTab(null), false);
     assert.equal(shouldOpenLinkInNewTab(undefined), false);
+  });
+});
+
+describe("safeExternalUrl / openSafeExternalUrl", () => {
+  const base = "https://markdown.example/app/";
+
+  it("allowlists http(s), mailto, and tel after resolving against the base", () => {
+    assert.equal(
+      safeExternalUrl("https://cnn.com/path", base),
+      "https://cnn.com/path",
+    );
+    assert.equal(
+      safeExternalUrl("/privacy.html", base),
+      "https://markdown.example/privacy.html",
+    );
+    assert.equal(safeExternalUrl("mailto:a@b.com", base), "mailto:a@b.com");
+    assert.equal(safeExternalUrl("tel:+1555", base), "tel:+1555");
+  });
+
+  it("rejects hash links and unsafe schemes", () => {
+    assert.equal(safeExternalUrl("#fn-1", base), null);
+    assert.equal(safeExternalUrl("javascript:alert(1)", base), null);
+    assert.equal(safeExternalUrl("data:text/html,hi", base), null);
+    assert.equal(safeExternalUrl("file:///etc/passwd", base), null);
+  });
+
+  it("opens allowlisted urls via window.open with noopener", () => {
+    const dom = new JSDOM("<!DOCTYPE html>", {
+      url: "https://markdown.example/app/",
+    });
+    const { window } = dom;
+    /** @type {unknown[][]} */
+    const calls = [];
+    const opened = { opener: {} };
+    window.open = (url, target, features) => {
+      calls.push([url, target, features]);
+      return /** @type {any} */ (opened);
+    };
+    const previousWindow = globalThis.window;
+    globalThis.window = /** @type {any} */ (window);
+    try {
+      assert.equal(openSafeExternalUrl("https://example.com", base), true);
+      assert.equal(opened.opener, null);
+      assert.equal(openSafeExternalUrl("#fn-1", base), false);
+      assert.equal(openSafeExternalUrl("javascript:alert(1)", base), false);
+      assert.deepEqual(calls, [
+        ["https://example.com/", "_blank", "noopener,noreferrer"],
+      ]);
+    } finally {
+      globalThis.window = previousWindow;
+    }
   });
 });
 

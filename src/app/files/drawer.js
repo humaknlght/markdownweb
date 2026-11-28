@@ -102,6 +102,8 @@ export function setFilesDrawerOpen(
     document.body.classList.remove("files-drawer-dragging");
     if (!preserveDragWidth) clearRule(FILES_DRAWER_WIDTH_SELECTOR);
   }
+  // Preview iframe cannot see parent `.panes *` touch-action; mirror classes.
+  hooks.syncPreviewFrameDrawerGesture?.();
   if (persist) {
     try {
       localStorage.setItem(
@@ -154,6 +156,7 @@ export function onDrawerCloseDragPointerMove(e) {
     }
     state.drawerCloseDrag.active = true;
     document.body.classList.add("files-drawer-dragging");
+    hooks.syncPreviewFrameDrawerGesture?.();
     try {
       panes.setPointerCapture(e.pointerId);
     } catch {
@@ -181,6 +184,7 @@ export function finishDrawerCloseDrag(e, { cancelled = false } = {}) {
 
   if (!filesDrawer || !active || cancelled) {
     document.body.classList.remove("files-drawer-dragging");
+    hooks.syncPreviewFrameDrawerGesture?.();
     clearRule(FILES_DRAWER_WIDTH_SELECTOR);
     return;
   }
@@ -191,6 +195,7 @@ export function finishDrawerCloseDrag(e, { cancelled = false } = {}) {
   // Re-enable transitions while still at the dragged width, then settle.
   setRule(FILES_DRAWER_WIDTH_SELECTOR, { width: `${currentWidth}px` });
   document.body.classList.remove("files-drawer-dragging");
+  hooks.syncPreviewFrameDrawerGesture?.();
   void filesDrawer.offsetWidth;
 
   if (shouldClose) {

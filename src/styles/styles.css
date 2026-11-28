@@ -4005,6 +4005,20 @@ html[data-theme] .preview .markdown-frontmatter-error {
     user-select: none;
   }
 
+  /* Parent `.panes *` cannot style inside the sandboxed preview document.
+     Classes are mirrored onto html.md-preview-frame by JS (CSS only — no
+     sandbox/CSP change). */
+  html.md-preview-frame.files-drawer-open,
+  html.md-preview-frame.files-drawer-open * {
+    touch-action: pan-y;
+  }
+
+  html.md-preview-frame.files-drawer-dragging,
+  html.md-preview-frame.files-drawer-dragging * {
+    touch-action: none;
+    user-select: none;
+  }
+
   .files-drawer {
     position: relative;
     inset: auto;

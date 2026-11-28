@@ -68,7 +68,24 @@ export function buildPreviewFrameCsp(
   const originSrc = previewFrameOriginSrc(origin);
   const withOrigin = originSrc ? ` ${originSrc}` : "";
 
-  return `default-src 'none';script-src 'none';style-src 'self' 'unsafe-inline'${withOrigin};img-src 'self' data: blob:${withOrigin};media-src 'self' data: blob:${withOrigin};font-src https://cdn.jsdelivr.net;base-uri 'none';form-action 'none'`;
+  // Explicit denials (even where default-src applies) keep the threat model
+  // readable and survive browsers that treat some fetch directives oddly.
+  return [
+    "default-src 'none'",
+    "script-src 'none'",
+    `style-src 'self' 'unsafe-inline'${withOrigin}`,
+    `img-src 'self' data: blob:${withOrigin}`,
+    `media-src 'self' data: blob:${withOrigin}`,
+    "font-src https://cdn.jsdelivr.net",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-src 'none'",
+    "worker-src 'none'",
+    "connect-src 'none'",
+    "child-src 'none'",
+    "manifest-src 'none'",
+  ].join(";");
 }
 
 /** Stable CSP string without an embedder origin (unit / string compares). */
@@ -77,8 +94,9 @@ export const PREVIEW_FRAME_CSP = buildPreviewFrameCsp("");
 /**
  * Preview iframe sandbox tokens. Omits `allow-scripts` so rendered Markdown
  * cannot run JS; `allow-same-origin` lets the parent write/measure the frame.
+ * Omits `allow-popups` — leaving links are opened from the parent bridge.
  */
-export const PREVIEW_FRAME_SANDBOX = "allow-same-origin allow-popups";
+export const PREVIEW_FRAME_SANDBOX = "allow-same-origin";
 
 /**
  * Mermaid zoom stage iframe: same-origin so the parent can write/measure the
@@ -90,8 +108,7 @@ export const MERMAID_ZOOM_FRAME_SANDBOX = "allow-same-origin";
  * PDF print iframe: same as preview, plus `allow-modals` so `window.print()`
  * is not blocked by the sandbox (HTML `allow-modals` covers print dialogs).
  */
-export const PRINT_FRAME_SANDBOX =
-  "allow-same-origin allow-popups allow-modals";
+export const PRINT_FRAME_SANDBOX = "allow-same-origin allow-modals";
 
 /** Delay before the preview loading spinner becomes visible. */
 export const RENDER_LOADING_DELAY_MS = 700;
