@@ -33,7 +33,7 @@ CI runs the full suite on every pull request. Locally:
 
 ```bash
 npm test                 # unit + script checks (also on pre-commit)
-npx playwright install chromium   # once, for e2e
+npx playwright install chromium   # once, for e2e (CI); local e2e uses Chrome Beta
 npm run test:e2e
 npm run test:build       # production build invariants (slower)
 npm run test:all         # everything CI runs
