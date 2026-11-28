@@ -1,5 +1,6 @@
 import { hooks } from "./hooks.js";
 import { applyPwaDisplayAttrs } from "./pwa-display-attrs.js";
+import { planUpdateReload, resolveWaitingServiceWorker } from "./pwa-update.js";
 import {
   installBtn,
   isStandaloneDisplay,
@@ -9,6 +10,10 @@ import {
 } from "./state.js";
 
 export { applyPwaDisplayAttrs } from "./pwa-display-attrs.js";
+export {
+  planUpdateReload,
+  resolveWaitingServiceWorker,
+} from "./pwa-update.js";
 
 export function resolveServiceWorkerUrl() {
   try {
@@ -37,10 +42,17 @@ export function registerServiceWorker() {
     if (waitingForUpdateReload) window.location.reload();
   });
 
-  const activateWaiting = (worker) => {
-    if (!worker) return;
+  const activateWaiting = (worker, registration) => {
+    // Install already calls skipWaiting(), so by Reload time the captured
+    // worker is often active and controllerchange already fired. Posting
+    // SKIP_WAITING then would no-op with no reload — fall back to reload.
+    const plan = planUpdateReload(worker, registration?.waiting);
     waitingForUpdateReload = true;
-    worker.postMessage("SKIP_WAITING");
+    if (plan.mode === "skip-waiting") {
+      plan.waiting.postMessage("SKIP_WAITING");
+      return;
+    }
+    window.location.reload();
   };
 
   const watchRegistration = (registration) => {
@@ -50,12 +62,12 @@ export function registerServiceWorker() {
       // Hashed → stable sw.js (or any script-URL change): activate immediately so
       // users are not stuck on a deleted sw.<hash>.js with only a tiny toast.
       if (activeUrl && activeUrl !== desiredSwUrl) {
-        activateWaiting(worker);
+        activateWaiting(worker, registration);
         return;
       }
       if (!updateToast || !navigator.serviceWorker.controller) return;
       updateToast.hidden = false;
-      updateReloadBtn.onclick = () => activateWaiting(worker);
+      updateReloadBtn.onclick = () => activateWaiting(worker, registration);
     };
 
     const tracked = new WeakSet();
@@ -173,6 +185,8 @@ export function setupPwa() {
 }
 
 hooks.resolveServiceWorkerUrl = resolveServiceWorkerUrl;
+hooks.resolveWaitingServiceWorker = resolveWaitingServiceWorker;
+hooks.planUpdateReload = planUpdateReload;
 hooks.registerServiceWorker = registerServiceWorker;
 hooks.applyPwaDisplayAttrs = applyPwaDisplayAttrs;
 hooks.syncPwaDisplayAttrs = syncPwaDisplayAttrs;
