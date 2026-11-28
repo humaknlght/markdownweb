@@ -3965,8 +3965,9 @@ html[data-theme] .preview .markdown-frontmatter-error {
     display: none;
   }
 
-  /* After base stacked glyphs so overflow-menu sizing does not precede weaker selectors. */
-  .toolbar-actions .collapse-btn .stacked-collapse,
+  /* Size only the visible glyph. Matching .stacked-collapse unconditionally would
+     tie specificity with the pressed hide rule above and re-show both arrows. */
+  .toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse,
   .toolbar-actions .collapse-btn[aria-pressed="true"] .stacked-expand {
     display: inline-flex;
     align-items: center;
