@@ -108,6 +108,8 @@ export {
   applyLinkTargetAttributes,
   installMarkdownLinkHooks,
   isSameDocumentHref,
+  openSafeExternalUrl,
+  safeExternalUrl,
   shouldOpenLinkInNewTab,
 } from "../lib/link-targets.js";
 export {

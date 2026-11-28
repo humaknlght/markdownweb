@@ -1,6 +1,6 @@
 import { TEXT_FILE_RE } from "../constants.js";
 import { hooks } from "../hooks.js";
-import { dropOverlay, fileInput, state } from "../state.js";
+import { dropOverlay, fileInput, previewFrame, state } from "../state.js";
 import { openWithPicker, readTextFileMeta } from "../vendor-deps.js";
 
 export function loadExternalLocalFile({
@@ -125,41 +125,63 @@ export function isFileDrag(e) {
   return Array.from(e.dataTransfer?.types || []).includes("Files");
 }
 
+// Shared across parent window + preview iframe: drag events do not cross the
+// frame boundary, so both documents must drive the same overlay depth.
+let fileDragDepth = 0;
+/** @type {WeakSet<EventTarget>} */
+const fileDropTargets = new WeakSet();
+
+function resetFileDrag() {
+  fileDragDepth = 0;
+  if (dropOverlay) dropOverlay.hidden = true;
+}
+
+function onFileDragEnter(e) {
+  if (!isFileDrag(e)) return;
+  e.preventDefault();
+  fileDragDepth += 1;
+  if (dropOverlay) dropOverlay.hidden = false;
+}
+
+function onFileDragOver(e) {
+  if (!isFileDrag(e)) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+}
+
+function onFileDragLeave(e) {
+  if (!isFileDrag(e)) return;
+  fileDragDepth -= 1;
+  if (fileDragDepth <= 0) resetFileDrag();
+}
+
+function onFileDrop(e) {
+  if (!isFileDrag(e)) return;
+  e.preventDefault();
+  resetFileDrag();
+  void handleDrop(e.dataTransfer);
+}
+
+/**
+ * Attach file-drop listeners to a window or document.
+ * Parent listeners never see drags over the sandboxed preview iframe, so the
+ * preview document must be bound separately (see preview-frame input bridge).
+ * @param {EventTarget | null | undefined} target
+ */
+export function bindFileDropTarget(target) {
+  if (!target || fileDropTargets.has(target)) return;
+  fileDropTargets.add(target);
+  target.addEventListener("dragenter", onFileDragEnter);
+  target.addEventListener("dragover", onFileDragOver);
+  target.addEventListener("dragleave", onFileDragLeave);
+  target.addEventListener("drop", onFileDrop);
+}
+
 export function setupDragAndDrop() {
-  // dragenter/dragleave also fire when crossing child elements, so count depth
-  // instead of hiding the overlay on the first dragleave.
-  let depth = 0;
-
-  const reset = () => {
-    depth = 0;
-    dropOverlay.hidden = true;
-  };
-
-  window.addEventListener("dragenter", (e) => {
-    if (!isFileDrag(e)) return;
-    e.preventDefault();
-    depth += 1;
-    dropOverlay.hidden = false;
-  });
-
-  window.addEventListener("dragover", (e) => {
-    if (!isFileDrag(e)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
-  });
-
-  window.addEventListener("dragleave", (e) => {
-    if (!isFileDrag(e)) return;
-    depth -= 1;
-    if (depth <= 0) reset();
-  });
-
-  window.addEventListener("drop", (e) => {
-    if (!isFileDrag(e)) return;
-    e.preventDefault();
-    reset();
-    void handleDrop(e.dataTransfer);
-  });
+  bindFileDropTarget(window);
+  // Preview frame is created before this runs; bind its document too in case
+  // the input bridge ran before these handlers existed.
+  bindFileDropTarget(previewFrame?.contentDocument);
 }
 
 /**
@@ -198,4 +220,5 @@ hooks.openLaunchedFile = openLaunchedFile;
 hooks.setupFileHandling = setupFileHandling;
 hooks.isFileDrag = isFileDrag;
 hooks.setupDragAndDrop = setupDragAndDrop;
+hooks.bindFileDropTarget = bindFileDropTarget;
 hooks.handleDrop = handleDrop;

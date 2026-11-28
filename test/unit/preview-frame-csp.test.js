@@ -9,18 +9,16 @@ import {
 } from "../../src/app/constants.js";
 
 describe("preview / print frame sandbox", () => {
-  it("shares the same base tokens and never enables scripts", () => {
-    expectSandboxTokens(PREVIEW_FRAME_SANDBOX, [
-      "allow-popups",
-      "allow-same-origin",
-    ]);
+  it("never enables scripts or popups; print adds modals only", () => {
+    expectSandboxTokens(PREVIEW_FRAME_SANDBOX, ["allow-same-origin"]);
     expectSandboxTokens(PRINT_FRAME_SANDBOX, [
       "allow-modals",
-      "allow-popups",
       "allow-same-origin",
     ]);
     assert.doesNotMatch(PREVIEW_FRAME_SANDBOX, /\ballow-scripts\b/);
+    assert.doesNotMatch(PREVIEW_FRAME_SANDBOX, /\ballow-popups\b/);
     assert.doesNotMatch(PRINT_FRAME_SANDBOX, /\ballow-scripts\b/);
+    assert.doesNotMatch(PRINT_FRAME_SANDBOX, /\ballow-popups\b/);
   });
 });
 
@@ -32,21 +30,33 @@ function expectSandboxTokens(sandbox, expected) {
   assert.equal(sandbox.split(/\s+/).sort().join(" "), expected.join(" "));
 }
 
+/** Full preview CSP directive list (keeps explicit denials in the threat model). */
+function previewCspDirectives(originSrc = "") {
+  const withOrigin = originSrc ? ` ${originSrc}` : "";
+  return [
+    "default-src 'none'",
+    "script-src 'none'",
+    `style-src 'self' 'unsafe-inline'${withOrigin}`,
+    `img-src 'self' data: blob:${withOrigin}`,
+    `media-src 'self' data: blob:${withOrigin}`,
+    "font-src https://cdn.jsdelivr.net",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-src 'none'",
+    "worker-src 'none'",
+    "connect-src 'none'",
+    "child-src 'none'",
+    "manifest-src 'none'",
+  ];
+}
+
 describe("preview frame CSP", () => {
   it("whitelists the embedder origin so Firefox about:blank 'self' can load CSS", () => {
     const origin = "https://markdown.ericperret.org";
     assert.equal(
       buildPreviewFrameCsp(origin),
-      [
-        "default-src 'none'",
-        "script-src 'none'",
-        `style-src 'self' 'unsafe-inline' ${origin}`,
-        `img-src 'self' data: blob: ${origin}`,
-        `media-src 'self' data: blob: ${origin}`,
-        "font-src https://cdn.jsdelivr.net",
-        "base-uri 'none'",
-        "form-action 'none'",
-      ].join(";"),
+      previewCspDirectives(origin).join(";"),
     );
   });
 
@@ -55,18 +65,14 @@ describe("preview frame CSP", () => {
     assert.equal(previewFrameOriginSrc("null"), "");
     assert.equal(previewFrameOriginSrc("file://"), "");
     assert.equal(buildPreviewFrameCsp(""), PREVIEW_FRAME_CSP);
-    assert.equal(
-      PREVIEW_FRAME_CSP,
-      [
-        "default-src 'none'",
-        "script-src 'none'",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
-        "media-src 'self' data: blob:",
-        "font-src https://cdn.jsdelivr.net",
-        "base-uri 'none'",
-        "form-action 'none'",
-      ].join(";"),
-    );
+    assert.equal(PREVIEW_FRAME_CSP, previewCspDirectives().join(";"));
+  });
+
+  it("blocks scripts, networking, frames, and plugins", () => {
+    assert.match(PREVIEW_FRAME_CSP, /script-src 'none'/);
+    assert.match(PREVIEW_FRAME_CSP, /connect-src 'none'/);
+    assert.match(PREVIEW_FRAME_CSP, /frame-src 'none'/);
+    assert.match(PREVIEW_FRAME_CSP, /object-src 'none'/);
+    assert.match(PREVIEW_FRAME_CSP, /worker-src 'none'/);
   });
 });

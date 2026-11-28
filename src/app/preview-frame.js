@@ -14,6 +14,7 @@ import {
   setPreviewElement,
   state,
 } from "./state.js";
+import { isSameDocumentHref, openSafeExternalUrl } from "./vendor-deps.js";
 
 export {
   buildPreviewFrameCsp,
@@ -105,6 +106,24 @@ function syncPreviewFramePrintCss() {
 }
 
 /**
+ * Mirror drawer-open / drawer-dragging onto the preview root so touch-action
+ * rules inside the frame match the parent panes (selectors cannot pierce the
+ * iframe boundary).
+ */
+export function syncPreviewFrameDrawerGesture() {
+  const dst = previewFrame?.contentDocument?.documentElement;
+  if (!dst) return;
+  dst.classList.toggle(
+    "files-drawer-open",
+    document.body.classList.contains("files-drawer-open"),
+  );
+  dst.classList.toggle(
+    "files-drawer-dragging",
+    document.body.classList.contains("files-drawer-dragging"),
+  );
+}
+
+/**
  * Copy parent chrome attrs that preview CSS selectors depend on.
  */
 export function syncPreviewFrameChrome() {
@@ -118,6 +137,7 @@ export function syncPreviewFrameChrome() {
     if (value == null || value === "") delete dst.dataset[key];
     else dst.dataset[key] = value;
   }
+  syncPreviewFrameDrawerGesture();
   syncPreviewFrameZenCss();
   // Print must come after zen.css so equal-specificity print rules win in
   // @media print (zen tokens are not print-wrapped).
@@ -300,10 +320,58 @@ export function initPreviewFrame() {
 }
 
 /**
+ * Open leaving preview links from the parent window.
+ * Hash / empty hrefs stay in-frame; only allowlisted schemes are opened.
+ * @param {MouseEvent} e
+ */
+function handlePreviewLinkClick(e) {
+  if (e.defaultPrevented) return;
+  // Primary button only; modified clicks still go through the same safe opener.
+  if (typeof e.button === "number" && e.button !== 0) return;
+  const rawTarget = /** @type {Element | null} */ (e.target);
+  const anchor = rawTarget?.closest?.("a[href]");
+  if (!anchor) return;
+  const href = anchor.getAttribute("href");
+  if (isSameDocumentHref(href)) return;
+  // Cancel the frame navigation/popup attempt; open from the embedder instead.
+  e.preventDefault();
+  openSafeExternalUrl(href, window.location.href);
+}
+
+/**
+ * Re-dispatch a pointer event onto #preview-pane so parent listeners (present
+ * swipe on the pane, drawer dismiss on #panes via bubble) see iframe gestures.
+ *
+ * Security: copies pointer geometry only (no DOM, HTML, or URLs). Listeners are
+ * registered by the parent on this scriptless frame (`script-src 'none'`, sandbox
+ * without `allow-scripts`), so rendered Markdown cannot forge or hook these.
+ * @param {PointerEvent} e
+ * @param {string} type
+ */
+function forwardPreviewPointer(e, type) {
+  if (!previewPane) return;
+  previewPane.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      button: e.button,
+      buttons: e.buttons,
+      isPrimary: e.isPrimary,
+    }),
+  );
+}
+
+/**
  * Parent listeners on #preview-pane do not see events inside the iframe.
- * Forward wheel so the pane still scrolls, re-fire present swipe pointers,
- * dismiss chrome menus on click (parent document click never fires here), and
- * route keyboard shortcuts (Cmd/Ctrl+O, etc.) through the parent handler.
+ * Forward wheel so the pane still scrolls, re-fire present swipe pointers and
+ * stacked drawer-dismiss moves, dismiss chrome menus on click (parent document
+ * click never fires here), route keyboard shortcuts (Cmd/Ctrl+O, etc.) through
+ * the parent handler, and bind file-drop so the drop overlay still appears over
+ * the preview.
  * @param {Document} doc
  */
 function bindPreviewFrameInputBridge(doc) {
@@ -317,11 +385,17 @@ function bindPreviewFrameInputBridge(doc) {
     hooks.handleAppKeydown?.(e);
   });
 
+  // File drags over this frame never reach window listeners on the parent.
+  hooks.bindFileDropTarget?.(doc);
+
   // Toolbar/format dropdowns listen for outside clicks on the parent document;
   // clicks in this frame never reach that listener, so menus would stick open.
-  doc.addEventListener("click", () => {
+  // External anchors also need the parent: sandbox omits allow-popups, so
+  // target=_blank cannot open from inside the frame.
+  doc.addEventListener("click", (e) => {
     hooks.closeOverflowMenu?.();
     hooks.closeFilesContextMenu?.();
+    handlePreviewLinkClick(e);
   });
 
   doc.addEventListener(
@@ -336,7 +410,7 @@ function bindPreviewFrameInputBridge(doc) {
     { passive: false },
   );
 
-  // Present-mode swipe handlers are registered on #preview-pane; mirror them.
+  // Present-mode swipe + drawer dismiss start/end on parent panes via bubble.
   for (const type of /** @type {const} */ ([
     "pointerdown",
     "pointerup",
@@ -345,29 +419,28 @@ function bindPreviewFrameInputBridge(doc) {
     doc.addEventListener(
       type,
       (e) => {
-        if (!previewPane) return;
-        // Deltas only matter for present swipe; keep the iframe event's client coords.
-        previewPane.dispatchEvent(
-          new PointerEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            pointerId: e.pointerId,
-            pointerType: e.pointerType,
-            clientX: e.clientX,
-            clientY: e.clientY,
-            button: e.button,
-            buttons: e.buttons,
-            isPrimary: e.isPrimary,
-          }),
-        );
+        forwardPreviewPointer(e, type);
       },
       { passive: true },
     );
   }
+
+  // Drawer dismiss also needs moves; parent setPointerCapture cannot retarget
+  // pointers that started inside this frame, so keep forwarding and lock scroll
+  // once the gesture is claimed.
+  doc.addEventListener(
+    "pointermove",
+    (e) => {
+      forwardPreviewPointer(e, "pointermove");
+      if (state.drawerCloseDrag?.active) e.preventDefault();
+    },
+    { passive: false },
+  );
 }
 
 hooks.initPreviewFrame = initPreviewFrame;
 hooks.syncPreviewFrameChrome = syncPreviewFrameChrome;
+hooks.syncPreviewFrameDrawerGesture = syncPreviewFrameDrawerGesture;
 hooks.measurePreviewFrameContentHeight = measurePreviewFrameContentHeight;
 hooks.syncPreviewFrameHeight = syncPreviewFrameHeight;
 hooks.schedulePreviewFrameHeight = schedulePreviewFrameHeight;

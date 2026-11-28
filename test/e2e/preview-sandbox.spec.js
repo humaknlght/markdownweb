@@ -24,9 +24,10 @@ test.describe("preview sandbox isolation", () => {
     });
 
     expect(meta.sandbox.split(/\s+/).sort().join(" ")).toBe(
-      "allow-popups allow-same-origin",
+      "allow-same-origin",
     );
     expect(meta.sandbox).not.toMatch(/\ballow-scripts\b/);
+    expect(meta.sandbox).not.toMatch(/\ballow-popups\b/);
     // Parent origin is listed explicitly so Firefox about:blank 'self' still
     // allows same-origin stylesheets (styles.*.css).
     expect(meta.csp).toBe(buildPreviewFrameCsp(meta.origin));
