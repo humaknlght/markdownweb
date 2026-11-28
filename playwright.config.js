@@ -24,5 +24,15 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  // macOS 13 cannot install Playwright 1.65's Chromium. Local runs use
+  // Google Chrome Beta; CI keeps Playwright's bundled browser.
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        browserName: "chromium",
+        ...(process.env.CI ? {} : { channel: "chrome-beta" }),
+      },
+    },
+  ],
 });
