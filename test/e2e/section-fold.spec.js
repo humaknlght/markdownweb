@@ -384,10 +384,10 @@ test.describe("section fold", () => {
 
     // Rapid: collapse parent, then child, without waiting — reproduces the
     // is-collapsed / visible-body desync from interrupted fold animations.
-    // force: parent collapse hides Child A mid-flight; Playwright actionability
-    // would otherwise wait forever for a visible/stable target.
+    // Parent collapse hides Child A mid-flight; dispatchEvent skips visibility
+    // / scroll checks that force:true still attempts in the preview iframe.
     await parent.locator(":scope > .md-section-toggle").click();
-    await childA.locator(":scope > .md-section-toggle").click({ force: true });
+    await childA.locator(":scope > .md-section-toggle").dispatchEvent("click");
     await expect(previewLocator(page, ".md-section-anim")).toHaveCount(0);
 
     // Parent collapsed wins: its body (including child headings) must be hidden.

@@ -101,25 +101,28 @@ export function applySectionCollapse() {
 }
 
 export function enhanceSectionToggles() {
+  // Preview lives in a same-origin iframe — create nodes in that document so
+  // TrustedHTML and layout run in the sink's window (not the parent).
+  const doc = preview.ownerDocument;
   for (const heading of preview.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
     if (heading.querySelector(":scope > .md-section-toggle")) continue;
-    const label = document.createElement("span");
+    const label = doc.createElement("span");
     label.className = "md-section-label";
     while (heading.firstChild) label.appendChild(heading.firstChild);
-    const btn = document.createElement("button");
+    const btn = doc.createElement("button");
     btn.type = "button";
     btn.className = "md-section-toggle";
     btn.setAttribute("aria-expanded", "true");
     btn.title = "Collapse section";
     btn.setAttribute("aria-label", "Collapse section");
-    const twistie = document.createElement("span");
+    const twistie = doc.createElement("span");
     twistie.className = "md-section-twistie";
     twistie.setAttribute("aria-hidden", "true");
     // SVG (not ▼) so rotate(-90deg) pivots on the triangle's geometric center.
     twistie.innerHTML = /** @type {string & TrustedHTML} */ (
       trustedStaticHtml(
         '<svg viewBox="0 0 12 12" focusable="false"><path fill="currentColor" d="M0 0h12L6 12z"/></svg>',
-        twistie.ownerDocument,
+        doc,
       )
     );
     btn.appendChild(twistie);

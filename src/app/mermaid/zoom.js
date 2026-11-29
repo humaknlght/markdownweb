@@ -94,13 +94,14 @@ export function ensureMermaidZoomControls(host) {
     return;
   }
   if (host.querySelector(":scope > .mermaid-zoom-btn")) return;
-  const btn = document.createElement("button");
+  const doc = host.ownerDocument;
+  const btn = doc.createElement("button");
   btn.type = "button";
   btn.className = "mermaid-zoom-btn";
   btn.title = "Zoom diagram";
   btn.setAttribute("aria-label", "Zoom diagram");
   btn.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedStaticHtml(MERMAID_ZOOM_BTN_SVG, host.ownerDocument)
+    trustedStaticHtml(MERMAID_ZOOM_BTN_SVG, doc)
   );
   host.appendChild(btn);
 }
