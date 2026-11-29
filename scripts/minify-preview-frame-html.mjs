@@ -1,10 +1,11 @@
 /**
- * Minify the `doc.write(\`…\`)` HTML shell in preview-frame.js for production
- * bundles. Dev still serves the readable source template.
+ * Minify the `writeTrustedHtml(doc, \`…\`)` HTML shell in preview-frame.js for
+ * production bundles. Dev still serves the readable source template.
  */
 import { minify as minifyHtml } from "html-minifier-terser";
 
-const DOC_WRITE_RE = /doc\.write\(`([\s\S]*?)`\);/;
+// Biome may format as writeTrustedHtml(\n  doc,\n  `…`,\n);
+const DOC_WRITE_RE = /writeTrustedHtml\(\s*doc,\s*`([\s\S]*?)`\s*,?\s*\);/;
 
 /** Placeholders that survive html-minifier attribute / text processing. */
 function exprToken(i) {
@@ -35,7 +36,7 @@ export async function minifyPreviewFrameDocWrite(source) {
   const match = source.match(DOC_WRITE_RE);
   if (!match || match.index === undefined) {
     throw new Error(
-      "preview-frame.js: expected doc.write(`...`) HTML template",
+      "preview-frame.js: expected writeTrustedHtml(doc, `...`) HTML template",
     );
   }
 
@@ -62,7 +63,7 @@ export async function minifyPreviewFrameDocWrite(source) {
 
   return (
     source.slice(0, match.index) +
-    `doc.write(\`${restored}\`);` +
+    `writeTrustedHtml(\n    doc,\n    \`${restored}\`,\n  );` +
     source.slice(match.index + match[0].length)
   );
 }

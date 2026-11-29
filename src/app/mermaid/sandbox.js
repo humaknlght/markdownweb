@@ -1,4 +1,5 @@
 import { fetchEsmCdnGraph } from "../../lib/esm-cdn-graph.js";
+import { configureDomPurifyTrustedTypes } from "../../lib/trusted-html.js";
 import {
   MERMAID_HAND_FONT,
   MERMAID_SANDBOX_CDN_ENTRIES,
@@ -364,6 +365,7 @@ export async function renderMermaidInSandbox(items, { sketch = false } = {}) {
 function ensureSvgPurify() {
   if (!svgPurify) {
     svgPurify = DOMPurify(window);
+    configureDomPurifyTrustedTypes(svgPurify);
     svgPurify.addHook("afterSanitizeAttributes", (node) => {
       stripRemoteMediaAttributes(/** @type {Element} */ (node));
     });

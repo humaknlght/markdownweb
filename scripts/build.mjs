@@ -18,6 +18,7 @@ import { minify as minifyHtml } from "html-minifier-terser";
 import sharp from "sharp";
 import { applyCdnIntegrity, loadCdnIntegrity } from "./cdn-integrity.mjs";
 import {
+  buildContentSecurityPolicy,
   buildDriveHelperContentSecurityPolicy,
   buildDriveHelperScriptSrc,
   buildMermaidSandboxContentSecurityPolicy,
@@ -54,7 +55,7 @@ const COMPRESS_EXTENSIONS = new Set([
   ".webmanifest",
   ".md",
 ]);
-const SCRIPT_SRC_PLACEHOLDER = "__SCRIPT_SRC__";
+const MAIN_CSP_PLACEHOLDER = "__MAIN_CSP__";
 const GUIDE_URL_PLACEHOLDER = "__GUIDE_URL__";
 const SW_URL_PLACEHOLDER = "__SW_URL__";
 const DRIVE_HELPER_CSP_PLACEHOLDER = "__DRIVE_HELPER_CSP__";
@@ -598,9 +599,9 @@ async function writeApacheConfig(
   mermaidSandboxCsp,
 ) {
   let htaccess = await readFile(path.join(root, "public", ".htaccess"), "utf8");
-  if (!htaccess.includes(SCRIPT_SRC_PLACEHOLDER)) {
+  if (!htaccess.includes(MAIN_CSP_PLACEHOLDER)) {
     throw new Error(
-      `public/.htaccess missing ${SCRIPT_SRC_PLACEHOLDER} placeholder`,
+      `public/.htaccess missing ${MAIN_CSP_PLACEHOLDER} placeholder`,
     );
   }
   if (!htaccess.includes(GUIDE_URL_PLACEHOLDER)) {
@@ -608,7 +609,8 @@ async function writeApacheConfig(
       `public/.htaccess missing ${GUIDE_URL_PLACEHOLDER} placeholder`,
     );
   }
-  htaccess = htaccess.replaceAll(SCRIPT_SRC_PLACEHOLDER, scriptSrc);
+  const mainCsp = buildContentSecurityPolicy(scriptSrc);
+  htaccess = htaccess.replaceAll(MAIN_CSP_PLACEHOLDER, mainCsp);
   htaccess = htaccess.replaceAll(GUIDE_URL_PLACEHOLDER, guideUrl);
   await writeFile(path.join(distDir, ".htaccess"), htaccess);
 

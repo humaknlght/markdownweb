@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import "fake-indexeddb/auto";
 import {
+  MERMAID_ZOOM_FRAME_SANDBOX,
+  PREVIEW_FRAME_CSP,
+  PREVIEW_FRAME_SANDBOX,
+  PRINT_FRAME_SANDBOX,
+} from "../../src/app/constants.js";
+import {
   clearVaultStorage,
   DRIVE_TOKEN_STORAGE_KEY,
   DRIVE_VAULT_META_KEY,
@@ -249,5 +255,19 @@ describe("security pen: safe media URI", () => {
     stripRemoteMediaAttributes(img);
     assert.equal(img.hasAttribute("src"), false);
     assert.ok(img.classList.contains("md-remote-media-blocked"));
+  });
+});
+
+describe("security pen: preview sandbox coupling", () => {
+  it("keeps same-origin without allow-scripts on preview, print, and zoom", () => {
+    for (const sandbox of [
+      PREVIEW_FRAME_SANDBOX,
+      MERMAID_ZOOM_FRAME_SANDBOX,
+      PRINT_FRAME_SANDBOX,
+    ]) {
+      assert.match(sandbox, /\ballow-same-origin\b/);
+      assert.doesNotMatch(sandbox, /\ballow-scripts\b/);
+    }
+    assert.match(PREVIEW_FRAME_CSP, /script-src 'none'/);
   });
 });

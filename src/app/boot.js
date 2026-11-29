@@ -169,9 +169,9 @@ async function bootEditor() {
     hooks.setEditorValue(guide ?? "");
     state.lastHistoryContent = guide ?? "";
     hooks.setContentExternal(false);
-  } else if (await hooks.tryOpenUrlFromLocation()) {
-    urlIsExternal = true;
   } else {
+    // Prefill Open dialog for #url= / ?url= — never auto-fetch (user must confirm).
+    await hooks.tryOpenUrlFromLocation();
     state.pendingExternalFromUrl = false;
     // Prefer IndexedDB draft for this doc; fall back to localStorage mirror; seed GUIDE once.
     let draft = await hooks.loadStoredDraftContent();

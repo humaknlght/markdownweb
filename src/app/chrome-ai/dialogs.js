@@ -1,4 +1,8 @@
 import { setRootVars, setRule } from "../../lib/dynamic-style.js";
+import {
+  trustedSanitizedHtml,
+  trustedStaticHtml,
+} from "../../lib/trusted-html.js";
 import { hooks } from "../hooks.js";
 import {
   aiProofEditor,
@@ -121,8 +125,11 @@ export function installAiDialogs(s, api) {
   function showPreview(el, text, { html = false } = {}) {
     if (!el) return;
     el.hidden = false;
-    if (html) el.innerHTML = text;
-    else el.textContent = text;
+    if (html) {
+      el.innerHTML = /** @type {string & TrustedHTML} */ (
+        trustedSanitizedHtml(text)
+      );
+    } else el.textContent = text;
   }
 
   function openWriteDialog() {
@@ -259,7 +266,11 @@ export function installAiDialogs(s, api) {
       previewPane.setAttribute("aria-label", "Proofread result");
     }
     aiProofEditor.value = correctedSlice;
-    aiProofHighlightCode.innerHTML = `${renderCorrectedDiffHtml(originalSlice, correctedSlice)}\n`;
+    aiProofHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
+      trustedSanitizedHtml(
+        `${renderCorrectedDiffHtml(originalSlice, correctedSlice)}\n`,
+      )
+    );
     syncProofEditorHighlightMetrics();
     if (state.syncScrollEnabled) {
       hooks.syncPreviewFromEditor();
@@ -282,7 +293,11 @@ export function installAiDialogs(s, api) {
     delete document.body.dataset.aiProofPreview;
     if (aiProofEditorWrap) aiProofEditorWrap.hidden = true;
     if (aiProofEditor) aiProofEditor.value = "";
-    if (aiProofHighlightCode) aiProofHighlightCode.innerHTML = "";
+    if (aiProofHighlightCode) {
+      aiProofHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
+        trustedStaticHtml("")
+      );
+    }
     if (previewFrame) previewFrame.hidden = false;
     if (previewPane) {
       previewPane.setAttribute("aria-label", "Rendered preview");

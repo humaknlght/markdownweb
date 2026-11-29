@@ -33,8 +33,10 @@ DirectorySlash On
   <FilesMatch "^index\.html(\.(br|gz))?$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  # Deny-all: opaque Mermaid render only — no WebAuthn/AI/fullscreen/speech.
+  Header set Permissions-Policy "accelerometer=(), ambient-light-sensor=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=(), interest-cohort=(), writer=(), rewriter=(), proofreader=(), language-model=()"
   Header set X-Frame-Options "SAMEORIGIN"
   Header set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "no-referrer"
-  Header set Strict-Transport-Security "max-age=31536000"
+  Header set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 </IfModule>

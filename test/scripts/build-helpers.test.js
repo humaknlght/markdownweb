@@ -59,8 +59,9 @@ describe("minify-preview-frame-html.mjs", () => {
       "utf8",
     );
     const out = await minifyPreviewFrameDocWrite(src);
-    const before = src.match(/doc\.write\(`([\s\S]*?)`\);/)?.[1] ?? "";
-    const after = out.match(/doc\.write\(`([\s\S]*?)`\);/)?.[1] ?? "";
+    const shellRe = /writeTrustedHtml\(\s*doc,\s*`([\s\S]*?)`\s*,?\s*\);/;
+    const before = src.match(shellRe)?.[1] ?? "";
+    const after = out.match(shellRe)?.[1] ?? "";
     assert.ok(after.length < before.length);
     assert.match(after, /\$\{frameCsp\}/);
     assert.match(after, /\$\{cssHref\}/);
@@ -82,7 +83,7 @@ describe("minify-preview-frame-html.mjs", () => {
   it("throws when the template is missing", async () => {
     await assert.rejects(
       () => minifyPreviewFrameDocWrite("export function init() {}"),
-      /expected doc\.write/,
+      /expected writeTrustedHtml/,
     );
   });
 });
@@ -135,6 +136,11 @@ describe("csp.mjs", () => {
     const csp = buildContentSecurityPolicy(src);
     assert.match(csp, /default-src 'self'/);
     assert.match(csp, /object-src 'none'/);
+    assert.match(csp, /frame-src 'self'/);
+    assert.match(csp, /trusted-types md-editor/);
+    assert.doesNotMatch(csp, /dompurify/);
+    assert.doesNotMatch(csp, /allow-duplicates/);
+    assert.match(csp, /require-trusted-types-for 'script'/);
     assert.match(csp, /media-src 'self' data: blob:/);
     assert.match(csp, /img-src 'self' data: blob:/);
     assert.doesNotMatch(csp, /img-src[^;]*https:/);

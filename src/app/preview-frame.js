@@ -1,4 +1,5 @@
 import { setRootVars } from "../lib/dynamic-style.js";
+import { writeTrustedHtml } from "../lib/trusted-html.js";
 import {
   buildPreviewFrameCsp,
   PREVIEW_FRAME_CSP,
@@ -266,7 +267,9 @@ export function initPreviewFrame() {
   const frameCsp = buildPreviewFrameCsp();
 
   doc.open();
-  doc.write(`<!DOCTYPE html>
+  writeTrustedHtml(
+    doc,
+    `<!DOCTYPE html>
 <html lang="en" class="md-preview-frame">
 <head>
   <meta charset="utf-8">
@@ -276,7 +279,8 @@ export function initPreviewFrame() {
 <body>
   <article class="preview" id="preview"></article>
 </body>
-</html>`);
+</html>`,
+  );
   doc.close();
   // open() can replace the document. Parent style-src 'self' blocks a written
   // <style> and element.style here; the constructable reset sheet does not.

@@ -95,18 +95,24 @@ export const PREVIEW_FRAME_CSP = buildPreviewFrameCsp("");
  * Preview iframe sandbox tokens. Omits `allow-scripts` so rendered Markdown
  * cannot run JS; `allow-same-origin` lets the parent write/measure the frame.
  * Omits `allow-popups` — leaving links are opened from the parent bridge.
+ *
+ * Intentional coupling: same-origin without scripts. Enabling `allow-scripts`
+ * here would run any sanitizer/CSP miss in the app origin — treat that as a
+ * security regression.
  */
 export const PREVIEW_FRAME_SANDBOX = "allow-same-origin";
 
 /**
  * Mermaid zoom stage iframe: same-origin so the parent can write/measure the
  * SVG; no `allow-scripts` so a sanitizer miss cannot run JS in the app origin.
+ * Same coupling as {@link PREVIEW_FRAME_SANDBOX}: never add `allow-scripts`.
  */
 export const MERMAID_ZOOM_FRAME_SANDBOX = "allow-same-origin";
 
 /**
  * PDF print iframe: same as preview, plus `allow-modals` so `window.print()`
  * is not blocked by the sandbox (HTML `allow-modals` covers print dialogs).
+ * Never add `allow-scripts` (same app-origin coupling as preview).
  */
 export const PRINT_FRAME_SANDBOX = "allow-same-origin allow-modals";
 

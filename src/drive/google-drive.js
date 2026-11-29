@@ -18,6 +18,7 @@ import {
   clearVaultStorage,
   ensureVaultKey,
   getCachedVaultKey,
+  getPrfCapability,
   hasSealedDriveSession,
   migrateAwayFromIdbVault,
   purgeLegacyCleartextToken,
@@ -349,7 +350,7 @@ async function openDriveAuthHelper() {
 
 /**
  * Prepare WebAuthn PRF vault key under the current user gesture (before OAuth popup).
- * Soft-fails to memory-only when PRF is unavailable.
+ * Soft-fails to memory-only when PRF is unavailable (caller must gate consent).
  * @returns {Promise<{ ready: boolean, reason?: string }>}
  */
 export async function prepareDriveTokenVault() {
@@ -374,12 +375,84 @@ export async function prepareDriveTokenVault() {
   }
 }
 
+const DRIVE_MEMORY_ONLY_CONFIRM =
+  "This browser cannot seal the Drive session with a passkey. The access token will stay in memory only and will be lost when you refresh or close this tab. Continue?";
+
+/**
+ * Gate Connect before OAuth: require PRF vault when available; otherwise require
+ * explicit memory-only consent. Cancelled WebAuthn aborts.
+ * @param {{
+ *   confirmMemoryOnly?: (message: string) => boolean,
+ *   getPrf?: () => Promise<boolean | null>,
+ *   prepareVault?: () => Promise<{ ready: boolean, reason?: string }>,
+ * }} [deps]
+ * @returns {Promise<{ ok: true } | { ok: false, reason: string }>}
+ */
+export async function gateDriveConnectVault(deps = {}) {
+  const confirmFn =
+    typeof deps.confirmMemoryOnly === "function"
+      ? deps.confirmMemoryOnly
+      : (msg) =>
+          typeof globalThis.confirm === "function"
+            ? globalThis.confirm(msg)
+            : false;
+  const getPrf =
+    typeof deps.getPrf === "function" ? deps.getPrf : getPrfCapability;
+  const prepareVault =
+    typeof deps.prepareVault === "function"
+      ? deps.prepareVault
+      : prepareDriveTokenVault;
+
+  /** @type {boolean | null} */
+  let capability;
+  try {
+    capability = await getPrf();
+  } catch {
+    capability = null;
+  }
+
+  if (capability === false) {
+    if (!confirmFn(DRIVE_MEMORY_ONLY_CONFIRM)) {
+      return { ok: false, reason: "declined" };
+    }
+    return { ok: true };
+  }
+
+  try {
+    const prepared = await prepareVault();
+    if (prepared.ready) return { ok: true };
+    if (capability === true) {
+      return { ok: false, reason: prepared.reason || "vault" };
+    }
+    if (!confirmFn(DRIVE_MEMORY_ONLY_CONFIRM)) {
+      return { ok: false, reason: "declined" };
+    }
+    return { ok: true };
+  } catch (err) {
+    if (err?.name === "AbortError" || err?.name === "NotAllowedError") {
+      throw err;
+    }
+    if (capability === true) {
+      return { ok: false, reason: "vault" };
+    }
+    if (!confirmFn(DRIVE_MEMORY_ONLY_CONFIRM)) {
+      return { ok: false, reason: "declined" };
+    }
+    return { ok: true };
+  }
+}
+
 /**
  * Ensure we have a usable access token (memory, unlock sealed session, or OAuth).
  * Call from a user-gesture handler (Connect) so WebAuthn can run.
+ * @param {{
+ *   confirmMemoryOnly?: (message: string) => boolean,
+ *   getPrf?: () => Promise<boolean | null>,
+ *   prepareVault?: () => Promise<{ ready: boolean, reason?: string }>,
+ * }} [deps]
  * @returns {Promise<string>}
  */
-export async function ensureDriveAccessToken() {
+export async function ensureDriveAccessToken(deps = {}) {
   if (accessToken) return accessToken;
 
   purgeLegacyCleartextToken();
@@ -390,13 +463,23 @@ export async function ensureDriveAccessToken() {
     if (unlocked) return unlocked;
   }
 
-  // User gesture still holds: establish PRF key before the OAuth popup steals focus.
-  const prep = await prepareDriveTokenVault();
+  // User gesture still holds: establish PRF key (or memory-only consent) before OAuth.
+  const gate = await gateDriveConnectVault(deps);
+  if (!gate.ok) {
+    throw Object.assign(
+      new Error(
+        gate.reason === "declined"
+          ? "Connect cancelled"
+          : "Passkey sealing is required in this browser — try again",
+      ),
+      { name: gate.reason === "declined" ? "AbortError" : "NotSupportedError" },
+    );
+  }
   const result = await openDriveAuthHelper();
   if (!result.accessToken) throw new Error("Could not authorize Google Drive");
   // persist already ran inside openDriveAuthHelper; ensure memory is set
   accessToken = result.accessToken;
-  if (!result.sealed && !prep.ready) {
+  if (!result.sealed) {
     memoryOnlySession = true;
   }
   return result.accessToken;

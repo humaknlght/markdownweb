@@ -46,7 +46,7 @@ describe("isSameDocumentHref / shouldOpenLinkInNewTab", () => {
 describe("safeExternalUrl / openSafeExternalUrl", () => {
   const base = "https://markdown.example/app/";
 
-  it("allowlists http(s), mailto, and tel after resolving against the base", () => {
+  it("allowlists https, mailto, and tel after resolving against the base", () => {
     assert.equal(
       safeExternalUrl("https://cnn.com/path", base),
       "https://cnn.com/path",
@@ -59,8 +59,9 @@ describe("safeExternalUrl / openSafeExternalUrl", () => {
     assert.equal(safeExternalUrl("tel:+1555", base), "tel:+1555");
   });
 
-  it("rejects hash links and unsafe schemes", () => {
+  it("rejects hash links, http, and unsafe schemes", () => {
     assert.equal(safeExternalUrl("#fn-1", base), null);
+    assert.equal(safeExternalUrl("http://example.com/path", base), null);
     assert.equal(safeExternalUrl("javascript:alert(1)", base), null);
     assert.equal(safeExternalUrl("data:text/html,hi", base), null);
     assert.equal(safeExternalUrl("file:///etc/passwd", base), null);

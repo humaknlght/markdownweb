@@ -1,3 +1,4 @@
+import { trustedScriptURL } from "../lib/trusted-html.js";
 import { hooks } from "./hooks.js";
 import { applyPwaDisplayAttrs } from "./pwa-display-attrs.js";
 import { planUpdateReload, resolveWaitingServiceWorker } from "./pwa-update.js";
@@ -121,7 +122,12 @@ export function registerServiceWorker() {
   // Revalidate sw.js on every update check instead of trusting a fresh
   // HTTP cache entry (which would skip the network for up to 24 hours).
   navigator.serviceWorker
-    .register(resolveServiceWorkerUrl(), { updateViaCache: "none" })
+    .register(
+      /** @type {string & TrustedScriptURL} */ (
+        trustedScriptURL(resolveServiceWorkerUrl())
+      ),
+      { updateViaCache: "none" },
+    )
     .then(watchRegistration)
     .catch((err) => {
       console.warn("Service worker registration failed:", err);

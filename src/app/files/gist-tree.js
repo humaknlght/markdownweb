@@ -12,10 +12,10 @@ import {
   clearGistAccessToken,
   editableGistFiles,
   ensureGistAccessToken,
+  gatePatConnectVault,
   hasSealedGistSession,
   isGistSessionMemoryOnly,
   listGists,
-  prepareGistTokenVault,
   setGistPersonalAccessToken,
   tryRestoreGistAccessToken,
   unlockGistAccessToken,
@@ -195,11 +195,14 @@ export async function connectGithubGist() {
           return;
         }
       } else {
-        try {
-          await prepareGistTokenVault();
-        } catch (err) {
-          if (err?.name === "AbortError" || err?.name === "NotAllowedError")
-            throw err;
+        const gate = await gatePatConnectVault();
+        if (!gate.ok) {
+          hooks.showToast(
+            gate.reason === "declined"
+              ? "Connect cancelled"
+              : "Passkey sealing is required in this browser — try again",
+          );
+          return;
         }
         const pat = await promptGistPersonalAccessToken();
         if (!pat) return;
@@ -224,7 +227,7 @@ export async function connectGithubGist() {
     }
     if (isGistSessionMemoryOnly()) {
       hooks.showToast(
-        "Connected — Gists (session won’t survive refresh or closing this tab)",
+        "Connected — Gists (memory-only; lost on refresh or closing this tab)",
       );
     } else {
       hooks.showToast("Connected — Gists");

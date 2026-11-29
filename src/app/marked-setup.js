@@ -1,3 +1,4 @@
+import { configureDomPurifyTrustedTypes } from "../lib/trusted-html.js";
 import {
   abbrExtension,
   alertExtension,
@@ -30,6 +31,9 @@ marked.use(headingIdExtension());
 marked.use(markHighlightExtension());
 marked.use(subSupExtension());
 marked.use(abbrExtension());
+
+// Reuse md-editor policy — avoid a second createPolicy("dompurify") in this window.
+configureDomPurifyTrustedTypes(DOMPurify);
 
 // External sites / other pages → new tab (noopener). Same-document `#…` stays in-page.
 // Strip remote media URLs so Accepted Markdown cannot phone home (CSP img-src is the backstop).

@@ -8,6 +8,7 @@ import {
   loadCdnIntegrity,
 } from "../../scripts/cdn-integrity.mjs";
 import {
+  buildContentSecurityPolicy,
   buildMermaidSandboxContentSecurityPolicy,
   inlineScriptHashes,
 } from "../../scripts/csp.mjs";
@@ -365,16 +366,24 @@ describe("static source invariants", () => {
     const ht = await fs.readFile(path.join(root, "public/.htaccess"), "utf8");
     assert.match(ht, /DirectorySlash On/);
     assert.match(ht, /robots\\.txt\|sitemap\\.xml/);
-    assert.match(ht, /__SCRIPT_SRC__/);
+    assert.match(ht, /__MAIN_CSP__/);
+    assert.doesNotMatch(ht, /__SCRIPT_SRC__/);
     assert.match(ht, /__GUIDE_URL__/);
     assert.match(
       ht,
-      /SetEnvIf Request_URI "drive-helper\|url-fetch-helper\|mermaid-sandbox" IS_DRIVE_HELPER/,
+      /SetEnvIf Request_URI "\(\^\|\/\)\(drive-helper\|url-fetch-helper\|mermaid-sandbox\)\(\/\|\$\)" IS_DRIVE_HELPER/,
     );
     assert.match(
       ht,
-      /SetEnvIf Request_URI "mermaid-sandbox" IS_MERMAID_SANDBOX/,
+      /SetEnvIf Request_URI "\(\^\|\/\)mermaid-sandbox\(\/\|\$\)" IS_MERMAID_SANDBOX/,
     );
+    assert.match(
+      ht,
+      /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
+    );
+    assert.match(ht, /Require all denied/);
+    assert.match(ht, /csp\\.json/);
+    assert.match(ht, /FilesMatch "\\.json\$"/);
     assert.match(
       ht,
       /Cross-Origin-Embedder-Policy "require-corp" env=IS_MERMAID_SANDBOX/,
@@ -401,12 +410,27 @@ describe("static source invariants", () => {
       mermaidSandboxHt,
       /Cross-Origin-Embedder-Policy "require-corp"/,
     );
+    assert.match(mermaidSandboxHt, /Permissions-Policy "/);
+    assert.match(mermaidSandboxHt, /publickey-credentials-get=\(\)/);
+    assert.match(mermaidSandboxHt, /fullscreen=\(\)/);
+    assert.doesNotMatch(mermaidSandboxHt, /publickey-credentials-get=\(self\)/);
+    assert.match(
+      mermaidSandboxHt,
+      /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
+    );
     const helperHt = await fs.readFile(
       path.join(root, "public/drive-helper/.htaccess"),
       "utf8",
     );
     assert.match(helperHt, /__DRIVE_HELPER_CSP__/);
     assert.match(helperHt, /Cross-Origin-Embedder-Policy "unsafe-none"/);
+    assert.match(helperHt, /Permissions-Policy "/);
+    assert.match(helperHt, /publickey-credentials-get=\(\)/);
+    assert.doesNotMatch(helperHt, /publickey-credentials-get=\(self\)/);
+    assert.match(
+      helperHt,
+      /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
+    );
     const urlFetchHt = await fs.readFile(
       path.join(root, "public/url-fetch-helper/.htaccess"),
       "utf8",
@@ -414,8 +438,16 @@ describe("static source invariants", () => {
     assert.match(urlFetchHt, /__URL_FETCH_HELPER_CSP__/);
     assert.match(urlFetchHt, /X-Frame-Options "SAMEORIGIN"/);
     assert.match(urlFetchHt, /Cross-Origin-Embedder-Policy "require-corp"/);
+    assert.match(urlFetchHt, /Permissions-Policy "/);
+    assert.match(urlFetchHt, /publickey-credentials-get=\(\)/);
+    assert.doesNotMatch(urlFetchHt, /writer=\(self\)/);
+    assert.match(
+      urlFetchHt,
+      /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
+    );
     assert.match(ht, /rel=prefetch/);
     assert.match(ht, /web-share=\(\)/);
+    assert.match(ht, /autoplay=\(self\)/);
     assert.match(ht, /fullscreen=\(self\)/);
     assert.match(ht, /writer=\(self\)/);
     assert.match(ht, /rewriter=\(self\)/);
@@ -429,12 +461,19 @@ describe("static source invariants", () => {
     assert.match(ht, /FileETag MTime Size/);
     assert.match(ht, /FilesMatch "\^sw\\.js/);
     assert.match(ht, /Cross-Origin-Embedder-Policy "require-corp"/);
-    assert.match(ht, /www\.googleapis\.com/);
-    assert.match(ht, /api\.github\.com/);
-    assert.match(ht, /img-src 'self' data: blob:/);
-    assert.doesNotMatch(ht, /img-src 'self' data: blob: https:/);
-    assert.match(ht, /style-src 'self';/);
-    assert.doesNotMatch(ht, /style-src 'self' 'unsafe-inline'/);
+    // Main CSP body lives in csp.mjs (injected as __MAIN_CSP__ at build).
+    const mainCsp = buildContentSecurityPolicy("'self' 'sha256-test'");
+    assert.match(mainCsp, /www\.googleapis\.com/);
+    assert.match(mainCsp, /api\.github\.com/);
+    assert.match(mainCsp, /frame-src 'self'/);
+    assert.match(mainCsp, /trusted-types md-editor/);
+    assert.doesNotMatch(mainCsp, /dompurify/);
+    assert.doesNotMatch(mainCsp, /allow-duplicates/);
+    assert.match(mainCsp, /require-trusted-types-for 'script'/);
+    assert.match(mainCsp, /img-src 'self' data: blob:/);
+    assert.doesNotMatch(mainCsp, /img-src 'self' data: blob: https:/);
+    assert.match(mainCsp, /style-src 'self'(?:;|$)/);
+    assert.doesNotMatch(mainCsp, /style-src 'self' 'unsafe-inline'/);
   });
 
   it("loads Mermaid and svg2roughjs only inside the opaque-origin sandbox", async () => {
