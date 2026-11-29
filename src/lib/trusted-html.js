@@ -109,6 +109,28 @@ export function writeTrustedHtml(doc, html) {
   doc.write(/** @type {string & TrustedHTML} */ (trustedStaticHtml(html, doc)));
 }
 
+/**
+ * Point a DOMPurify instance at our `md-editor` policy so it does not call
+ * `createPolicy("dompurify")` (which fails on a second instance without
+ * CSP `'allow-duplicates'`).
+ *
+ * Injected per `sanitize()` call — not via `setConfig`. After `setConfig`,
+ * DOMPurify freezes allowlists and ignores per-call `ADD_TAGS` (e.g.
+ * `foreignObject` for Mermaid labels).
+ * @param {{ sanitize?: (...args: unknown[]) => unknown, __mdTtPolicy?: boolean }} purify
+ * @param {Window | Document | null | undefined} [scope]
+ */
+export function configureDomPurifyTrustedTypes(purify, scope) {
+  const p = getPolicy(scope);
+  if (!p || typeof purify?.sanitize !== "function" || purify.__mdTtPolicy) {
+    return;
+  }
+  const original = purify.sanitize.bind(purify);
+  purify.sanitize = (dirty, cfg = {}) =>
+    original(dirty, { ...cfg, TRUSTED_TYPES_POLICY: p });
+  purify.__mdTtPolicy = true;
+}
+
 /** @internal Reset cached policies (unit tests). */
 export function resetTrustedHtmlPolicyForTests() {
   policyEpoch += 1;

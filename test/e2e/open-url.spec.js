@@ -45,10 +45,9 @@ test.describe("open from URL", () => {
 
     page.on("dialog", (dialog) => dialog.accept());
     await openFreshApp(page);
-    const fixtureUrl = new URL(
-      "/e2e-open-url-fixture.md",
-      page.url(),
-    ).toString();
+    // Open URL rejects localhost / private IPs (SSRF hygiene). Use a public
+    // hostname; page.route still fulfills the fetch in the helper iframe.
+    const fixtureUrl = "https://example.com/e2e-open-url-fixture.md";
 
     await pressOpenShortcut(page);
     await expect(page.locator("#open-url-dialog")).toBeVisible();

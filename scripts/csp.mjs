@@ -60,10 +60,10 @@ export function buildContentSecurityPolicy(scriptSrc) {
     "connect-src 'self' https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com",
     "worker-src 'self' blob:",
     // Chromium enforces; browsers without Trusted Types ignore these.
-    // `dompurify` = DOMPurify's built-in policy during sanitize.
-    // Each window has its own TrustedTypePolicyFactory (including same-origin
-    // preview iframes) — no 'allow-duplicates' needed for per-frame policies.
-    "trusted-types md-editor dompurify",
+    // DOMPurify is configured with TRUSTED_TYPES_POLICY → md-editor (see
+    // configureDomPurifyTrustedTypes) so it never createPolicy("dompurify").
+    // Each window has its own factory — no 'allow-duplicates'.
+    "trusted-types md-editor",
     "require-trusted-types-for 'script'",
     "upgrade-insecure-requests",
   ].join("; ");

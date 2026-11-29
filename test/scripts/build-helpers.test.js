@@ -137,7 +137,8 @@ describe("csp.mjs", () => {
     assert.match(csp, /default-src 'self'/);
     assert.match(csp, /object-src 'none'/);
     assert.match(csp, /frame-src 'self'/);
-    assert.match(csp, /trusted-types md-editor dompurify/);
+    assert.match(csp, /trusted-types md-editor/);
+    assert.doesNotMatch(csp, /dompurify/);
     assert.doesNotMatch(csp, /allow-duplicates/);
     assert.match(csp, /require-trusted-types-for 'script'/);
     assert.match(csp, /media-src 'self' data: blob:/);

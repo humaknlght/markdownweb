@@ -467,6 +467,8 @@ describe("static source invariants", () => {
     assert.match(mainCsp, /api\.github\.com/);
     assert.match(mainCsp, /frame-src 'self'/);
     assert.match(mainCsp, /trusted-types md-editor/);
+    assert.doesNotMatch(mainCsp, /dompurify/);
+    assert.doesNotMatch(mainCsp, /allow-duplicates/);
     assert.match(mainCsp, /require-trusted-types-for 'script'/);
     assert.match(mainCsp, /img-src 'self' data: blob:/);
     assert.doesNotMatch(mainCsp, /img-src 'self' data: blob: https:/);

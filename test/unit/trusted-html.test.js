@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
+  configureDomPurifyTrustedTypes,
   resetTrustedHtmlPolicyForTests,
   TRUSTED_HTML_POLICY_NAME,
   trustedSanitizedHtml,
@@ -109,5 +110,38 @@ describe("trusted-html", () => {
       "<p>shell</p>",
     );
     assert.deepEqual(writes, [{ __trusted: true, value: "<p>shell</p>" }]);
+  });
+
+  it("configureDomPurifyTrustedTypes injects md-editor into each sanitize call", () => {
+    /** @type {string[]} */
+    const names = [];
+    const policy = {
+      createHTML: (s) => s,
+      createScriptURL: (s) => s,
+    };
+    globalThis.trustedTypes = {
+      createPolicy(name) {
+        names.push(name);
+        return policy;
+      },
+    };
+    resetTrustedHtmlPolicyForTests();
+    /** @type {unknown[]} */
+    const seen = [];
+    const purify = {
+      sanitize(dirty, cfg) {
+        seen.push({ dirty, cfg });
+        return dirty;
+      },
+    };
+    configureDomPurifyTrustedTypes(purify);
+    configureDomPurifyTrustedTypes(purify); // idempotent
+    purify.sanitize("<b/>", { ADD_TAGS: ["foreignObject"] });
+    assert.deepEqual(names, [TRUSTED_HTML_POLICY_NAME]);
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0], {
+      dirty: "<b/>",
+      cfg: { ADD_TAGS: ["foreignObject"], TRUSTED_TYPES_POLICY: policy },
+    });
   });
 });
