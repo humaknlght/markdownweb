@@ -74,9 +74,13 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       assert.match(html, /href="print\.[a-f0-9]{8}\.css"[^>]*media="print"/);
 
       const ht = await fs.readFile(path.join(dist, ".htaccess"), "utf8");
+      assert.doesNotMatch(ht, /__MAIN_CSP__/);
       assert.doesNotMatch(ht, /__SCRIPT_SRC__/);
       assert.doesNotMatch(ht, /__GUIDE_URL__/);
       assert.match(ht, /'sha256-/);
+      assert.match(ht, /frame-src 'self'/);
+      assert.match(ht, /trusted-types md-editor/);
+      assert.match(ht, /require-trusted-types-for 'script'/);
       assert.match(ht, /Link "<\.\/GUIDE\.[a-f0-9]{8}\.md>;rel=prefetch"/);
       assert.match(ht, /FileETag MTime Size/);
       assert.match(ht, /FilesMatch "\^sw\\.js/);
@@ -84,8 +88,13 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       assert.match(ht, /Cross-Origin-Embedder-Policy "require-corp"/);
       assert.match(
         ht,
-        /SetEnvIf Request_URI "drive-helper\|url-fetch-helper\|mermaid-sandbox" IS_DRIVE_HELPER/,
+        /SetEnvIf Request_URI "\(\^\|\/\)\(drive-helper\|url-fetch-helper\|mermaid-sandbox\)\(\/\|\$\)" IS_DRIVE_HELPER/,
       );
+      assert.match(
+        ht,
+        /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
+      );
+      assert.match(ht, /Require all denied/);
       assert.match(ht, /env=!IS_DRIVE_HELPER/);
       const helperHt = await fs.readFile(
         path.join(dist, "drive-helper", ".htaccess"),

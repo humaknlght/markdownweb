@@ -33,8 +33,9 @@ DirectorySlash On
   <FilesMatch "^index\.html(\.(br|gz))?$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  Header set Permissions-Policy "accelerometer=(), ambient-light-sensor=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(self), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=(), interest-cohort=(), writer=(self), rewriter=(self), proofreader=(self), language-model=(self)"
   Header set X-Frame-Options "SAMEORIGIN"
   Header set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "no-referrer"
-  Header set Strict-Transport-Security "max-age=31536000"
+  Header set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 </IfModule>

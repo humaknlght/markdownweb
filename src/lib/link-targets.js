@@ -9,7 +9,7 @@
  */
 
 /** Schemes the parent may open from a preview link activation. */
-const SAFE_EXTERNAL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
+const SAFE_EXTERNAL_PROTOCOLS = new Set(["https:", "mailto:", "tel:"]);
 
 /**
  * @param {string | null | undefined} href

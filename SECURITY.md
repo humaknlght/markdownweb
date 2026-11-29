@@ -2,7 +2,7 @@
 
 Markdown Editor is a client-side app. Markdown is rendered in the browser; this project does not run a server that stores or processes document contents.
 
-Accepted Markdown is painted into a sandboxed preview iframe (`allow-same-origin` + `allow-popups`, without `allow-scripts`) with its own Content Security Policy that blocks scripts and remote subresources. The temporary PDF print iframe uses the same base sandbox (plus `allow-modals` so `window.print()` works) and the exported HTML document carries the same CSP. DOMPurify and remote-media stripping remain defense in depth.
+Accepted Markdown is painted into a sandboxed preview iframe (`allow-same-origin` without `allow-scripts` or `allow-popups`) with its own Content Security Policy that blocks scripts and remote subresources. Leaving links are opened from a parent bridge. The temporary PDF print iframe uses the same base sandbox (plus `allow-modals` so `window.print()` works) and the exported HTML document carries the same CSP. DOMPurify and remote-media stripping remain defense in depth. Same-origin without scripts is intentional so the parent can write/measure the frame; enabling `allow-scripts` on that sandbox would be a security regression. Main-app CSP names child helpers with `frame-src 'self'` (mermaid-sandbox, url-fetch-helper, preview frames).
 
 The main app document uses `style-src 'self'` only (no `'unsafe-inline'`): runtime layout tokens go through a constructable stylesheet, and static chrome uses classes / linked CSS. Preview, Mermaid sandbox, and helper frames still allow inline styles in their own CSPs where diagram or frame reset CSS requires it.
 
@@ -47,10 +47,17 @@ In scope:
 - Escape from the sandboxed preview iframe (`allow-same-origin` without `allow-scripts`) into the app chrome, or preview-document CSP bypasses that load remote subresources
 - Escape from the Mermaid helper iframe (`allow-scripts` without `allow-same-origin`) into the app document, or delivery of executable markup through Mermaid SVG adoption
 - Share-link, open-from-URL, or file-open handling that runs or keeps untrusted Markdown without the external-content prompt
-- Main-page Content Security Policy `connect-src` widened to fetch arbitrary hosts (remote URL open must use the isolated `url-fetch-helper/` surface)
+- Main-page Content Security Policy `connect-src` widened to fetch arbitrary hosts (remote URL open must use the isolated `url-fetch-helper/` surface; public Open URL confirms each new host once, rejects localhost / private / link-local / IPv4-mapped targets, and does not follow HTTP redirects)
+- Node vs Apache CSP drift (production `.htaccess` must ship the same main CSP as `buildContentSecurityPolicy`, including `frame-src 'self'` and Trusted Types)
 - Service worker behavior that can serve attacker-controlled cached content
 - Subresource Integrity or import-map checks that allow a script outside the intended allowlist
 - Production build or Apache header changes that weaken the controls above
+
+Open URL residual risk: the fetch blocklist is hostname-based. DNS that resolves an approved public name to loopback or LAN (rebinding) cannot be blocked from client JS without a trusted post-DNS proxy; redirects are refused (`redirect: "error"`), but the victim browser still performs the HTTPS request to whatever the resolver returns. Closing this properly needs an edge or host proxy that resolves DNS and rejects private/loopback/link-local results (for example a Cloudflare Worker in front of Open URL) — not available on static origin hosting alone. Until that exists, this residual stays accepted.
+
+Drive Connect uses OAuth 2.0 implicit grant (`response_type=token`) because there is no host-side token-exchange backend. Mitigations: CSRF `state`, immediate hash strip, AES-GCM BroadcastChannel handoff into the COEP app. Authorization-code + PKCE needs a trusted backend for the code exchange and is deferred until one exists. Brief fragment visibility in the helper window remains a residual risk.
+
+Preview / export leaving links open only `https:`, `mailto:`, and `tel:` (cleartext `http:` is rejected by the parent bridge).
 
 Out of scope:
 
@@ -59,3 +66,17 @@ Out of scope:
 - Hosts or forks that drop the shipped `.htaccess` or the Node server’s security headers
 - Attacks that need a modified build, disabled browser protections, or an accepted invalid TLS certificate
 - Issues in a dependency or CDN that this app does not expose; report those to the upstream project
+- DNS rebinding that maps an allowlisted hostname to a private IP in the victim’s resolver (no post-DNS check in-browser)
+- Migrating Drive OAuth to authorization-code + PKCE without adding a token-exchange backend
+
+## Production ops checklist (Cloudflare + Apache origin)
+
+Shipped `dist/` Apache rules assume Cloudflare proxies the hostname and Apache serves the origin. Confirm these outside the repo after each deploy or edge change:
+
+1. **Origin access:** Prefer Cloudflare Authenticated Origin Pulls and/or firewall rules that allow only [Cloudflare IP ranges](https://www.cloudflare.com/ips/) to the origin. Probe the bare origin IP/hostname without going through Cloudflare and expect denial.
+2. **SSL/TLS mode:** Cloudflare **Full (strict)** — not Flexible. Flexible can cause redirect loops or cleartext origin hops.
+3. **Always Use HTTPS** and apex/`www` redirects: align with Apache so chains stay ≤1 hop (including trailing-slash normalization for the app mount).
+4. **Header uniqueness:** `curl -sI https://markdown.ericperret.org/` (and each helper path) should show a single CSP, COEP, HSTS (`includeSubDomains; preload`), and `Cache-Control: no-cache` on shell HTML — no leftover parent `public_html` Speculation-Rules / Link / CSP.
+5. **Sensitive artifacts:** `curl -sI …/csp.json` and `…/.htaccess` → 403. Do not upload source maps or VCS metadata into `public_html`.
+6. **Edge cache:** Do not override origin `no-cache` / `no-store` for HTML, `sw.js`, helpers, or JSON at Cloudflare.
+7. **HSTS preload:** After production serves `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` on the apex and HTTPS-only subdomains, submit at [hstspreload.org](https://hstspreload.org/) (ops step; not automated by the build).
