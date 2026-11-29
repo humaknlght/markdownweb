@@ -83,7 +83,12 @@ function parseMarkupRoot(html, ownerDocument) {
   const Parser = view?.DOMParser || globalThis.DOMParser;
   if (!Parser) return null;
   const parser = new Parser();
-  const svgDoc = parser.parseFromString(raw, "image/svg+xml");
+  // DOMParser.parseFromString is a TrustedHTML sink under require-trusted-types-for.
+  const asTrusted = (s) =>
+    /** @type {string & TrustedHTML} */ (
+      trustedSanitizedHtml(s, ownerDocument)
+    );
+  const svgDoc = parser.parseFromString(asTrusted(raw), "image/svg+xml");
   const svgRoot = svgDoc.documentElement;
   if (
     svgRoot &&
@@ -101,7 +106,7 @@ function parseMarkupRoot(html, ownerDocument) {
     };
   }
   const htmlDoc = parser.parseFromString(
-    `<div id="md-fo-root">${raw}</div>`,
+    asTrusted(`<div id="md-fo-root">${raw}</div>`),
     "text/html",
   );
   const wrap = htmlDoc.getElementById("md-fo-root");
@@ -186,7 +191,9 @@ export function sanitizeKeepingForeignObjects(
   if (!RestoreParser || !stash.length) return clean;
 
   const outDoc = new RestoreParser().parseFromString(
-    `<div id="md-fo-out">${clean}</div>`,
+    /** @type {string & TrustedHTML} */ (
+      trustedSanitizedHtml(`<div id="md-fo-out">${clean}</div>`, ownerDocument)
+    ),
     "text/html",
   );
   const outRoot = outDoc.getElementById("md-fo-out");
@@ -205,7 +212,7 @@ export function sanitizeKeepingForeignObjects(
       fo.setAttribute(name, value);
     }
     fo.innerHTML = /** @type {string & TrustedHTML} */ (
-      trustedSanitizedHtml(entry.inner)
+      trustedSanitizedHtml(entry.inner, ownerDocument)
     );
   }
 
@@ -588,7 +595,7 @@ export function parseSandboxMermaidSvg(result, doc, purify) {
   const lifted = liftStyleAttributes(clean, scopeHint);
   const tpl = doc.createElement("template");
   tpl.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedSanitizedHtml(lifted.html)
+    trustedSanitizedHtml(lifted.html, doc)
   );
   const svg = tpl.content.firstElementChild;
   if (svg?.localName !== "svg" || svg.namespaceURI !== SVG_NS) {

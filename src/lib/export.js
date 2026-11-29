@@ -4,7 +4,7 @@ import { extractFrontmatter } from "../markdown/frontmatter.js";
 import { installMarkdownLinkHooks } from "./link-targets.js";
 import { sanitizeKeepingForeignObjects } from "./mermaid-svg.js";
 import { installSafeMediaHooks } from "./safe-media-uri.js";
-import { trustedSanitizedHtml } from "./trusted-html.js";
+import { trustedSanitizedHtml, writeTrustedHtml } from "./trusted-html.js";
 
 /** Generator / provenance stamped into every export. */
 export const GENERATOR_URL = "https://markdown.ericperret.org/";
@@ -737,7 +737,7 @@ function printHtmlDocument(html) {
     win.addEventListener("afterprint", finish);
 
     doc.open();
-    doc.write(html);
+    writeTrustedHtml(doc, html);
     doc.close();
 
     const triggerPrint = async () => {
@@ -844,9 +844,10 @@ ${body}
  */
 function sanitizedPreviewRoot(previewEl) {
   const html = sanitizeExportHtml(preparePreviewClone(previewEl).innerHTML);
-  const wrap = previewEl.ownerDocument.createElement("div");
+  const doc = previewEl.ownerDocument;
+  const wrap = doc.createElement("div");
   wrap.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedSanitizedHtml(html)
+    trustedSanitizedHtml(html, doc)
   );
   return wrap;
 }

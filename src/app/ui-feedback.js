@@ -69,6 +69,7 @@ export function clearUntrustedPreview() {
   preview.innerHTML = /** @type {string & TrustedHTML} */ (
     trustedStaticHtml(
       '<p class="external-preview-placeholder">Preview is paused until you accept this content.</p>',
+      preview.ownerDocument,
     )
   );
   hooks.schedulePreviewFrameHeight?.();
@@ -96,7 +97,7 @@ export function clearPreviewContent() {
   }
   state.mermaidGen += 1;
   preview.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedStaticHtml("")
+    trustedStaticHtml("", preview.ownerDocument)
   );
   if (previewPane) previewPane.scrollTop = 0;
   hooks.schedulePreviewFrameHeight?.();

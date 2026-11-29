@@ -119,6 +119,7 @@ export function enhanceSectionToggles() {
     twistie.innerHTML = /** @type {string & TrustedHTML} */ (
       trustedStaticHtml(
         '<svg viewBox="0 0 12 12" focusable="false"><path fill="currentColor" d="M0 0h12L6 12z"/></svg>',
+        twistie.ownerDocument,
       )
     );
     btn.appendChild(twistie);

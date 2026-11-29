@@ -60,7 +60,9 @@ export function buildContentSecurityPolicy(scriptSrc) {
     "connect-src 'self' https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com",
     "worker-src 'self' blob:",
     // Chromium enforces; browsers without Trusted Types ignore these.
-    "trusted-types md-editor",
+    // `dompurify` = DOMPurify sanitize; `allow-duplicates` = per-window policies
+    // (same-origin preview iframes share the factory with the parent).
+    "trusted-types md-editor dompurify 'allow-duplicates'",
     "require-trusted-types-for 'script'",
     "upgrade-insecure-requests",
   ].join("; ");

@@ -1,4 +1,4 @@
-import { trustedStaticHtml } from "../../lib/trusted-html.js";
+import { trustedStaticHtml, writeTrustedHtml } from "../../lib/trusted-html.js";
 import {
   buildPreviewFrameCsp,
   MERMAID_ZOOM_BTN_SVG,
@@ -64,7 +64,8 @@ function prepareZoomStageDocument() {
     "&quot;",
   );
   doc.open();
-  doc.write(
+  writeTrustedHtml(
+    doc,
     '<!DOCTYPE html><html lang="en"><head>' +
       '<meta charset="UTF-8" />' +
       '<meta http-equiv="Content-Security-Policy" content="' +
@@ -99,7 +100,7 @@ export function ensureMermaidZoomControls(host) {
   btn.title = "Zoom diagram";
   btn.setAttribute("aria-label", "Zoom diagram");
   btn.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedStaticHtml(MERMAID_ZOOM_BTN_SVG)
+    trustedStaticHtml(MERMAID_ZOOM_BTN_SVG, host.ownerDocument)
   );
   host.appendChild(btn);
 }

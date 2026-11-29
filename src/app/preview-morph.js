@@ -30,7 +30,7 @@ export function morphPreviewHtml(
   const doc = preview.ownerDocument;
   const tpl = doc.createElement("template");
   tpl.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedSanitizedHtml(html)
+    trustedSanitizedHtml(html, doc)
   );
   const oldKids = [...preview.childNodes];
   const newKids = [...tpl.content.childNodes];
