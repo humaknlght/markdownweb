@@ -135,6 +135,9 @@ describe("csp.mjs", () => {
     const csp = buildContentSecurityPolicy(src);
     assert.match(csp, /default-src 'self'/);
     assert.match(csp, /object-src 'none'/);
+    assert.match(csp, /frame-src 'self'/);
+    assert.match(csp, /trusted-types md-editor/);
+    assert.match(csp, /require-trusted-types-for 'script'/);
     assert.match(csp, /media-src 'self' data: blob:/);
     assert.match(csp, /img-src 'self' data: blob:/);
     assert.doesNotMatch(csp, /img-src[^;]*https:/);

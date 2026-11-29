@@ -1,3 +1,4 @@
+import { trustedStaticHtml } from "../lib/trusted-html.js";
 import { hooks } from "./hooks.js";
 import { collapsedSections, preview, previewPane, state } from "./state.js";
 
@@ -115,8 +116,11 @@ export function enhanceSectionToggles() {
     twistie.className = "md-section-twistie";
     twistie.setAttribute("aria-hidden", "true");
     // SVG (not ▼) so rotate(-90deg) pivots on the triangle's geometric center.
-    twistie.innerHTML =
-      '<svg viewBox="0 0 12 12" focusable="false"><path fill="currentColor" d="M0 0h12L6 12z"/></svg>';
+    twistie.innerHTML = /** @type {string & TrustedHTML} */ (
+      trustedStaticHtml(
+        '<svg viewBox="0 0 12 12" focusable="false"><path fill="currentColor" d="M0 0h12L6 12z"/></svg>',
+      )
+    );
     btn.appendChild(twistie);
     heading.append(btn, label);
   }

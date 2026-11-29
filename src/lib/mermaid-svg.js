@@ -4,6 +4,8 @@
  * output is treated as untrusted markup.
  */
 
+import { trustedSanitizedHtml } from "./trusted-html.js";
+
 /** Tags blocked in untrusted markup (phishing chrome / controls). */
 export const UNTRUSTED_FORBID_TAGS = [
   "form",
@@ -202,7 +204,9 @@ export function sanitizeKeepingForeignObjects(
     for (const [name, value] of Object.entries(entry.attrs)) {
       fo.setAttribute(name, value);
     }
-    fo.innerHTML = entry.inner;
+    fo.innerHTML = /** @type {string & TrustedHTML} */ (
+      trustedSanitizedHtml(entry.inner)
+    );
   }
 
   return outRoot.innerHTML;
@@ -583,7 +587,9 @@ export function parseSandboxMermaidSvg(result, doc, purify) {
       : (String(clean).match(/\bid\s*=\s*["'](mermaid-\d+)["']/)?.[1] ?? "");
   const lifted = liftStyleAttributes(clean, scopeHint);
   const tpl = doc.createElement("template");
-  tpl.innerHTML = lifted.html;
+  tpl.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(lifted.html)
+  );
   const svg = tpl.content.firstElementChild;
   if (svg?.localName !== "svg" || svg.namespaceURI !== SVG_NS) {
     return null;

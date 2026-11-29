@@ -1,3 +1,4 @@
+import { trustedStaticHtml } from "../../lib/trusted-html.js";
 import {
   buildPreviewFrameCsp,
   MERMAID_ZOOM_BTN_SVG,
@@ -97,7 +98,9 @@ export function ensureMermaidZoomControls(host) {
   btn.className = "mermaid-zoom-btn";
   btn.title = "Zoom diagram";
   btn.setAttribute("aria-label", "Zoom diagram");
-  btn.innerHTML = MERMAID_ZOOM_BTN_SVG;
+  btn.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedStaticHtml(MERMAID_ZOOM_BTN_SVG)
+  );
   host.appendChild(btn);
 }
 

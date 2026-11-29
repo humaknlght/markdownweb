@@ -1,4 +1,5 @@
 import { setRule } from "../lib/dynamic-style.js";
+import { trustedSanitizedHtml } from "../lib/trusted-html.js";
 import { EDITOR_HIGHLIGHT_MAX } from "./constants.js";
 import { hooks } from "./hooks.js";
 import {
@@ -37,9 +38,13 @@ export function updateEditorHighlight() {
   // Trailing newline keeps the highlight layer height aligned with the textarea.
   // Sanitize before innerHTML so textarea value cannot be reinterpreted as markup
   // (CodeQL js/xss-through-dom). Highlight output is span/class only.
-  editorHighlightCode.innerHTML = DOMPurify.sanitize(
-    `${decorateEmbedTokens(html)}\n`,
-    { ALLOWED_TAGS: ["span"], ALLOWED_ATTR: ["class"] },
+  editorHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(
+      DOMPurify.sanitize(`${decorateEmbedTokens(html)}\n`, {
+        ALLOWED_TAGS: ["span"],
+        ALLOWED_ATTR: ["class"],
+      }),
+    )
   );
   syncEditorHighlightScroll({ insets: true });
 }

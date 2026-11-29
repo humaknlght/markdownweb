@@ -5,6 +5,8 @@
  * Images with the same src stay the same elements, so they are not re-decoded.
  */
 
+import { trustedSanitizedHtml } from "../lib/trusted-html.js";
+
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
 const MEDIA = new Set(["IMG", "VIDEO", "AUDIO", "SOURCE", "IFRAME"]);
@@ -27,7 +29,9 @@ export function morphPreviewHtml(
   const pool = collectMedia(preview);
   const doc = preview.ownerDocument;
   const tpl = doc.createElement("template");
-  tpl.innerHTML = html;
+  tpl.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(html)
+  );
   const oldKids = [...preview.childNodes];
   const newKids = [...tpl.content.childNodes];
 

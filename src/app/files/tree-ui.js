@@ -1,3 +1,4 @@
+import { trustedStaticHtml } from "../../lib/trusted-html.js";
 import { hooks } from "../hooks.js";
 import {
   DRIVE_ROOT_UI_NAME,
@@ -235,7 +236,9 @@ export function updateFilesChrome() {
       (needsOnlineToConnect && driveMode && !hasDriveRoot);
     if (hasDriveRoot) {
       filesConnectDriveBtn.classList.add("svg-btn");
-      filesConnectDriveBtn.innerHTML = DRIVE_DISCONNECT_ICON;
+      filesConnectDriveBtn.innerHTML = /** @type {string & TrustedHTML} */ (
+        trustedStaticHtml(DRIVE_DISCONNECT_ICON)
+      );
       filesConnectDriveBtn.title =
         "Disconnect Google Drive and\nclear your saved sign-in";
       filesConnectDriveBtn.setAttribute("aria-label", "Disconnect");
@@ -247,7 +250,9 @@ export function updateFilesChrome() {
       filesConnectDriveBtn.setAttribute("aria-label", "Unlock Drive");
     } else {
       filesConnectDriveBtn.classList.add("svg-btn");
-      filesConnectDriveBtn.innerHTML = DRIVE_CONNECT_ICON;
+      filesConnectDriveBtn.innerHTML = /** @type {string & TrustedHTML} */ (
+        trustedStaticHtml(DRIVE_CONNECT_ICON)
+      );
       filesConnectDriveBtn.title = "Connect Google Drive";
       filesConnectDriveBtn.setAttribute("aria-label", "Connect Drive");
     }
@@ -258,7 +263,9 @@ export function updateFilesChrome() {
       !state.gistConfigured || !gistMode || gistOfflineBlock;
     if (hasGistRoot) {
       filesConnectGistBtn.classList.add("svg-btn");
-      filesConnectGistBtn.innerHTML = DRIVE_DISCONNECT_ICON;
+      filesConnectGistBtn.innerHTML = /** @type {string & TrustedHTML} */ (
+        trustedStaticHtml(DRIVE_DISCONNECT_ICON)
+      );
       filesConnectGistBtn.title =
         "Disconnect GitHub Gist and\nclear your saved token";
       filesConnectGistBtn.setAttribute("aria-label", "Disconnect Gist");
@@ -270,7 +277,9 @@ export function updateFilesChrome() {
       filesConnectGistBtn.setAttribute("aria-label", "Unlock Gist");
     } else {
       filesConnectGistBtn.classList.add("svg-btn");
-      filesConnectGistBtn.innerHTML = DRIVE_CONNECT_ICON;
+      filesConnectGistBtn.innerHTML = /** @type {string & TrustedHTML} */ (
+        trustedStaticHtml(DRIVE_CONNECT_ICON)
+      );
       filesConnectGistBtn.title = "Connect GitHub Gist";
       filesConnectGistBtn.setAttribute("aria-label", "Connect Gist");
     }

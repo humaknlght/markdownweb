@@ -47,6 +47,8 @@ export function buildContentSecurityPolicy(scriptSrc) {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
+    // Child helpers (mermaid-sandbox, url-fetch-helper) and preview frames.
+    "frame-src 'self'",
     `script-src ${scriptSrc}`,
     // No 'unsafe-inline': dynamic CSS uses a constructable stylesheet + classes.
     "style-src 'self'",
@@ -57,6 +59,9 @@ export function buildContentSecurityPolicy(scriptSrc) {
     // Drive REST + GitHub Gist API from the main app (tokens never in Markdown).
     "connect-src 'self' https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com",
     "worker-src 'self' blob:",
+    // Chromium enforces; browsers without Trusted Types ignore these.
+    "trusted-types md-editor",
+    "require-trusted-types-for 'script'",
     "upgrade-insecure-requests",
   ].join("; ");
 }

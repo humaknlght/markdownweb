@@ -1,3 +1,4 @@
+import { trustedStaticHtml } from "../lib/trusted-html.js";
 import { RENDER_LOADING_DELAY_MS } from "./constants.js";
 import { hooks } from "./hooks.js";
 import {
@@ -65,8 +66,11 @@ export function clearUntrustedPreview() {
     state.rafId = 0;
   }
   state.mermaidGen += 1;
-  preview.innerHTML =
-    '<p class="external-preview-placeholder">Preview is paused until you accept this content.</p>';
+  preview.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedStaticHtml(
+      '<p class="external-preview-placeholder">Preview is paused until you accept this content.</p>',
+    )
+  );
   hooks.schedulePreviewFrameHeight?.();
   hooks.invalidateScrollAnchors();
   hooks.updateDocOutline();
@@ -91,7 +95,9 @@ export function clearPreviewContent() {
     state.rafId = 0;
   }
   state.mermaidGen += 1;
-  preview.innerHTML = "";
+  preview.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedStaticHtml("")
+  );
   if (previewPane) previewPane.scrollTop = 0;
   hooks.schedulePreviewFrameHeight?.();
   hooks.invalidateScrollAnchors();

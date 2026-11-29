@@ -4,6 +4,7 @@ import { extractFrontmatter } from "../markdown/frontmatter.js";
 import { installMarkdownLinkHooks } from "./link-targets.js";
 import { sanitizeKeepingForeignObjects } from "./mermaid-svg.js";
 import { installSafeMediaHooks } from "./safe-media-uri.js";
+import { trustedSanitizedHtml } from "./trusted-html.js";
 
 /** Generator / provenance stamped into every export. */
 export const GENERATOR_URL = "https://markdown.ericperret.org/";
@@ -844,7 +845,9 @@ ${body}
 function sanitizedPreviewRoot(previewEl) {
   const html = sanitizeExportHtml(preparePreviewClone(previewEl).innerHTML);
   const wrap = previewEl.ownerDocument.createElement("div");
-  wrap.innerHTML = html;
+  wrap.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(html)
+  );
   return wrap;
 }
 
