@@ -9,6 +9,7 @@ import {
 } from "../../src/gist/gist-token-vault.js";
 import {
   clearGistAccessToken,
+  gatePatConnectVault,
   setGistPersonalAccessToken,
 } from "../../src/gist/github-gist.js";
 import {
@@ -198,5 +199,60 @@ describe("github-host-tokens", () => {
     await setGithubHostToken(HOST_A, "ghp_new");
     assert.equal(getGithubHostToken(HOST_A), "ghp_new");
     assert.equal(await findOtherHostWithToken("ghp_new", HOST_B), HOST_A);
+  });
+});
+
+describe("gatePatConnectVault", () => {
+  it("requires memory-only consent when PRF is unavailable", async () => {
+    let asked = false;
+    const declined = await gatePatConnectVault({
+      getPrf: async () => false,
+      confirmMemoryOnly: () => {
+        asked = true;
+        return false;
+      },
+      prepareVault: async () => {
+        throw new Error("should not prepare");
+      },
+    });
+    assert.equal(declined.ok, false);
+    assert.equal(asked, true);
+
+    const accepted = await gatePatConnectVault({
+      getPrf: async () => false,
+      confirmMemoryOnly: () => true,
+      prepareVault: async () => {
+        throw new Error("should not prepare");
+      },
+    });
+    assert.equal(accepted.ok, true);
+  });
+
+  it("requires a ready PRF vault when capability is true", async () => {
+    const ready = await gatePatConnectVault({
+      getPrf: async () => true,
+      prepareVault: async () => ({ ready: true }),
+      confirmMemoryOnly: () => {
+        throw new Error("should not ask memory-only");
+      },
+    });
+    assert.equal(ready.ok, true);
+
+    const failed = await gatePatConnectVault({
+      getPrf: async () => true,
+      prepareVault: async () => ({ ready: false, reason: "unsupported" }),
+      confirmMemoryOnly: () => true,
+    });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.reason, "unsupported");
+  });
+
+  it("falls back to memory-only consent when PRF capability is unknown", async () => {
+    const accepted = await gatePatConnectVault({
+      getPrf: async () => null,
+      prepareVault: async () => ({ ready: false, reason: "unsupported" }),
+      confirmMemoryOnly: () => true,
+    });
+    assert.equal(accepted.ok, true);
   });
 });

@@ -2,23 +2,30 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildPreviewFrameCsp,
+  MERMAID_ZOOM_FRAME_SANDBOX,
   PREVIEW_FRAME_CSP,
   PREVIEW_FRAME_SANDBOX,
   PRINT_FRAME_SANDBOX,
   previewFrameOriginSrc,
 } from "../../src/app/constants.js";
 
-describe("preview / print frame sandbox", () => {
+describe("preview / print / zoom frame sandbox", () => {
   it("never enables scripts or popups; print adds modals only", () => {
     expectSandboxTokens(PREVIEW_FRAME_SANDBOX, ["allow-same-origin"]);
+    expectSandboxTokens(MERMAID_ZOOM_FRAME_SANDBOX, ["allow-same-origin"]);
     expectSandboxTokens(PRINT_FRAME_SANDBOX, [
       "allow-modals",
       "allow-same-origin",
     ]);
-    assert.doesNotMatch(PREVIEW_FRAME_SANDBOX, /\ballow-scripts\b/);
-    assert.doesNotMatch(PREVIEW_FRAME_SANDBOX, /\ballow-popups\b/);
-    assert.doesNotMatch(PRINT_FRAME_SANDBOX, /\ballow-scripts\b/);
-    assert.doesNotMatch(PRINT_FRAME_SANDBOX, /\ballow-popups\b/);
+    for (const sandbox of [
+      PREVIEW_FRAME_SANDBOX,
+      MERMAID_ZOOM_FRAME_SANDBOX,
+      PRINT_FRAME_SANDBOX,
+    ]) {
+      assert.doesNotMatch(sandbox, /\ballow-scripts\b/);
+      assert.doesNotMatch(sandbox, /\ballow-popups\b/);
+      assert.match(sandbox, /\ballow-same-origin\b/);
+    }
   });
 });
 

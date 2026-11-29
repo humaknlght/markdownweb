@@ -15,6 +15,7 @@ import {
   getCachedVaultKey,
   readVaultMeta,
   sealToken,
+  setCachedVaultKey,
   unsealToken,
 } from "./gist-token-vault.js";
 import { getGistAccessToken } from "./github-gist.js";
@@ -23,7 +24,7 @@ export const GITHUB_HOST_TOKEN_KEY_PREFIX = "md-editor:githubHostToken:";
 export const GITHUB_TOKEN_SCOPE_MIGRATION_KEY = "md-editor:githubTokenScopeV1";
 
 const GITHUB_COM = "github.com";
-const DEFAULT_PAT_TTL_SEC = 365 * 24 * 60 * 60;
+const DEFAULT_PAT_TTL_SEC = 90 * 24 * 60 * 60;
 const TOKEN_EXPIRY_SKEW_MS = 60_000;
 
 /** @type {Map<string, string>} */
@@ -221,8 +222,21 @@ export async function setGithubHostToken(host, pat) {
   hostTokens.set(normalized, token);
   localStorage.removeItem(storageKey);
 
-  const key = getCachedVaultKey();
-  const meta = readVaultMeta();
+  let key = getCachedVaultKey();
+  let meta = readVaultMeta();
+  // Parity with gist Connect: if vault meta exists but the key is not cached yet,
+  // prompt under this user gesture so enterprise PATs can seal too.
+  if (!key && meta?.kind === "prf") {
+    try {
+      const ensured = await ensureVaultKey();
+      key = ensured.key;
+      setCachedVaultKey(key);
+      meta = readVaultMeta() || meta;
+    } catch (err) {
+      if (err?.name === "AbortError" || err?.name === "NotAllowedError")
+        throw err;
+    }
+  }
   if (!key || meta?.kind !== "prf") return { sealed: false };
   const expiresAt =
     Date.now() + DEFAULT_PAT_TTL_SEC * 1000 - TOKEN_EXPIRY_SKEW_MS;

@@ -2,6 +2,7 @@
  * Open Markdown from a URL (or file) without relaxing main-page CSP.
  */
 
+import { ensureFetchHostApproved } from "../url-fetch/approved-fetch-hosts.js";
 import {
   addGithubCompatibleHost,
   classifyOpenUrl,
@@ -40,6 +41,7 @@ import {
   assertTokenNotSavedForOtherHost,
   ensureHandlePermission,
   findLatestEditableInDirectory,
+  gatePatConnectVault,
   getGistAccessToken,
   getGithubHostToken,
   hasSealedGistSession,
@@ -47,7 +49,6 @@ import {
   isFsAccessSupported,
   loadStoredOpenInboxDirectory,
   pickOpenInboxDirectory,
-  prepareGistTokenVault,
   readTextFileMeta,
   removeGithubHostToken,
   setGistPersonalAccessToken,
@@ -208,6 +209,15 @@ export async function openMarkdownFromUrl(urlString) {
 
   // Public https fetch via helper (includes raw.githubusercontent.com).
   try {
+    const parsed = parseHttpsUrl(urlString);
+    if (!parsed) {
+      setDialogError("Enter a public https:// URL");
+      return "error";
+    }
+    if (!ensureFetchHostApproved(parsed.hostname)) {
+      setDialogError("Fetch cancelled");
+      return "error";
+    }
     setOpening(true);
     const result = await fetchViaUrlHelper(urlString);
     if (!hooks.confirmDiscardIfDirty()) return "error";
@@ -331,7 +341,8 @@ async function openGithubContentsUrl(urlString) {
 
 /**
  * Boot / deep-link entry: `#url=` / `?url=` when no md/mdz.
- * @returns {Promise<boolean>} true if remote Markdown was loaded into the editor
+ * Never auto-fetches — only prefills the Open dialog so the user must confirm.
+ * @returns {Promise<boolean>} always false (no editor content loaded here)
  */
 export async function tryOpenUrlFromLocation() {
   const fromHash = new URLSearchParams(window.location.hash.slice(1));
@@ -363,16 +374,7 @@ export async function tryOpenUrlFromLocation() {
     return false;
   }
 
-  const result = await openMarkdownFromUrl(urlParam);
-  if (result === "ok") {
-    hooks.clearOpenUrlFromLocation();
-    return true;
-  }
-  openOpenUrlDialog({
-    url: urlParam,
-    fallbackUrl: result === "fallback" ? urlParam : "",
-    preserveError: result === "error" || result === "need_auth",
-  });
+  openOpenUrlDialog({ url: urlParam });
   hooks.clearOpenUrlFromLocation();
   return false;
 }
@@ -482,21 +484,32 @@ function setupOpenUrlDialog() {
       const url = openUrlInput?.value?.trim() || "";
       const host = parseGithubFileUrl(url)?.host || GITHUB_COM;
       try {
-        try {
-          await prepareGistTokenVault();
-        } catch (err) {
-          if (err?.name === "AbortError" || err?.name === "NotAllowedError")
-            return;
+        const gate = await gatePatConnectVault();
+        if (!gate.ok) {
+          hooks.showToast(
+            gate.reason === "declined"
+              ? "Connect cancelled"
+              : "Passkey sealing is required in this browser — try again",
+          );
+          return;
         }
         const pat = await hooks.promptGistPersonalAccessToken({ host });
         if (!pat) return;
         if (host === GITHUB_COM) {
           await assertTokenNotSavedForOtherHost(pat, GITHUB_COM);
-          await setGistPersonalAccessToken(pat);
-          hooks.showToast("GitHub token saved in this browser");
+          const saved = await setGistPersonalAccessToken(pat);
+          hooks.showToast(
+            saved.sealed
+              ? "GitHub token sealed in this browser"
+              : "GitHub token saved in memory only (lost on refresh)",
+          );
         } else {
-          await setGithubHostToken(host, pat);
-          hooks.showToast(`Token for ${host} saved in this browser`);
+          const saved = await setGithubHostToken(host, pat);
+          hooks.showToast(
+            saved.sealed
+              ? `Token for ${host} sealed in this browser`
+              : `Token for ${host} saved in memory only (lost on refresh)`,
+          );
         }
         if (openUrlNeedAuth) openUrlNeedAuth.hidden = true;
         setDialogError("");

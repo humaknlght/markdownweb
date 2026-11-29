@@ -15,6 +15,7 @@ import {
   clearVaultStorage,
   ensureVaultKey,
   getCachedVaultKey,
+  getPrfCapability,
   hasSealedGistSession,
   migrateAwayFromIdbVault,
   purgeLegacyCleartextToken,
@@ -49,9 +50,12 @@ export {
   updateGistFile,
 };
 
-/** PATs do not expire like OAuth access tokens; seal with a long horizon. */
-const DEFAULT_PAT_TTL_SEC = 365 * 24 * 60 * 60;
+/** PATs do not expire like OAuth access tokens; sealed blob TTL (90 days). */
+const DEFAULT_PAT_TTL_SEC = 90 * 24 * 60 * 60;
 const TOKEN_EXPIRY_SKEW_MS = 60_000;
+
+const MEMORY_ONLY_CONFIRM =
+  "This browser cannot seal the token with a passkey. The personal access token will stay in memory only and will be lost when you refresh or close this tab. Continue?";
 
 /** Legacy key purge only — never written. */
 export const GIST_TOKEN_SESSION_KEY = "md-editor:gistAccessTokenSession";
@@ -117,6 +121,70 @@ export async function prepareGistTokenVault() {
     if (err?.name === "NotSupportedError")
       return { ready: false, reason: "unsupported" };
     return { ready: false, reason: "error" };
+  }
+}
+
+/**
+ * Gate Connect before accepting a new PAT: require PRF vault when available;
+ * otherwise require explicit memory-only consent. Cancelled WebAuthn aborts.
+ * @param {{
+ *   confirmMemoryOnly?: (message: string) => boolean,
+ *   getPrf?: () => Promise<boolean | null>,
+ *   prepareVault?: () => Promise<{ ready: boolean, reason?: string }>,
+ * }} [deps]
+ * @returns {Promise<{ ok: true } | { ok: false, reason: string }>}
+ */
+export async function gatePatConnectVault(deps = {}) {
+  const confirmFn =
+    typeof deps.confirmMemoryOnly === "function"
+      ? deps.confirmMemoryOnly
+      : (msg) =>
+          typeof globalThis.confirm === "function"
+            ? globalThis.confirm(msg)
+            : false;
+  const getPrf =
+    typeof deps.getPrf === "function" ? deps.getPrf : getPrfCapability;
+  const prepareVault =
+    typeof deps.prepareVault === "function"
+      ? deps.prepareVault
+      : prepareGistTokenVault;
+
+  /** @type {boolean | null} */
+  let capability;
+  try {
+    capability = await getPrf();
+  } catch {
+    capability = null;
+  }
+
+  if (capability === false) {
+    if (!confirmFn(MEMORY_ONLY_CONFIRM)) {
+      return { ok: false, reason: "declined" };
+    }
+    return { ok: true };
+  }
+
+  try {
+    const prepared = await prepareVault();
+    if (prepared.ready) return { ok: true };
+    if (capability === true) {
+      return { ok: false, reason: prepared.reason || "vault" };
+    }
+    if (!confirmFn(MEMORY_ONLY_CONFIRM)) {
+      return { ok: false, reason: "declined" };
+    }
+    return { ok: true };
+  } catch (err) {
+    if (err?.name === "AbortError" || err?.name === "NotAllowedError") {
+      throw err;
+    }
+    if (capability === true) {
+      return { ok: false, reason: "vault" };
+    }
+    if (!confirmFn(MEMORY_ONLY_CONFIRM)) {
+      return { ok: false, reason: "declined" };
+    }
+    return { ok: true };
   }
 }
 

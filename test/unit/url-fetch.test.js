@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import {
+  APPROVED_FETCH_HOSTS_KEY,
+  addApprovedFetchHost,
+  ensureFetchHostApproved,
+  isApprovedFetchHost,
+  readApprovedFetchHosts,
+  writeApprovedFetchHosts,
+} from "../../src/url-fetch/approved-fetch-hosts.js";
 import {
   classifyOpenUrl,
   githubContentsApiUrl,
@@ -11,9 +19,11 @@ import {
   fileNameFromUrl,
   isAllowedFetchContentType,
   isAuthGatedHost,
+  isBlockedFetchHost,
   isUrlFetchMessage,
   makeUrlFetchMessage,
   parseHttpsUrl,
+  unwrapIpv4MappedHost,
 } from "../../src/url-fetch/url-fetch-api.js";
 
 describe("url-fetch-api", () => {
@@ -25,6 +35,43 @@ describe("url-fetch-api", () => {
     assert.equal(parseHttpsUrl("http://example.com/a.md"), null);
     assert.equal(parseHttpsUrl("javascript:alert(1)"), null);
     assert.equal(parseHttpsUrl("https://user:pass@example.com/a.md"), null);
+  });
+
+  it("blocks localhost, private, and link-local hosts", () => {
+    assert.equal(isBlockedFetchHost("localhost"), true);
+    assert.equal(isBlockedFetchHost("foo.local"), true);
+    assert.equal(isBlockedFetchHost("127.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("10.0.0.5"), true);
+    assert.equal(isBlockedFetchHost("192.168.1.1"), true);
+    assert.equal(isBlockedFetchHost("172.16.0.1"), true);
+    assert.equal(isBlockedFetchHost("169.254.1.1"), true);
+    assert.equal(isBlockedFetchHost("::1"), true);
+    assert.equal(isBlockedFetchHost("fe80::1"), true);
+    assert.equal(isBlockedFetchHost("fc00::1"), true);
+    assert.equal(isBlockedFetchHost("example.com"), false);
+    assert.equal(parseHttpsUrl("https://127.0.0.1/a.md"), null);
+    assert.equal(parseHttpsUrl("https://localhost/a.md"), null);
+  });
+
+  it("blocks IPv4-mapped IPv6 loopback and private addresses", () => {
+    assert.equal(unwrapIpv4MappedHost("::ffff:127.0.0.1"), "127.0.0.1");
+    assert.equal(unwrapIpv4MappedHost("::ffff:7f00:1"), "127.0.0.1");
+    assert.equal(
+      unwrapIpv4MappedHost("0:0:0:0:0:ffff:169.254.169.254"),
+      "169.254.169.254",
+    );
+    assert.equal(unwrapIpv4MappedHost("::ffff:a9fe:a9fe"), "169.254.169.254");
+    assert.equal(isBlockedFetchHost("::ffff:127.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("::ffff:7f00:1"), true);
+    assert.equal(isBlockedFetchHost("::ffff:169.254.169.254"), true);
+    assert.equal(isBlockedFetchHost("::ffff:10.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("::ffff:192.168.0.1"), true);
+    assert.equal(isBlockedFetchHost("::ffff:8.8.8.8"), false);
+    assert.equal(parseHttpsUrl("https://[::ffff:127.0.0.1]/a.md"), null);
+    assert.equal(
+      parseHttpsUrl("https://[::ffff:169.254.169.254]/latest/meta-data"),
+      null,
+    );
   });
 
   it("derives file names from paths", () => {
@@ -201,5 +248,68 @@ describe("tokenAllowedFor", () => {
       false,
     );
     assert.equal(tokenAllowedFor("https://api.github.com/repos", ""), false);
+  });
+});
+
+describe("approved-fetch-hosts", () => {
+  /** @type {Map<string, string>} */
+  let store;
+  /** @type {Storage | undefined} */
+  let original;
+
+  function makeMemoryStorage() {
+    return {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      clear: () => store.clear(),
+    };
+  }
+
+  beforeEach(() => {
+    store = new Map();
+    original = globalThis.localStorage;
+    globalThis.localStorage = /** @type {Storage} */ (makeMemoryStorage());
+  });
+
+  afterEach(() => {
+    if (original === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = original;
+  });
+
+  it("persists approved hosts and skips confirm on repeat", () => {
+    assert.equal(isApprovedFetchHost("cdn.example.com"), false);
+    assert.equal(
+      ensureFetchHostApproved("cdn.example.com", { confirm: () => true }),
+      true,
+    );
+    assert.equal(isApprovedFetchHost("cdn.example.com"), true);
+    assert.deepEqual(readApprovedFetchHosts(), ["cdn.example.com"]);
+    assert.equal(
+      ensureFetchHostApproved("cdn.example.com", {
+        confirm: () => {
+          throw new Error("should not confirm again");
+        },
+      }),
+      true,
+    );
+    addApprovedFetchHost("Other.Example.com");
+    assert.deepEqual(readApprovedFetchHosts().sort(), [
+      "cdn.example.com",
+      "other.example.com",
+    ]);
+    writeApprovedFetchHosts(["a.example"]);
+    assert.equal(
+      localStorage.getItem(APPROVED_FETCH_HOSTS_KEY),
+      '["a.example"]',
+    );
+  });
+
+  it("aborts when the user declines the confirm", () => {
+    assert.equal(
+      ensureFetchHostApproved("evil.example", { confirm: () => false }),
+      false,
+    );
+    assert.equal(isApprovedFetchHost("evil.example"), false);
   });
 });

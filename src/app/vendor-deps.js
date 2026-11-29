@@ -34,6 +34,7 @@ export {
   deleteGist,
   editableGistFiles,
   ensureGistAccessToken,
+  gatePatConnectVault,
   getGistAccessToken,
   githubGistEnabled,
   hasSealedGistSession,

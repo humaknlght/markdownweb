@@ -4,6 +4,7 @@ import "fake-indexeddb/auto";
 import {
   clearDriveAccessToken,
   DRIVE_TOKEN_SESSION_KEY,
+  gateDriveConnectVault,
   getDriveAccessToken,
   setDriveAccessToken,
   tryRestoreDriveAccessToken,
@@ -84,5 +85,51 @@ describe("drive session restore", () => {
     );
     assert.equal(await tryRestoreDriveAccessToken(), false);
     assert.equal(getDriveAccessToken(), null);
+  });
+});
+
+describe("gateDriveConnectVault", () => {
+  it("requires memory-only consent when PRF is unavailable", async () => {
+    let asked = false;
+    const declined = await gateDriveConnectVault({
+      getPrf: async () => false,
+      confirmMemoryOnly: () => {
+        asked = true;
+        return false;
+      },
+      prepareVault: async () => {
+        throw new Error("should not prepare");
+      },
+    });
+    assert.equal(declined.ok, false);
+    assert.equal(asked, true);
+
+    const accepted = await gateDriveConnectVault({
+      getPrf: async () => false,
+      confirmMemoryOnly: () => true,
+      prepareVault: async () => {
+        throw new Error("should not prepare");
+      },
+    });
+    assert.equal(accepted.ok, true);
+  });
+
+  it("requires a ready PRF vault when capability is true", async () => {
+    const ready = await gateDriveConnectVault({
+      getPrf: async () => true,
+      prepareVault: async () => ({ ready: true }),
+      confirmMemoryOnly: () => {
+        throw new Error("should not ask memory-only");
+      },
+    });
+    assert.equal(ready.ok, true);
+
+    const failed = await gateDriveConnectVault({
+      getPrf: async () => true,
+      prepareVault: async () => ({ ready: false, reason: "unsupported" }),
+      confirmMemoryOnly: () => true,
+    });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.reason, "unsupported");
   });
 });

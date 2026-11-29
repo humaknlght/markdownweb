@@ -40,9 +40,12 @@ function reply(event, fields) {
 async function fetchText(urlString, authorization) {
   const url = parseHttpsUrl(urlString);
   if (!url) {
-    throw Object.assign(new Error("Only https:// URLs are supported"), {
-      code: "invalid_url",
-    });
+    throw Object.assign(
+      new Error(
+        "Only public https:// URLs are supported (no localhost or private hosts)",
+      ),
+      { code: "invalid_url" },
+    );
   }
 
   const controller = new AbortController();
@@ -61,14 +64,40 @@ async function fetchText(urlString, authorization) {
   }
 
   try {
-    const response = await fetch(url.toString(), {
-      method: "GET",
-      credentials: "omit",
-      mode: "cors",
-      redirect: "follow",
-      signal: controller.signal,
-      headers,
-    });
+    // Do not follow redirects: under CORS, Location is opaque, and follow would
+    // allow a public host to bounce onto localhost / link-local / private IPs.
+    let response;
+    try {
+      response = await fetch(url.toString(), {
+        method: "GET",
+        credentials: "omit",
+        mode: "cors",
+        redirect: "error",
+        signal: controller.signal,
+        headers,
+      });
+    } catch (err) {
+      if (err?.name === "TypeError" && !controller.signal.aborted) {
+        throw Object.assign(
+          new Error(
+            "URL redirects are not followed (open the final https URL)",
+          ),
+          { code: "redirect" },
+        );
+      }
+      throw err;
+    }
+
+    // Defense in depth if a UA still returns a final URL (should match request).
+    const finalUrl = parseHttpsUrl(response.url || url.toString());
+    if (!finalUrl) {
+      throw Object.assign(
+        new Error(
+          "Only public https:// URLs are supported (no localhost or private hosts)",
+        ),
+        { code: "invalid_url" },
+      );
+    }
 
     if (!response.ok) {
       throw Object.assign(new Error(`Request failed (${response.status})`), {

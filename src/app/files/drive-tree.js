@@ -170,7 +170,7 @@ export async function connectGoogleDrive() {
     }
     if (isDriveSessionMemoryOnly()) {
       hooks.showToast(
-        `Connected — ${DRIVE_ROOT_UI_NAME} (session won’t survive refresh or closing this tab)`,
+        `Connected — ${DRIVE_ROOT_UI_NAME} (memory-only; lost on refresh or closing this tab)`,
       );
     } else {
       hooks.showToast(`Connected — ${DRIVE_ROOT_UI_NAME}`);
