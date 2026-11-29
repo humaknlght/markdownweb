@@ -411,6 +411,9 @@ describe("static source invariants", () => {
       /Cross-Origin-Embedder-Policy "require-corp"/,
     );
     assert.match(mermaidSandboxHt, /Permissions-Policy "/);
+    assert.match(mermaidSandboxHt, /publickey-credentials-get=\(\)/);
+    assert.match(mermaidSandboxHt, /fullscreen=\(\)/);
+    assert.doesNotMatch(mermaidSandboxHt, /publickey-credentials-get=\(self\)/);
     assert.match(
       mermaidSandboxHt,
       /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
@@ -422,6 +425,8 @@ describe("static source invariants", () => {
     assert.match(helperHt, /__DRIVE_HELPER_CSP__/);
     assert.match(helperHt, /Cross-Origin-Embedder-Policy "unsafe-none"/);
     assert.match(helperHt, /Permissions-Policy "/);
+    assert.match(helperHt, /publickey-credentials-get=\(\)/);
+    assert.doesNotMatch(helperHt, /publickey-credentials-get=\(self\)/);
     assert.match(
       helperHt,
       /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
@@ -434,12 +439,15 @@ describe("static source invariants", () => {
     assert.match(urlFetchHt, /X-Frame-Options "SAMEORIGIN"/);
     assert.match(urlFetchHt, /Cross-Origin-Embedder-Policy "require-corp"/);
     assert.match(urlFetchHt, /Permissions-Policy "/);
+    assert.match(urlFetchHt, /publickey-credentials-get=\(\)/);
+    assert.doesNotMatch(urlFetchHt, /writer=\(self\)/);
     assert.match(
       urlFetchHt,
       /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
     );
     assert.match(ht, /rel=prefetch/);
     assert.match(ht, /web-share=\(\)/);
+    assert.match(ht, /autoplay=\(self\)/);
     assert.match(ht, /fullscreen=\(self\)/);
     assert.match(ht, /writer=\(self\)/);
     assert.match(ht, /rewriter=\(self\)/);

@@ -156,10 +156,19 @@ const { scriptSrc, guideUrl, driveHelperCsp, urlFetchHelperCsp } =
   await resolveCspConfig();
 const contentSecurityPolicy = buildContentSecurityPolicy(scriptSrc);
 
+// Main app only: speech autoplay, present fullscreen, WebAuthn PRF vault,
+// Chrome Writing Assistance / Prompt API. Everything else explicitly denied.
+const MAIN_PERMISSIONS_POLICY =
+  "accelerometer=(), ambient-light-sensor=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(self), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=(), interest-cohort=(), writer=(self), rewriter=(self), proofreader=(self), language-model=(self)";
+
+// Helpers (drive OAuth popup, url-fetch iframe, mermaid sandbox) use none of the
+// powerful APIs above — deny the same feature set entirely.
+const HELPER_PERMISSIONS_POLICY =
+  "accelerometer=(), ambient-light-sensor=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=(), interest-cohort=(), writer=(), rewriter=(), proofreader=(), language-model=()";
+
 const HTML_HEADERS = {
   "Cache-Control": "no-cache",
-  "Permissions-Policy":
-    "accelerometer=(), ambient-light-sensor=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(self), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=(), interest-cohort=(), writer=(self), rewriter=(self), proofreader=(self), language-model=(self)",
+  "Permissions-Policy": MAIN_PERMISSIONS_POLICY,
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": contentSecurityPolicy,
   Link: `<${guideUrl}>;rel=prefetch`,
@@ -169,10 +178,10 @@ const HTML_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
 };
 
-/** Drive helper popup: same security baseline, no COEP, Google-capable CSP. */
+/** Drive helper popup: OAuth only — no WebAuthn/AI/fullscreen/speech. */
 const DRIVE_HELPER_HTML_HEADERS = {
   "Cache-Control": "no-store",
-  "Permissions-Policy": HTML_HEADERS["Permissions-Policy"],
+  "Permissions-Policy": HELPER_PERMISSIONS_POLICY,
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": driveHelperCsp,
   "X-Frame-Options": "DENY",
@@ -182,10 +191,10 @@ const DRIVE_HELPER_HTML_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
 };
 
-/** URL fetch helper iframe: COEP require-corp (must match embedder); https: connect-src. */
+/** URL fetch helper iframe: browser fetch only. */
 const URL_FETCH_HELPER_HTML_HEADERS = {
   "Cache-Control": "no-store",
-  "Permissions-Policy": HTML_HEADERS["Permissions-Policy"],
+  "Permissions-Policy": HELPER_PERMISSIONS_POLICY,
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": urlFetchHelperCsp,
   "X-Frame-Options": "SAMEORIGIN",
@@ -194,10 +203,10 @@ const URL_FETCH_HELPER_HTML_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
 };
 
-/** Mermaid sandbox iframe: opaque origin via CSP sandbox; CSP added per response. */
+/** Mermaid sandbox iframe: opaque-origin diagram render only. */
 const MERMAID_SANDBOX_HTML_HEADERS = {
   "Cache-Control": "no-cache",
-  "Permissions-Policy": HTML_HEADERS["Permissions-Policy"],
+  "Permissions-Policy": HELPER_PERMISSIONS_POLICY,
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "X-Frame-Options": "SAMEORIGIN",
   "Cross-Origin-Embedder-Policy": "require-corp",
