@@ -609,9 +609,31 @@ async function writeApacheConfig(
       `public/.htaccess missing ${GUIDE_URL_PLACEHOLDER} placeholder`,
     );
   }
+  for (const [label, placeholder] of [
+    ["mermaid-sandbox", MERMAID_SANDBOX_CSP_PLACEHOLDER],
+    ["url-fetch-helper", URL_FETCH_HELPER_CSP_PLACEHOLDER],
+    ["drive-helper", DRIVE_HELPER_CSP_PLACEHOLDER],
+  ]) {
+    if (!htaccess.includes(placeholder)) {
+      throw new Error(
+        `public/.htaccess missing ${placeholder} for ${label} (parent FilesMatch must re-apply helper CSP after unset)`,
+      );
+    }
+  }
   const mainCsp = buildContentSecurityPolicy(scriptSrc);
   htaccess = htaccess.replaceAll(MAIN_CSP_PLACEHOLDER, mainCsp);
   htaccess = htaccess.replaceAll(GUIDE_URL_PLACEHOLDER, guideUrl);
+  // Parent FilesMatch unsets CSP for helpers, then re-applies these (subdirectory
+  // Header set loses to that unset — see public/.htaccess).
+  htaccess = htaccess.replaceAll(
+    MERMAID_SANDBOX_CSP_PLACEHOLDER,
+    mermaidSandboxCsp,
+  );
+  htaccess = htaccess.replaceAll(
+    URL_FETCH_HELPER_CSP_PLACEHOLDER,
+    urlFetchHelperCsp,
+  );
+  htaccess = htaccess.replaceAll(DRIVE_HELPER_CSP_PLACEHOLDER, driveHelperCsp);
   await writeFile(path.join(distDir, ".htaccess"), htaccess);
 
   let helperHt = await readFile(

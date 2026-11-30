@@ -396,10 +396,21 @@ describe("static source invariants", () => {
       ht,
       /Cross-Origin-Embedder-Policy "unsafe-none" env=IS_DRIVE_AUTH_HELPER/,
     );
+    // Parent FilesMatch must re-apply helper CSPs after unset (subdirectory loses).
+    assert.match(
+      ht,
+      /Content-Security-Policy "__MERMAID_SANDBOX_CSP__" env=IS_MERMAID_SANDBOX/,
+    );
+    assert.match(
+      ht,
+      /Content-Security-Policy "__URL_FETCH_HELPER_CSP__" env=IS_URL_FETCH_HELPER/,
+    );
+    assert.match(
+      ht,
+      /Content-Security-Policy "__DRIVE_HELPER_CSP__" env=IS_DRIVE_AUTH_HELPER/,
+    );
+    assert.match(ht, /Referrer-Policy "no-referrer" env=IS_MERMAID_SANDBOX/);
     assert.match(ht, /env=!IS_DRIVE_HELPER/);
-    assert.doesNotMatch(ht, /__DRIVE_HELPER_CSP__/);
-    assert.doesNotMatch(ht, /__URL_FETCH_HELPER_CSP__/);
-    assert.doesNotMatch(ht, /__MERMAID_SANDBOX_CSP__/);
     const mermaidSandboxHt = await fs.readFile(
       path.join(root, "public/mermaid-sandbox/.htaccess"),
       "utf8",

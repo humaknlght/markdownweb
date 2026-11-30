@@ -96,6 +96,13 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       );
       assert.match(ht, /Require all denied/);
       assert.match(ht, /env=!IS_DRIVE_HELPER/);
+      // Helper CSPs are filled into the parent FilesMatch (not left as placeholders).
+      assert.doesNotMatch(ht, /__MERMAID_SANDBOX_CSP__/);
+      assert.doesNotMatch(ht, /__URL_FETCH_HELPER_CSP__/);
+      assert.doesNotMatch(ht, /__DRIVE_HELPER_CSP__/);
+      assert.match(ht, /sandbox allow-scripts/);
+      assert.match(ht, /connect-src 'self' https:/);
+      assert.match(ht, /accounts\.google\.com/);
       const helperHt = await fs.readFile(
         path.join(dist, "drive-helper", ".htaccess"),
         "utf8",
