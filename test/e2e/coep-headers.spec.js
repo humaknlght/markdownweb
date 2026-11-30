@@ -1,12 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { expect, test } from "playwright/test";
 import {
   acceptEncodingsFor,
   collectHtmlUrls,
   expectedCoep,
   startDistApache,
 } from "./apache-dist-server.js";
+import { expect, test } from "./fixtures.js";
 
 const distDir = path.resolve(process.cwd(), "dist");
 

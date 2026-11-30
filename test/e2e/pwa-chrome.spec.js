@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test } from "./fixtures.js";
 import { clearAppStorage, preparePage, waitForAppReady } from "./helpers.js";
 
 /**
@@ -12,6 +12,7 @@ async function mockInstalledPwa(
 ) {
   await page.addInitScript(
     ({ standalone: isStandalone, wcoVisible: overlayOn }) => {
+      if (window !== window.top) return;
       const realMatchMedia = window.matchMedia.bind(window);
       const stub = (query, matches) => ({
         matches,

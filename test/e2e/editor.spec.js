@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "playwright/test";
+import { expect, test } from "./fixtures.js";
 import {
   clickHelp,
   closeSettings,
@@ -111,6 +111,7 @@ test.describe("editor + render", () => {
     page,
   }) => {
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       window.__mdOpenWrites = [];
       window.showOpenFilePicker = async () => {
         const handle = {
@@ -165,6 +166,7 @@ test.describe("editor + render", () => {
     page,
   }) => {
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       window.__mdShortcutOpens = 0;
       window.showOpenFilePicker = async () => {
         window.__mdShortcutOpens += 1;
@@ -224,6 +226,7 @@ test.describe("editor + render", () => {
     page,
   }) => {
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       window.__mdConflictWrites = 0;
       window.__mdBumpDiskMtime = false;
       window.__mdConflictPrompt = "";
@@ -291,6 +294,7 @@ test.describe("editor + render", () => {
   test("first visit loads the GUIDE into the editor", async ({ page }) => {
     await preparePage(page);
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       try {
         localStorage.clear();
       } catch {
@@ -409,6 +413,7 @@ test.describe("editor + render", () => {
     page,
   }) => {
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       Object.defineProperty(navigator, "userAgent", {
         configurable: true,
         get: () =>
@@ -728,21 +733,29 @@ test.describe("editor + render", () => {
     });
 
     // Collapse the preview so gantt's hostWidth − labelMargin would go negative.
-    // Tag the style in the same turn it is created so later injections cannot
-    // steal the data-mermaid-narrow-test marker (suite flake).
+    // Use constructable sheets — parent CSP is style-src 'self' (no unsafe-inline).
     await page.evaluate(() => {
-      const parentStyle = document.createElement("style");
-      parentStyle.setAttribute("data-mermaid-narrow-test", "");
-      parentStyle.textContent =
-        ".preview-pane, #preview-frame { width: 40px !important; max-width: 40px !important; min-width: 40px !important; }";
-      document.head.appendChild(parentStyle);
+      const parentSheet = new CSSStyleSheet();
+      parentSheet.replaceSync(
+        ".preview-pane, #preview-frame { width: 40px !important; max-width: 40px !important; min-width: 40px !important; }",
+      );
+      document.adoptedStyleSheets = [
+        ...document.adoptedStyleSheets,
+        parentSheet,
+      ];
+      /** @type {CSSStyleSheet[]} */
+      const sheets = [parentSheet];
       const doc = document.getElementById("preview-frame")?.contentDocument;
-      if (!doc) return;
-      const style = doc.createElement("style");
-      style.setAttribute("data-mermaid-narrow-test", "");
-      style.textContent =
-        "#preview, #preview .mermaid { width: 40px !important; max-width: 40px !important; min-width: 40px !important; }";
-      doc.head.appendChild(style);
+      const view = doc?.defaultView;
+      if (doc && view && typeof view.CSSStyleSheet === "function") {
+        const frameSheet = new view.CSSStyleSheet();
+        frameSheet.replaceSync(
+          "#preview, #preview .mermaid { width: 40px !important; max-width: 40px !important; min-width: 40px !important; }",
+        );
+        doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, frameSheet];
+        sheets.push(frameSheet);
+      }
+      window.__mdNarrowTestSheets = sheets;
     });
 
     const gantt = [
@@ -768,18 +781,20 @@ test.describe("editor + render", () => {
 
     // Drop the narrow override so layout observers retry Mermaid at a safe width.
     await page.evaluate(() => {
-      for (const s of document.querySelectorAll(
-        "style[data-mermaid-narrow-test]",
-      )) {
-        s.remove();
-      }
-      const doc = document.getElementById("preview-frame")?.contentDocument;
-      if (doc) {
-        for (const s of doc.querySelectorAll(
-          "style[data-mermaid-narrow-test]",
-        )) {
-          s.remove();
+      /** @type {CSSStyleSheet[] | undefined} */
+      const sheets = window.__mdNarrowTestSheets;
+      if (sheets?.length) {
+        const drop = new Set(sheets);
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+          (s) => !drop.has(s),
+        );
+        const doc = document.getElementById("preview-frame")?.contentDocument;
+        if (doc) {
+          doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(
+            (s) => !drop.has(s),
+          );
         }
+        delete window.__mdNarrowTestSheets;
       }
       document
         .getElementById("panes")

@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test } from "./fixtures.js";
 import { openFreshApp } from "./helpers.js";
 
 test.describe("writing tools", () => {
@@ -8,6 +8,7 @@ test.describe("writing tools", () => {
     // Playwright Chromium may ship LanguageModel / Writer globals; strip them
     // so this case stays hermetic for “unsupported browser”.
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       for (const key of [
         "Writer",
         "Rewriter",
