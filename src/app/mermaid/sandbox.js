@@ -88,6 +88,9 @@ async function rememberSandboxDocument(url) {
   try {
     const response = await fetch(url, { cache: "reload" });
     if (!response.ok) return;
+    // Do not store CSP-less responses — they stay same-origin and Mermaid hangs.
+    const csp = response.headers.get("content-security-policy") || "";
+    if (!/\bsandbox allow-scripts\b/.test(csp)) return;
     const cache = await caches.open(PAGE_SANDBOX_CACHE);
     await cache.put(url, response);
   } catch {
