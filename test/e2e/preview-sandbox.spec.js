@@ -1,5 +1,5 @@
-import { expect, test } from "playwright/test";
 import { buildPreviewFrameCsp } from "../../src/app/constants.js";
+import { expect, test } from "./fixtures.js";
 import {
   headingText,
   openFreshApp,

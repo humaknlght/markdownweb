@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test } from "./fixtures.js";
 import { headingText, openFreshApp, previewLocator } from "./helpers.js";
 
 test.describe("views / slides / present", () => {

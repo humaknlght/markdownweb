@@ -8,6 +8,9 @@ import { expect } from "playwright/test";
 export async function preparePage(page, speechOptions = {}) {
   await stubSpeechSynthesis(page, speechOptions);
   await page.addInitScript(() => {
+    // Playwright runs init scripts in every frame. Preview / zoom / Mermaid
+    // sandbox frames must not touch serviceWorker (opaque or scriptless).
+    if (window !== window.top) return;
     if (navigator.serviceWorker?.getRegistrations) {
       navigator.serviceWorker.getRegistrations().then((regs) => {
         for (const reg of regs) reg.unregister();
@@ -85,6 +88,7 @@ export async function clearAppStorage(page) {
 export async function stubSpeechSynthesis(page, options = {}) {
   await page.addInitScript(
     (opts) => {
+      if (window !== window.top) return;
       const voices = opts.cloudOnly
         ? [
             {

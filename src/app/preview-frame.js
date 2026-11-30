@@ -321,6 +321,13 @@ export function initPreviewFrame() {
 
   bindPreviewFrameInputBridge(doc);
   schedulePreviewFrameHeight();
+
+  // Chrome DevTools instruments every frame; the no-scripts sandbox blocks that
+  // and logs "Blocked script execution … allow-scripts". Visible only with the
+  // console open — not an app failure. We cannot suppress Chrome's own line.
+  console.info(
+    '[md-editor] Preview/zoom iframes omit allow-scripts on purpose. Chrome DevTools may log a single "Blocked script execution" for each of those frames; that is DevTools-only and safe to ignore.',
+  );
 }
 
 /**

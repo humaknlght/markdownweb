@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test } from "./fixtures.js";
 import { headingText, openFreshApp, previewLocator } from "./helpers.js";
 
 /** Click a section twistie and wait until the fold animation has fully settled. */

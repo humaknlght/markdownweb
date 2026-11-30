@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test } from "./fixtures.js";
 import { openFreshApp } from "./helpers.js";
 
 /** History restore prompts when the untitled draft is dirty — always accept. */
