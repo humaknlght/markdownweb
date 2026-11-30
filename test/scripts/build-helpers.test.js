@@ -432,23 +432,46 @@ describe("pwa.mjs", () => {
     assert.equal(await response.text(), "sandbox-doc");
   });
 
-  it("uses a cached sandbox response when its CSP header was dropped", async () => {
-    const sandbox = new Response("sandbox-doc", { status: 200 });
+  it("revalidates a CSP-less cached sandbox while online", async () => {
+    const stale = new Response("stale-no-csp", { status: 200 });
     const request = new Request("https://app.test/mermaid-sandbox/");
-    const { caches } = memoryCache({
-      [request.url]: sandbox,
+    const { caches, puts } = memoryCache({
+      [request.url]: stale,
     });
     let fetches = 0;
     const response = await respondMermaidNavigation(request, "md-editor-test", {
       onLine: true,
       caches,
-      fetch: () => {
+      fetch: async () => {
         fetches += 1;
-        return new Promise(() => {});
+        return new Response("fresh-sandbox", {
+          status: 200,
+          headers: { "content-security-policy": "sandbox allow-scripts" },
+        });
+      },
+    });
+    assert.equal(fetches, 1);
+    assert.equal(await response.text(), "fresh-sandbox");
+    assert.deepEqual(puts, [request.url]);
+  });
+
+  it("refuses a CSP-less cached sandbox while offline", async () => {
+    const stale = new Response("stale-no-csp", { status: 200 });
+    const request = new Request("https://app.test/mermaid-sandbox/");
+    const { caches } = memoryCache({
+      [request.url]: stale,
+    });
+    let fetches = 0;
+    const response = await respondMermaidNavigation(request, "md-editor-test", {
+      onLine: false,
+      caches,
+      fetch: async () => {
+        fetches += 1;
+        throw new Error("offline");
       },
     });
     assert.equal(fetches, 0);
-    assert.equal(await response.text(), "sandbox-doc");
+    assert.equal(response.type, "error");
   });
 
   it("does not return the app shell for a sandbox navigation", async () => {

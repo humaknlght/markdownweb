@@ -233,13 +233,19 @@ export function isMermaidSandboxNavigation(pathname) {
 /**
  * Serve the opaque Mermaid renderer document.
  *
- * The page is precached. Return that document before any network fetch.
- * Playwright's Chromium can leave `navigator.onLine` true in the worker
- * while the page is offline, and `fetch` of the navigation then never
- * settles — including the timeout — so the iframe stays on the previous
- * diagram. A content-hashed URL misses this cache after the file changes,
+ * Prefer a precached copy that still carries CSP `sandbox allow-scripts`
+ * (opaque origin). Playwright's Chromium can leave `navigator.onLine` true
+ * in the worker while the page is offline, and `fetch` of the navigation
+ * then never settles — including the timeout — so the iframe stays on the
+ * previous diagram. Serve a CSP-complete cache hit without waiting on the
+ * network. A content-hashed URL misses this cache after the file changes,
  * so dev edits still revalidate. Falling back to the app `index.html`
  * would boot the wrong CSP and the renderer would never post `boot`.
+ *
+ * Stale precache entries may omit Content-Security-Policy (e.g. after an
+ * Apache header-only fix). Those documents stay same-origin and the parent
+ * rejects their postMessage (`origin === "null"`). When online, revalidate
+ * and replace them; offline, refuse CSP-less hits rather than hang.
  *
  * @param {Request} request
  * @param {string} cacheName
@@ -258,15 +264,19 @@ export async function respondMermaidNavigation(request, cacheName, deps = {}) {
   const timeoutMs = deps.timeoutMs ?? 4000;
   const ResponseImpl = deps.Response ?? Response;
 
-  const isSandboxDocument = (response) => {
+  const isAppShellDocument = (response) => {
     const csp = response?.headers?.get("content-security-policy") || "";
     // The app shell is frame-ancestors 'none'. The sandbox policy also
     // contains 'none' (default-src), so that token alone is not the shell.
-    // A cache hit may omit Content-Security-Policy; the mermaid URL is enough.
-    return !/frame-ancestors\s+'none'/.test(csp);
+    return /frame-ancestors\s+'none'/.test(csp);
   };
 
-  const matchCached = async () => {
+  const hasOpaqueSandboxCsp = (response) => {
+    const csp = response?.headers?.get("content-security-policy") || "";
+    return /\bsandbox allow-scripts\b/.test(csp);
+  };
+
+  const matchCached = async ({ requireOpaqueCsp } = {}) => {
     // ignoreVary: the sandbox response is stored with Vary: Accept-Encoding,
     // and a navigation request does not send the same header as install.
     // Match URL strings only. caches.match(navigationRequest) throws because
@@ -282,7 +292,9 @@ export async function respondMermaidNavigation(request, cacheName, deps = {}) {
     for (const url of urls) {
       try {
         const hit = await cachesImpl.match(url, loose);
-        if (hit && isSandboxDocument(hit)) return hit;
+        if (!hit || isAppShellDocument(hit)) continue;
+        if (requireOpaqueCsp && !hasOpaqueSandboxCsp(hit)) continue;
+        return hit;
       } catch {
         /* a navigate-mode Request is not a valid cache key */
       }
@@ -290,12 +302,12 @@ export async function respondMermaidNavigation(request, cacheName, deps = {}) {
     return null;
   };
 
-  const cached = await matchCached();
-  if (cached) return cached;
+  const opaqueCached = await matchCached({ requireOpaqueCsp: true });
+  if (opaqueCached) return opaqueCached;
   if (onLine === false) return ResponseImpl.error();
 
   // A navigate Request can stay pending forever under offline emulation.
-  // Fetch the URL string, and still race a timer for a cache miss.
+  // Fetch the URL string, and still race a timer for a cache miss / CSP-less hit.
   let timer;
   const pending = Promise.resolve()
     .then(() => fetchImpl(request.url))
@@ -308,7 +320,9 @@ export async function respondMermaidNavigation(request, cacheName, deps = {}) {
   });
   try {
     const fresh = await Promise.race([pending, timeout]);
-    if (!isSandboxDocument(fresh)) throw new Error("not sandbox");
+    if (isAppShellDocument(fresh) || !hasOpaqueSandboxCsp(fresh)) {
+      throw new Error("not sandbox");
+    }
     try {
       const cache = await cachesImpl.open(cacheName);
       // URL string, not the navigation Request — Cache.put rejects mode "navigate".
@@ -319,7 +333,9 @@ export async function respondMermaidNavigation(request, cacheName, deps = {}) {
     return fresh;
   } catch {
     pending.catch(() => {});
-    return (await matchCached()) || ResponseImpl.error();
+    return (
+      (await matchCached({ requireOpaqueCsp: true })) || ResponseImpl.error()
+    );
   } finally {
     clearTimeout(timer);
   }
