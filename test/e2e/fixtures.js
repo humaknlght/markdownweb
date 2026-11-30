@@ -25,6 +25,13 @@ export function isIgnoredConsoleError(text) {
   if (/^Failed to load resource:/i.test(text)) {
     return true;
   }
+  // CI serves mkcert HTTPS; Chromium still logs this when the service worker
+  // script is fetched even though Playwright ignores HTTPS errors for pages.
+  if (
+    /An SSL certificate error occurred when fetching the script/i.test(text)
+  ) {
+    return true;
+  }
   return false;
 }
 
