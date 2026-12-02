@@ -1,4 +1,4 @@
-import { RENDER_DEBOUNCE_MS, RENDER_LOADING_EAGER_CHARS } from "./constants.js";
+import { RENDER_DEBOUNCE_MS } from "./constants.js";
 import { ensureHljsLanguagesForSource } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
 import { morphPreviewHtml } from "./preview-morph.js";
@@ -30,7 +30,6 @@ export async function renderMarkdown(source, options = {}) {
 
   const skipLoadingUi = options.skipLoadingUi === true;
   const gen = ++state.paintGen;
-  const large = (source || "").length >= RENDER_LOADING_EAGER_CHARS;
 
   // Editor first: finish highlight and let it paint before any preview spinner.
   if (state.editorHighlightRaf) {
@@ -41,14 +40,12 @@ export async function renderMarkdown(source, options = {}) {
   await hooks.yieldToPaint();
   if (gen !== state.paintGen) return;
 
-  // Large sync preview work blocks timers, so reveal the spinner before parse
-  // (after the editor is already on screen). Smaller docs keep the 700ms delay.
-  // Skip both on quiet language-load re-paints so a finished preview is not
-  // cleared / covered again when a fence grammar arrives.
+  // Empty preview (boot / document switch) → show the spinner immediately.
+  // In-place edits keep the existing DOM and the 700ms delay so fast morphs
+  // never flash. Drawer opens clear the preview first so they take the eager
+  // path. Skip both on quiet language-load re-paints.
   if (!skipLoadingUi) {
-    // First paint of a large doc has nothing to keep on screen. Later keystrokes
-    // morph the existing DOM, so blanking it here would flash the preview.
-    if (large && preview.childNodes.length === 0) {
+    if (preview.childNodes.length === 0) {
       hooks.beginRenderLoading({ eager: true });
       await hooks.yieldToPaint();
       if (gen !== state.paintGen) return;

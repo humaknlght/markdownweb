@@ -33,6 +33,8 @@ const TEXT_PAIRS = [
   ["--chrome-text", "--chrome-surface"],
   ["--chrome-muted", "--chrome-surface"],
   ["--chrome-on-focus", "--chrome-focus"],
+  /* Inverted Accept/Generate label on --chrome-text fill (must be opaque). */
+  ["--chrome-on-text", "--chrome-text"],
   ["--editor-text", "--editor-bg"],
   ["--preview-fg", "--preview-bg"],
   ["--preview-muted", "--preview-bg"],
@@ -383,6 +385,121 @@ describe("Theme text contrast (WCAG 2.2 AA)", () => {
       ratio >= 4.5,
       `zen placeholder rgba(${m[1]},${m[2]},${m[3]},${m[4]}) is ${ratio.toFixed(2)}:1`,
     );
+  });
+
+  /**
+   * Open / Gist PAT dialog fields (.gist-pat-input) — value + placeholder text must
+   * use chrome tokens (not legacy --panel/#111) so light themes stay ≥4.5:1.
+   * Fancy/Zen dialogs use denser --chrome-modal / --chrome-field so preview text
+   * does not bleed through the glass fill.
+   */
+  it("keeps Open dialog field text ≥4.5:1 on field backgrounds for every theme", async () => {
+    const css = await readThemeCss();
+    assert.match(
+      css,
+      /\.gist-pat-input\s*\{[^}]*background:\s*var\(--chrome-field,\s*var\(--chrome-bg\)\)/,
+      "Open dialog fields must use --chrome-field/--chrome-bg (not --panel/#111)",
+    );
+    assert.match(
+      css,
+      /\.external-modal\s+\.btn\.external-modal-accept\s*\{[^}]*color:\s*var\(--chrome-on-text\)/,
+      "Accept/Generate must use opaque --chrome-on-text (not translucent --chrome-surface)",
+    );
+    assert.match(
+      css,
+      /\.gist-pat-input\s*\{[^}]*color:\s*var\(--chrome-text\)/,
+      "Open dialog fields must use --chrome-text",
+    );
+    assert.match(
+      css,
+      /\.gist-pat-input::placeholder\s*\{[^}]*color:\s*var\(--chrome-muted\)/,
+      "Open dialog placeholders must use --chrome-muted",
+    );
+    assert.match(
+      css,
+      /html\[data-theme="fancy"\]\s*\.external-modal\s*\{[^}]*background:\s*var\(--chrome-modal\)/,
+      "Fancy external modals must use dense --chrome-modal (not thin --fancy-glass)",
+    );
+    assert.match(
+      css,
+      /html\[data-theme="zen"\]\s*\.external-modal\s*\{[^}]*background:\s*var\(--chrome-modal\)/,
+      "Zen external modals must use dense --chrome-modal (not thin --chrome-surface)",
+    );
+
+    for (const theme of THEMES) {
+      const tokens = parseThemeTokens(css, theme);
+      const base = themePageBase(theme);
+
+      /** @param {string} raw */
+      function solidBg(raw) {
+        const val = resolveValue(tokens, raw);
+        if (val === "transparent") {
+          const glassRaw =
+            theme === "fancy"
+              ? tokens["--chrome-modal"] || tokens["--fancy-glass"]
+              : theme === "zen"
+                ? tokens["--chrome-modal"] || tokens["--zen-glass"]
+                : null;
+          if (glassRaw) return solidBg(glassRaw);
+          return base;
+        }
+        let bg = parseColor(val);
+        if ((bg.a ?? 1) < 1) {
+          const a = bg.a;
+          bg = {
+            r: Math.round(bg.r * a + base.r * (1 - a)),
+            g: Math.round(bg.g * a + base.g * (1 - a)),
+            b: Math.round(bg.b * a + base.b * (1 - a)),
+            a: 1,
+          };
+        }
+        return bg;
+      }
+
+      const fieldRaw = tokens["--chrome-field"] || tokens["--chrome-bg"];
+      const field = solidBg(fieldRaw);
+      const modal =
+        theme === "fancy" || theme === "zen"
+          ? solidBg(tokens["--chrome-modal"])
+          : solidBg(tokens["--chrome-surface"]);
+
+      if (theme === "fancy" || theme === "zen") {
+        assert.ok(
+          tokens["--chrome-modal"],
+          `${theme} missing --chrome-modal for dense dialog fill`,
+        );
+        assert.ok(
+          tokens["--chrome-field"],
+          `${theme} missing --chrome-field for opaque dialog inputs`,
+        );
+        // Thin pane glass must not be what dialogs paint with.
+        const modalA = parseColor(
+          resolveValue(tokens, tokens["--chrome-modal"]),
+        ).a;
+        assert.ok(
+          (modalA ?? 1) >= 0.85,
+          `${theme} --chrome-modal alpha ${(modalA ?? 1).toFixed(2)} should be ≥0.85`,
+        );
+      }
+
+      const pairs = [
+        ["field value", tokens["--chrome-text"], field],
+        ["field placeholder", tokens["--chrome-muted"], field],
+        ["field label", tokens["--chrome-text"], modal],
+        ["muted status / drop hint", tokens["--chrome-muted"], modal],
+        ["error text", tokens["--chrome-danger"], modal],
+      ];
+
+      for (const [label, fgRaw, bg] of pairs) {
+        assert.ok(fgRaw, `${theme} missing token for ${label}`);
+        const fgVal = resolveValue(tokens, fgRaw);
+        const ratio = contrastRatio(parseColor(fgVal), bg);
+        assert.ok(
+          ratio >= 4.5,
+          `${theme} ${label}: ${fgVal} is ${ratio.toFixed(2)}:1 (need ≥4.5:1)`,
+        );
+      }
+    }
   });
 
   /**

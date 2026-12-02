@@ -25,6 +25,12 @@ import {
   resolveFilePath,
 } from "../vendor-deps.js";
 
+/** Blank the previous preview and show the spinner while a drawer file loads. */
+function armDocumentOpenLoading() {
+  hooks.clearPreviewContent();
+  hooks.beginRenderLoading({ eager: true });
+}
+
 export async function finishOpenDocument(name, seq = state.openDocumentSeq) {
   if (seq !== state.openDocumentSeq) return;
   await hooks.persistDraft(hooks.getMarkdownSource());
@@ -37,7 +43,11 @@ export async function finishOpenDocument(name, seq = state.openDocumentSeq) {
     hooks.invalidateCaretLineCache?.();
   }
   if (previewPane) previewPane.scrollTop = 0;
-  hooks.renderMarkdown(hooks.getMarkdownSource());
+  // File switches keep the prior preview DOM; clear + eager spinner so the
+  // loading icon shows (renderMarkdown only eager-loads on an empty preview).
+  armDocumentOpenLoading();
+  await hooks.renderMarkdown(hooks.getMarkdownSource());
+  if (seq !== state.openDocumentSeq) return;
   await hooks.pushHistory(hooks.getMarkdownSource());
   if (seq !== state.openDocumentSeq) return;
   hooks.markCleanFromEditor();
@@ -55,6 +65,7 @@ export async function openDriveTreeFile(fileId) {
   }
   if (!hooks.confirmDiscardIfDirty()) return;
   const seq = ++state.openDocumentSeq;
+  armDocumentOpenLoading();
   try {
     await hooks.persistDraft(hooks.getMarkdownSource());
     if (seq !== state.openDocumentSeq) return;
@@ -82,6 +93,7 @@ export async function openDriveTreeFile(fileId) {
   } catch (err) {
     if (err?.name === "AbortError") return;
     if (seq !== state.openDocumentSeq) return;
+    hooks.endRenderLoading();
     console.error(err);
     hooks.showToast(err?.message || "Could not open Drive file");
   }
@@ -100,6 +112,7 @@ export async function openGistTreeFile(entryId) {
   }
   if (!hooks.confirmDiscardIfDirty()) return;
   const seq = ++state.openDocumentSeq;
+  armDocumentOpenLoading();
   try {
     await hooks.persistDraft(hooks.getMarkdownSource());
     if (seq !== state.openDocumentSeq) return;
@@ -128,6 +141,7 @@ export async function openGistTreeFile(entryId) {
   } catch (err) {
     if (err?.name === "AbortError") return;
     if (seq !== state.openDocumentSeq) return;
+    hooks.endRenderLoading();
     console.error(err);
     hooks.showToast(err?.message || "Could not open Gist file");
   }
@@ -306,6 +320,9 @@ export async function openFsFile(path) {
   }
   if (!hooks.confirmDiscardIfDirty()) return;
   const seq = ++state.openDocumentSeq;
+  // Show the preview spinner for the whole read+render, not only after content
+  // lands — otherwise switching local files keeps the prior doc on screen.
+  armDocumentOpenLoading();
   try {
     // Persist the outgoing document under its own key before switching.
     await hooks.persistDraft(hooks.getMarkdownSource());
@@ -326,6 +343,7 @@ export async function openFsFile(path) {
     await finishOpenDocument(entry.handle.name, seq);
   } catch (err) {
     if (seq !== state.openDocumentSeq) return;
+    hooks.endRenderLoading();
     console.error(err);
     hooks.showToast("Could not open file");
   }

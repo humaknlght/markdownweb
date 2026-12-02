@@ -116,13 +116,8 @@ export const MERMAID_ZOOM_FRAME_SANDBOX = "allow-same-origin";
  */
 export const PRINT_FRAME_SANDBOX = "allow-same-origin allow-modals";
 
-/** Delay before the preview loading spinner becomes visible. */
+/** Delay before the preview loading spinner becomes visible (in-place edits). */
 export const RENDER_LOADING_DELAY_MS = 700;
-/**
- * Docs at or above this size get a paint of the spinner before marked/DOMPurify
- * run. A long sync task would otherwise prevent the 700ms timer from firing.
- */
-export const RENDER_LOADING_EAGER_CHARS = 16_000;
 /** Soft warn when a share URL may exceed common app/OS paste limits. */
 export const SHARE_URL_WARN_CHARS = 16_384;
 export const HISTORY_DEBOUNCE_MS = 15_000;
