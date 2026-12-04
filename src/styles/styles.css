@@ -4301,7 +4301,6 @@ html[data-theme="fancy"] .current-file-source {
   color: rgba(244, 248, 251, 0.85);
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: fancy/salesforce theme selectors never match the same document */
 html[data-theme="fancy"] .btn,
 html[data-theme="fancy"] .select-label select {
   background: rgba(255, 255, 255, 0.12);
