@@ -1,6 +1,7 @@
 import { RENDER_DEBOUNCE_MS } from "./constants.js";
 import { ensureHljsLanguagesForSource } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
+import { afterCursorPaint } from "./preview-loading-cursor.js";
 import { morphPreviewHtml } from "./preview-morph.js";
 import { mermaidSources, preview, state } from "./state.js";
 import { DOMPurify, marked } from "./vendor-deps.js";
@@ -48,6 +49,10 @@ export async function renderMarkdown(source, options = {}) {
     if (preview.childNodes.length === 0) {
       hooks.beginRenderLoading({ eager: true });
       await hooks.yieldToPaint();
+      if (gen !== state.paintGen) return;
+      // Cursor changes do not paint until window load. Wait so a slow default
+      // document does not block that paint and then drop the busy cursor.
+      await afterCursorPaint();
       if (gen !== state.paintGen) return;
     } else {
       hooks.beginRenderLoading();

@@ -2,6 +2,8 @@ import { defineConfig } from "playwright/test";
 
 // Fixed port so config reloads (workers / retries) keep the same baseURL as webServer.
 const PORT = Number(process.env.E2E_PORT || 18765);
+// Production bundle (dist/). Separate port so both servers can run together.
+const DIST_PORT = Number(process.env.E2E_DIST_PORT || 18766);
 
 export default defineConfig({
   testDir: "./test/e2e",
@@ -17,13 +19,27 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     trace: "on-first-retry",
   },
-  webServer: {
-    command: `node scripts/serve.mjs src ${PORT}`,
-    url: `https://127.0.0.1:${PORT}/`,
-    ignoreHTTPSErrors: true,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      // Unbundled source. Fast, but it never runs the production bundler, so a
+      // build-only failure (missing export, bad import rewrite) is invisible here.
+      command: `node scripts/serve.mjs src ${PORT}`,
+      url: `https://127.0.0.1:${PORT}/`,
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Production bundle. Rebuilds first so dist/ is never stale, and a build
+      // failure stops the e2e run instead of passing against `src`.
+      // Never reuse a running server: it could be serving an old bundle.
+      command: `node scripts/build.mjs && node scripts/serve.mjs dist ${DIST_PORT}`,
+      url: `https://127.0.0.1:${DIST_PORT}/`,
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+  ],
   // macOS 13 cannot install Playwright 1.65's Chromium. Local runs use
   // Google Chrome Beta; CI keeps Playwright's bundled browser.
   projects: [
