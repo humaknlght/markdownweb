@@ -362,7 +362,11 @@ export function isMutableShellPath(pathname) {
     file === "github-gist-config.json" ||
     file === "manifest.webmanifest" ||
     file === "sw.js" ||
-    file === "GUIDE.md"
+    file === "GUIDE.md" ||
+    file === "styles.css" ||
+    file === "print.css" ||
+    file === "privacy.css" ||
+    file === "zen.css"
   );
 }
 
@@ -383,7 +387,11 @@ function isMutableShell(pathname) {
     file === "github-gist-config.json" ||
     file === "manifest.webmanifest" ||
     file === "sw.js" ||
-    file === "GUIDE.md"
+    file === "GUIDE.md" ||
+    file === "styles.css" ||
+    file === "print.css" ||
+    file === "privacy.css" ||
+    file === "zen.css"
   );
 }
 

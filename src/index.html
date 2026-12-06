@@ -1045,52 +1045,63 @@
   >
     <h2 class="external-modal-title" id="open-url-title">Open</h2>
     <div id="open-url-main-panel">
-      <p class="external-modal-desc">
-        Paste an <code>https://</code> URL, or choose a local file. Private GitHub links need a personal access token with Contents access (saved in this browser like Gist). Enterprise hosts use their own token, which is only sent to that host.
-      </p>
       <form id="open-url-form" class="open-url-form">
-        <label class="gist-pat-label" for="open-url-input">Paste a URL</label>
-        <input
-          type="url"
-          id="open-url-input"
-          class="gist-pat-input"
-          name="url"
-          placeholder="https://…"
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <p class="external-modal-desc open-url-fetch-note">
-          Fetches run in your browser to the host that DNS resolves (not through this site’s server).
-        </p>
-        <p class="open-url-error" id="open-url-error" hidden></p>
-        <p class="open-url-status" id="open-url-status" hidden></p>
-        <div class="open-url-need-auth" id="open-url-need-auth" hidden>
-          <button type="button" class="btn" id="open-url-connect-github-btn">
-            Connect GitHub token
-          </button>
-        </div>
-        <div class="open-url-hosts">
-          <label class="gist-pat-label" for="open-url-host-input">Enterprise host (optional)</label>
-          <div class="open-url-host-row">
+        <div class="open-url-sections">
+          <section class="open-url-section" aria-labelledby="open-url-section-url">
+            <h3 class="open-url-section-title" id="open-url-section-url">URL</h3>
+            <label class="gist-pat-label" for="open-url-input">Paste a URL</label>
             <input
-              type="text"
-              id="open-url-host-input"
+              type="url"
+              id="open-url-input"
               class="gist-pat-input"
-              placeholder="github.example.com"
+              name="url"
+              placeholder="https://…"
               autocomplete="off"
               spellcheck="false"
             />
-            <button type="button" class="btn" id="open-url-add-host-btn">Add</button>
-          </div>
-          <ul class="open-url-hosts-list" id="open-url-hosts-list"></ul>
+            <p class="open-url-note">
+              Fetches run in your browser to the host that DNS resolves (not through this site’s server). Private GitHub links need a personal access token with Contents access, saved in this browser. Enterprise hosts use their own token, which is only sent to that host.
+            </p>
+            <div class="open-url-need-auth" id="open-url-need-auth" hidden>
+              <button type="button" class="btn" id="open-url-connect-github-btn">
+                Connect GitHub token
+              </button>
+            </div>
+            <div class="open-url-hosts">
+              <label class="gist-pat-label" for="open-url-host-input">Enterprise host</label>
+              <div class="open-url-host-row">
+                <input
+                  type="text"
+                  id="open-url-host-input"
+                  class="gist-pat-input"
+                  placeholder="github.example.com"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button type="button" class="btn open-url-host-action" id="open-url-add-host-btn">Add</button>
+              </div>
+              <ul class="open-url-hosts-list" id="open-url-hosts-list"></ul>
+            </div>
+          </section>
+          <section class="open-url-section" aria-labelledby="open-url-section-file">
+            <h3 class="open-url-section-title" id="open-url-section-file">Open file</h3>
+            <p class="open-url-note">Choose a Markdown file on this device.</p>
+            <button type="button" class="btn open-url-file-pick" id="open-url-pick-file-btn">
+              Choose file
+            </button>
+          </section>
+          <section class="open-url-section" aria-labelledby="open-url-section-drop">
+            <h3 class="open-url-section-title" id="open-url-section-drop">Drop</h3>
+            <p class="open-url-drop" id="open-url-drop-zone">Drop a .md file here</p>
+          </section>
         </div>
+        <p class="open-url-error" id="open-url-error" hidden></p>
+        <p class="open-url-status" id="open-url-status" hidden></p>
         <div class="external-modal-actions open-url-actions">
           <button type="button" class="btn external-modal-reject" value="cancel">Cancel</button>
-          <button type="button" class="btn" id="open-url-pick-file-btn">Choose file</button>
           <button type="submit" class="btn external-modal-accept" id="open-url-open-btn">Open</button>
         </div>
       </form>
-      <p class="open-url-drop" id="open-url-drop-zone">Drop a .md file here</p>
     </div>
     <div id="open-url-fallback-panel" hidden>
       <p class="external-modal-desc">
