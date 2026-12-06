@@ -2499,6 +2499,18 @@ html[data-line-wrap="off"] #ai-proof-editor {
   opacity: 1;
 }
 
+/* Busy cursor for the whole page while the preview spinner is up.
+   A cursor change does not paint until the window load event. The first
+   render waits until the task after load before blocking, so this layer is
+   still the hit target when that paint happens. Removing the layer (not a
+   cursor tweak on the element underneath) releases the cursor afterward. */
+.preview-loading-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  cursor: progress;
+}
+
 .render-loading[hidden] {
   display: none;
 }

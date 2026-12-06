@@ -100,6 +100,9 @@ export const formatMoreBtn = document.getElementById("format-more-btn");
 export const formatMoreMenu = document.getElementById("format-more-menu");
 export const previewPane = document.getElementById("preview-pane");
 export const renderLoading = document.getElementById("render-loading");
+export const previewLoadingCursor = document.getElementById(
+  "preview-loading-cursor",
+);
 export const historyBtn = document.getElementById("history-btn");
 export const historyMenu = document.getElementById("history-menu");
 export const historyDropdown = document.getElementById("history-dropdown");

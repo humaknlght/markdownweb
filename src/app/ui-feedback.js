@@ -3,11 +3,32 @@ import { RENDER_LOADING_DELAY_MS } from "./constants.js";
 import { hooks } from "./hooks.js";
 import {
   preview,
+  previewLoadingCursor,
   previewPane,
   renderLoading,
   state,
   toastEl,
 } from "./state.js";
+
+/**
+ * Show or hide the full-page busy-cursor layer.
+ * It must follow the spinner immediately. Holding it until the window `load`
+ * event makes Chrome paint the busy cursor after loading finishes and then
+ * keep that cursor.
+ * @param {boolean} on
+ */
+function applyPreviewLoadingCursor(on) {
+  if (!(previewLoadingCursor instanceof HTMLElement)) return;
+  previewLoadingCursor.hidden = !on;
+}
+
+function showPreviewLoadingCursor() {
+  applyPreviewLoadingCursor(true);
+}
+
+function hidePreviewLoadingCursor() {
+  applyPreviewLoadingCursor(false);
+}
 
 export function showToast(message) {
   toastEl.textContent = message;
@@ -122,6 +143,7 @@ export function beginRenderLoading(opts = {}) {
   }
   renderLoading.classList.remove("is-visible");
   renderLoading.setAttribute("aria-hidden", "true");
+  hidePreviewLoadingCursor();
   state.renderLoadingTimer = window.setTimeout(() => {
     state.renderLoadingTimer = 0;
     revealRenderLoading();
@@ -133,6 +155,7 @@ export function revealRenderLoading() {
   if (!(renderLoading instanceof HTMLElement) || renderLoading.hidden) return;
   renderLoading.classList.add("is-visible");
   renderLoading.setAttribute("aria-hidden", "false");
+  showPreviewLoadingCursor();
 }
 
 export function endRenderLoading() {
@@ -143,6 +166,7 @@ export function endRenderLoading() {
   renderLoading.hidden = true;
   renderLoading.setAttribute("aria-hidden", "true");
   previewPane?.removeAttribute("aria-busy");
+  hidePreviewLoadingCursor();
 }
 
 hooks.showToast = showToast;
