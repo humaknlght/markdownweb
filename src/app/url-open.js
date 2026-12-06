@@ -125,7 +125,7 @@ function renderHostsList() {
     label.textContent = host;
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "btn open-url-host-remove";
+    remove.className = "btn open-url-host-action open-url-host-remove";
     remove.textContent = "Remove";
     remove.addEventListener("click", () => {
       writeGithubCompatibleHosts(hosts.filter((h) => h !== host));
