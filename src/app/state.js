@@ -342,6 +342,14 @@ export const state = {
   /** Which pane is driving sync; suppresses echo scroll events. */
   syncScrollDriver: null,
   syncScrollUnlockTimer: 0,
+  /** Pane the user last scrolled or edited in; survives the driver unlock. */
+  syncScrollLeader: "editor",
+  /** `performance.now()` of the last user scroll input on the preview. */
+  previewUserScrollAt: Number.NEGATIVE_INFINITY,
+  /** True while a pointer pressed on the preview (e.g. scrollbar drag) is down. */
+  previewPointerHeld: false,
+  /** Preview block kept at a fixed viewport offset across Mermaid layout. */
+  previewScrollAnchor: null,
   scrollAnchors: null,
   /** Editor line tops captured while building {@link scrollAnchors}. */
   editorLineTops: null,

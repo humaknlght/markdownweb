@@ -72,4 +72,31 @@ describe("dynamic-style", () => {
     setRawBlock("print-orientation", null);
     assert.equal(sheet._text, "");
   });
+
+  it("skips replaceSync when a rule or root var is unchanged", async () => {
+    const win = installDom();
+    const { setRule, setRootVars, ensureDynamicStyleSheet } =
+      await loadHelper(win);
+    const sheet = ensureDynamicStyleSheet();
+    let writes = 0;
+    const replace = sheet.replaceSync.bind(sheet);
+    sheet.replaceSync = (text) => {
+      writes += 1;
+      replace(text);
+    };
+
+    setRule(".line-mirror", { width: "300px", "font-size": "14px" });
+    setRule(".line-mirror", { width: "300px", "font-size": "14px" });
+    assert.equal(writes, 1);
+    setRule(".line-mirror", { width: "310px", "font-size": "14px" });
+    assert.equal(writes, 2);
+    assert.match(sheet._text, /width:310px/);
+
+    setRootVars({ "--preview-frame-height": "120px" });
+    setRootVars({ "--preview-frame-height": "120px" });
+    assert.equal(writes, 3);
+    setRootVars({ "--missing": null });
+    setRule("#never-set", null);
+    assert.equal(writes, 3);
+  });
 });

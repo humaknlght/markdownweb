@@ -27,6 +27,7 @@ import {
   CDN_PRECACHE,
   DEV_PRECACHE,
   ICON_FILES,
+  isContentHashedPath,
   isDriveHelperPath,
   isIsolatedHelperPath,
   isMermaidSandboxPath,
@@ -344,6 +345,39 @@ describe("pwa.mjs", () => {
     assert.equal(isMutableShellPath("/sw.abc12345.js"), false);
     assert.equal(isMutableShellPath("/GUIDE.abc12345.md"), false);
     assert.equal(isMutableShellPath("/app.abc12345.js"), false);
+  });
+
+  it("detects content-hashed asset filenames", () => {
+    assert.equal(isContentHashedPath("/app.abc12345.js"), true);
+    assert.equal(isContentHashedPath("/styles.affe0c86.css"), true);
+    assert.equal(isContentHashedPath("/GUIDE.abc12345.md"), true);
+    assert.equal(isContentHashedPath("/chunk-7XK2LQ4M.js"), true);
+    assert.equal(
+      isContentHashedPath("/mermaid-sandbox/index.a1b2c3d4.html"),
+      true,
+    );
+    assert.equal(isContentHashedPath("/markdown/emoji.js"), false);
+    assert.equal(isContentHashedPath("/app/app.js"), false);
+    assert.equal(isContentHashedPath("/assets/icon-192.png"), false);
+    assert.equal(isContentHashedPath("/"), false);
+  });
+
+  it("revalidates unhashed same-origin files only in the dev SW", () => {
+    const prod = buildServiceWorker({
+      precacheUrls: ["./"],
+      version: "test123",
+    });
+    assert.match(prod, /const REVALIDATE_UNHASHED = false;/);
+    assert.match(prod, /function isContentHashedPath/);
+    const dev = buildDevServiceWorker();
+    assert.match(dev, /const REVALIDATE_UNHASHED = true;/);
+    assert.match(
+      dev,
+      /REVALIDATE_UNHASHED && !isContentHashedPath\(url\.pathname\)/,
+    );
+    // Generated worker must stay valid JavaScript.
+    assert.doesNotThrow(() => new Function(dev));
+    assert.doesNotThrow(() => new Function(prod));
   });
 
   it("bypasses the service worker for drive-helper/", () => {

@@ -90,21 +90,6 @@ async function idbSet(key, value) {
 }
 
 /**
- * @param {string} key
- * @returns {Promise<void>}
- */
-async function idbDelete(key) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(IDB_STORE, "readwrite");
-    const req = tx.objectStore(IDB_STORE).delete(key);
-    req.onerror = () =>
-      reject(req.error || new Error("IndexedDB delete failed"));
-    req.onsuccess = () => resolve();
-  });
-}
-
-/**
  * @param {string[]} keys
  * @returns {Promise<void>}
  */
@@ -249,12 +234,8 @@ export async function setDraft(content, docKey = "untitled") {
     const key = docKey || "untitled";
     map.byKey[key] = { content: String(content ?? ""), updatedAt: Date.now() };
     pruneDraftMap(map, key);
-    await idbSet(KEY_DRAFTS, map);
-    try {
-      await idbDelete(KEY_DRAFT);
-    } catch {
-      /* legacy key may already be gone */
-    }
+    // One transaction: the legacy single-draft key goes with the map write.
+    await idbMutateMany([[KEY_DRAFTS, map]], [KEY_DRAFT]);
     return true;
   } catch {
     return false;

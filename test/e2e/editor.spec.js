@@ -1581,6 +1581,229 @@ test.describe("editor + render", () => {
     expect(markerVisible).toBe(true);
   });
 
+  test.describe("while a Mermaid diagram is pending", () => {
+    // page.route cannot see requests a service worker answers.
+    test.use({ serviceWorkers: "block" });
+
+    test("preview scroll drives the editor and keeps its place after the diagram lands", async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      /** @type {() => void} */
+      let releaseSandbox = () => {};
+      const sandboxGate = new Promise((resolve) => {
+        releaseSandbox = () => resolve(undefined);
+      });
+      await page.route(/\/mermaid-sandbox\//, async (route) => {
+        await sandboxGate;
+        await route.continue();
+      });
+
+      await openFreshApp(page);
+      await page.setViewportSize({ width: 1400, height: 900 });
+      await page.locator("#sync-scroll-btn").click();
+      await expect(page.locator("#sync-scroll-btn")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      const tasks = Array.from(
+        { length: 60 },
+        (_, i) =>
+          `  Task ${i + 1} :t${i + 1}, 2026-01-${String((i % 28) + 1).padStart(2, "0")}, 3d`,
+      ).join("\n");
+      const sections = Array.from(
+        { length: 30 },
+        (_, i) =>
+          `## Section ${i + 1}\n\nParagraph for section ${i + 1} with enough words to wrap onto a second line in the preview pane.`,
+      ).join("\n\n");
+      await page
+        .locator("#editor")
+        .fill(
+          `# Top\n\nIntro.\n\n\`\`\`mermaid\ngantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section Work\n${tasks}\n\`\`\`\n\n${sections}\n`,
+        );
+      await expect(previewLocator(page, "h2")).toHaveCount(30);
+      await expect(previewLocator(page, ".mermaid[data-pending]")).toHaveCount(
+        1,
+      );
+      await page.locator("#editor").evaluate((el) => {
+        el.scrollTop = 0;
+      });
+
+      const pane = page.locator("#preview-pane");
+      const box = await pane.boundingBox();
+      if (!box) throw new Error("preview pane has no box");
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.wheel(0, 400);
+        await page.waitForTimeout(50);
+      }
+
+      await expect
+        .poll(() => page.locator("#editor").evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+      await expect(previewLocator(page, ".mermaid[data-pending]")).toHaveCount(
+        1,
+      );
+
+      /** First heading at or below the pane top, with its offset from that top. */
+      const topHeading = () =>
+        page.evaluate(() => {
+          const paneEl = document.getElementById("preview-pane");
+          const frame = document.getElementById("preview-frame");
+          const doc = frame?.contentDocument;
+          if (!paneEl || !frame || !doc) return null;
+          const paneTop = paneEl.getBoundingClientRect().top;
+          const frameTop = frame.getBoundingClientRect().top;
+          for (const h of doc.querySelectorAll("#preview h2")) {
+            const top = h.getBoundingClientRect().top + frameTop - paneTop;
+            if (top >= -1) return { text: h.textContent, top };
+          }
+          return null;
+        });
+      const before = await topHeading();
+      expect(before).not.toBeNull();
+
+      releaseSandbox();
+      await expect(previewLocator(page, ".mermaid > svg")).toHaveCount(1, {
+        timeout: 90_000,
+      });
+      await expect(previewLocator(page, ".mermaid[data-pending]")).toHaveCount(
+        0,
+        { timeout: 90_000 },
+      );
+      // Frame height and the post-settle resync land a few frames later.
+      await page.waitForTimeout(500);
+
+      expect(await pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(
+        await page.locator("#editor").evaluate((el) => el.scrollTop),
+      ).toBeGreaterThan(0);
+      const after = await page.evaluate((text) => {
+        const paneEl = document.getElementById("preview-pane");
+        const frame = document.getElementById("preview-frame");
+        const doc = frame?.contentDocument;
+        if (!paneEl || !frame || !doc) return null;
+        const h = [...doc.querySelectorAll("#preview h2")].find(
+          (el) => el.textContent === text,
+        );
+        if (!h) return null;
+        return (
+          h.getBoundingClientRect().top +
+          frame.getBoundingClientRect().top -
+          paneEl.getBoundingClientRect().top
+        );
+      }, before?.text);
+      expect(after).not.toBeNull();
+      expect(Math.abs((after ?? 0) - (before?.top ?? 0))).toBeLessThan(4);
+    });
+
+    test("pending fence taller than its SVG does not reset the preview to the top", async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      /** @type {() => void} */
+      let releaseSandbox = () => {};
+      const sandboxGate = new Promise((resolve) => {
+        releaseSandbox = () => resolve(undefined);
+      });
+      await page.route(/\/mermaid-sandbox\//, async (route) => {
+        await sandboxGate;
+        await route.continue();
+      });
+
+      await openFreshApp(page);
+      await page.setViewportSize({ width: 1400, height: 900 });
+      await page.locator("#sync-scroll-btn").click();
+      await expect(page.locator("#sync-scroll-btn")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      // Mermaid comment lines show as raw text while the diagram is pending but
+      // draw nothing, so the finished SVG is much shorter than the fence.
+      const tasks = Array.from(
+        { length: 8 },
+        (_, i) =>
+          `  Task ${i + 1} :t${i + 1}, 2026-01-${String(i + 1).padStart(2, "0")}, 3d`,
+      ).join("\n");
+      // Long lines: the fence is plain text in the preview, so its height
+      // follows characters, not line count.
+      const comments = Array.from(
+        { length: 150 },
+        (_, i) =>
+          `  %% note ${i + 1}: ${"lorem ipsum dolor sit amet consectetur ".repeat(5)}`,
+      ).join("\n");
+      const sections = Array.from(
+        { length: 30 },
+        (_, i) =>
+          `## Section ${i + 1}\n\nParagraph for section ${i + 1} with enough words to wrap onto a second line in the preview pane.`,
+      ).join("\n\n");
+      await page
+        .locator("#editor")
+        .fill(
+          `# Top\n\nIntro.\n\n\`\`\`mermaid\ngantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section Work\n${tasks}\n${comments}\n\`\`\`\n\n${sections}\n`,
+        );
+      await expect(previewLocator(page, "h2")).toHaveCount(30);
+      const pendingHost = previewLocator(page, ".mermaid[data-pending]");
+      await expect(pendingHost).toHaveCount(1);
+      await page.locator("#editor").evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await page.waitForTimeout(300);
+
+      const pane = page.locator("#preview-pane");
+      const box = await pane.boundingBox();
+      if (!box) throw new Error("preview pane has no box");
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.wheel(0, 400);
+        await page.waitForTimeout(60);
+      }
+      await expect
+        .poll(() => page.locator("#editor").evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+      const pendingHeight = await pendingHost.evaluate((el) => el.offsetHeight);
+
+      releaseSandbox();
+      await expect(previewLocator(page, ".mermaid > svg")).toHaveCount(1, {
+        timeout: 90_000,
+      });
+      await expect(previewLocator(page, ".mermaid[data-pending]")).toHaveCount(
+        0,
+        { timeout: 90_000 },
+      );
+      await page.waitForTimeout(500);
+
+      // Precondition: the diagram really did shrink by a lot.
+      const svgHeight = await previewLocator(page, ".mermaid > svg").evaluate(
+        (el) => el.getBoundingClientRect().height,
+      );
+      expect(pendingHeight - svgHeight).toBeGreaterThan(1000);
+
+      // The preview must stay inside the document, not jump to the top title.
+      expect(await pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(
+        await page.locator("#editor").evaluate((el) => el.scrollTop),
+      ).toBeGreaterThan(0);
+      const topText = await page.evaluate(() => {
+        const paneEl = document.getElementById("preview-pane");
+        const frame = document.getElementById("preview-frame");
+        const doc = frame?.contentDocument;
+        if (!paneEl || !frame || !doc) return null;
+        const paneTop = paneEl.getBoundingClientRect().top;
+        const frameTop = frame.getBoundingClientRect().top;
+        for (const h of doc.querySelectorAll("#preview h1, #preview h2")) {
+          if (h.getBoundingClientRect().top + frameTop - paneTop >= -1) {
+            return h.textContent;
+          }
+        }
+        return null;
+      });
+      expect(topText).toMatch(/^Section \d+$/);
+    });
+  });
+
   test("sync scroll reveals caret target after a tall image settles", async ({
     page,
   }) => {

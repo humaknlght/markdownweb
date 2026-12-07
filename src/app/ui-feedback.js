@@ -133,8 +133,7 @@ export function clearPreviewContent() {
 export function beginRenderLoading(opts = {}) {
   if (!(renderLoading instanceof HTMLElement)) return;
   window.clearTimeout(state.renderLoadingTimer);
-  const alreadyVisible =
-    renderLoading.classList.contains("is-visible") && !renderLoading.hidden;
+  const alreadyVisible = isRenderLoadingVisible();
   renderLoading.hidden = false;
   previewPane?.setAttribute("aria-busy", "true");
   if (opts.eager || alreadyVisible) {
@@ -148,6 +147,15 @@ export function beginRenderLoading(opts = {}) {
     state.renderLoadingTimer = 0;
     revealRenderLoading();
   }, RENDER_LOADING_DELAY_MS);
+}
+
+/** True when the loading overlay is shown (not just armed for the delay). */
+export function isRenderLoadingVisible() {
+  return (
+    renderLoading instanceof HTMLElement &&
+    !renderLoading.hidden &&
+    renderLoading.classList.contains("is-visible")
+  );
 }
 
 /** Make the armed loading overlay visible (idempotent). */

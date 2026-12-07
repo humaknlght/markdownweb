@@ -4,6 +4,8 @@ import { hooks } from "./hooks.js";
 import { afterCursorPaint } from "./preview-loading-cursor.js";
 import { morphPreviewHtml } from "./preview-morph.js";
 import { mermaidSources, preview, state } from "./state.js";
+import { resyncAfterPreviewLayout } from "./sync-scroll.js";
+import { isRenderLoadingVisible } from "./ui-feedback.js";
 import { DOMPurify, marked } from "./vendor-deps.js";
 
 /**
@@ -37,7 +39,10 @@ export async function renderMarkdown(source, options = {}) {
     cancelAnimationFrame(state.editorHighlightRaf);
     state.editorHighlightRaf = 0;
   }
-  hooks.updateEditorHighlight();
+  hooks.refreshEditorHighlight();
+  // A spinner already up now (file open arms it first) is painted by this
+  // yield, so the empty-preview path below need not wait another two frames.
+  const spinnerPaintedByFirstYield = isRenderLoadingVisible();
   await hooks.yieldToPaint();
   if (gen !== state.paintGen) return;
 
@@ -48,8 +53,10 @@ export async function renderMarkdown(source, options = {}) {
   if (!skipLoadingUi) {
     if (preview.childNodes.length === 0) {
       hooks.beginRenderLoading({ eager: true });
-      await hooks.yieldToPaint();
-      if (gen !== state.paintGen) return;
+      if (!spinnerPaintedByFirstYield) {
+        await hooks.yieldToPaint();
+        if (gen !== state.paintGen) return;
+      }
       // Cursor changes do not paint until window load. Wait so a slow default
       // document does not block that paint and then drop the busy cursor.
       await afterCursorPaint();
@@ -131,6 +138,8 @@ export function paintMarkdown(source, gen = state.paintGen) {
     hooks.syncPreviewFromEditor();
     hooks.revealPreviewForEditorCaret();
     if (gen === state.paintGen) hooks.endRenderLoading();
+    // Without diagrams the re-sync below would only repeat the work above.
+    if (!preview.querySelector(".mermaid")) return;
     hooks.renderMermaidDiagrams().finally(() => {
       if (gen !== state.paintGen) return;
       hooks.enhanceSectionToggles();
@@ -140,10 +149,7 @@ export function paintMarkdown(source, gen = state.paintGen) {
       }
       hooks.bindPreviewMediaHeightSettle?.(preview);
       hooks.schedulePreviewFrameHeight?.();
-      hooks.invalidateScrollAnchors();
-      hooks.beginSyncDriver("editor");
-      hooks.syncPreviewFromEditor();
-      hooks.revealPreviewForEditorCaret();
+      resyncAfterPreviewLayout();
     });
   });
 }

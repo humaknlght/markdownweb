@@ -184,9 +184,23 @@ export function revealPreviewForEditorCaret() {
   revealPreviewElement(el, previewPane);
 }
 
+/**
+ * Pixel height of one editor row, or 0 when `line-height` is not a length.
+ * Every source line is at least one row tall, so line N starts at or below
+ * `(N - 1) * rowHeight`, which lets callers skip measuring every line.
+ */
+function editorRowHeight() {
+  const lh = Number.parseFloat(getComputedStyle(editor).lineHeight);
+  return Number.isFinite(lh) && lh > 0 ? lh : 0;
+}
+
 /** 1-based source line nearest the top of the editor viewport. */
 export function editorLineNearViewportTop() {
   if (!state.editorLineTops) {
+    const row = editorRowHeight();
+    // Line 2 starts at least one row down, so it cannot be at or above `y`.
+    // (1px slack: offsetTop rounds to whole pixels.)
+    if (row > 0 && editor.scrollTop + 4 < row - 1) return 1;
     state.editorLineTops = hooks.measureEditorLineTops();
   }
   const lineTops = state.editorLineTops;
@@ -205,6 +219,15 @@ export function editorLineNearViewportTop() {
 /** Whether a 1-based editor line intersects the visible editor viewport. */
 export function isEditorLineVisible(line) {
   if (!state.editorLineTops) {
+    const row = editorRowHeight();
+    // File open leaves the caret at EOF with the editor scrolled to the top.
+    if (
+      row > 0 &&
+      line > 1 &&
+      (line - 1) * row - 1 >= editor.scrollTop + editor.clientHeight
+    ) {
+      return false;
+    }
     state.editorLineTops = hooks.measureEditorLineTops();
   }
   const lineTops = state.editorLineTops;

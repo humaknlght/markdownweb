@@ -6,6 +6,7 @@ import {
   preview,
   state,
 } from "../state.js";
+import { capturePreviewScrollAnchor } from "../sync-scroll.js";
 
 /**
  * Ensure the diagram SVG is a direct child of the Mermaid host.
@@ -252,6 +253,7 @@ export async function renderMermaidDiagrams({ force = false } = {}) {
         sketch: hooks.mermaidNeedsSketch(),
       });
       if (gen !== state.mermaidGen) return;
+      capturePreviewScrollAnchor();
       nodes.forEach((el, i) => {
         const result = rendered[i];
         const svg = hooks.adoptSandboxMermaidSvg(result, el.ownerDocument);

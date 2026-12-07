@@ -31,6 +31,11 @@ import {
   viewModeMenuBtn,
   widthSelect,
 } from "./state.js";
+import {
+  isPreviewScrollKey,
+  markEditorLeads,
+  markPreviewUserScroll,
+} from "./sync-scroll.js";
 
 export function setupBootCoreListeners() {
   // Non-critical UI — after first paint (next frame), so speak/history work ASAP.
@@ -189,8 +194,10 @@ export function setupBootCoreListeners() {
       if (top === state.lastEditorScrollTop) return;
       state.lastEditorScrollTop = top;
       // Ignore echo scrolls from preview-driven sync so outline stays on the preview section.
-      if (state.syncScrollDriver !== "preview")
+      if (state.syncScrollDriver !== "preview") {
         state.outlineScrollSource = "editor";
+        markEditorLeads();
+      }
       hooks.syncPreviewFromEditor();
       hooks.scheduleOutlineHighlight();
     },
@@ -218,8 +225,38 @@ export function setupBootCoreListeners() {
     },
     { passive: true },
   );
+  // Scroll events alone cannot tell user scrolls from layout clamps (Mermaid
+  // height changes), so record the input that precedes a user scroll.
+  previewPane.addEventListener("wheel", markPreviewUserScroll, {
+    passive: true,
+  });
+  previewPane.addEventListener("touchstart", markPreviewUserScroll, {
+    passive: true,
+  });
+  previewPane.addEventListener(
+    "pointerdown",
+    () => {
+      markPreviewUserScroll();
+      state.previewPointerHeld = true;
+    },
+    { passive: true },
+  );
+  for (const type of ["pointerup", "pointercancel"]) {
+    window.addEventListener(
+      type,
+      () => {
+        state.previewPointerHeld = false;
+      },
+      { passive: true },
+    );
+  }
+  previewPane.addEventListener("keydown", (e) => {
+    if (isPreviewScrollKey(e)) markPreviewUserScroll();
+  });
+  editor.addEventListener("input", markEditorLeads);
   editor.addEventListener("click", () => {
     state.outlineScrollSource = "editor";
+    markEditorLeads();
     hooks.scheduleRevealPreviewForCaret();
   });
   editor.addEventListener("keyup", (e) => {
@@ -235,6 +272,7 @@ export function setupBootCoreListeners() {
       e.key === "Enter"
     ) {
       state.outlineScrollSource = "editor";
+      markEditorLeads();
       hooks.scheduleRevealPreviewForCaret();
     }
   });
