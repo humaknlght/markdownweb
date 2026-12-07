@@ -100,6 +100,9 @@ export function buildDevServiceWorker(extraPrecacheUrls = []) {
   return buildServiceWorker({
     precacheUrls,
     version: `dev-${precacheVersion(precacheUrls)}`,
+    // Dev serves unhashed src/ modules whose bytes change on every edit, and
+    // the SW bytes (hence its cache) only change when the module list does.
+    revalidateUnhashed: true,
   });
 }
 
@@ -213,6 +216,19 @@ export function isUrlFetchHelperPath(pathname) {
 /** True when the URL is the opaque-origin Mermaid renderer page. */
 export function isMermaidSandboxPath(pathname) {
   return isMermaidSandboxNavigation(pathname);
+}
+
+/**
+ * Filename carries a content hash (`app.<hash>.js`, `chunk-XXXX.js`,
+ * `GUIDE.<hash>.md`), so its bytes never change under the same URL.
+ * @param {string} pathname
+ */
+export function isContentHashedPath(pathname) {
+  const file = pathname.split("/").pop() || "";
+  return (
+    /\.[a-f0-9]{8,}\.[a-z0-9]+$/i.test(file) ||
+    /^chunk-[A-Z0-9]+\.js$/.test(file)
+  );
 }
 
 /**
@@ -370,12 +386,24 @@ export function isMutableShellPath(pathname) {
   );
 }
 
-export function buildServiceWorker({ precacheUrls, version }) {
+/**
+ * @param {{ precacheUrls: string[], version: string, revalidateUnhashed?: boolean }} options
+ *   `revalidateUnhashed`: same-origin files without a content hash in their
+ *   name go network-first (cache only offline) instead of cache-first.
+ */
+export function buildServiceWorker({
+  precacheUrls,
+  version,
+  revalidateUnhashed = false,
+}) {
   const urls = JSON.stringify(precacheUrls, null, 2);
   return `/* Markdown Editor service worker — generated at build time */
 /* eslint-disable no-restricted-globals */
 const CACHE = ${JSON.stringify(`md-editor-${version}`)};
 const PRECACHE = ${urls};
+const REVALIDATE_UNHASHED = ${JSON.stringify(revalidateUnhashed)};
+
+${isContentHashedPath.toString()}
 
 function isMutableShell(pathname) {
   const file = pathname.endsWith("/")
@@ -526,7 +554,10 @@ self.addEventListener("fetch", (event) => {
 
   // CDN (pinned URLs) and content-hashed same-origin assets: cache-first.
   // Unhashed shell files revalidate so deploys/edits show up without a new CACHE name.
-  const cacheFirst = isCdn || !isMutableShell(url.pathname);
+  const cacheFirst =
+    isCdn ||
+    (!isMutableShell(url.pathname) &&
+      !(REVALIDATE_UNHASHED && !isContentHashedPath(url.pathname)));
   if (cacheFirst) {
     event.respondWith(
       (async () => {

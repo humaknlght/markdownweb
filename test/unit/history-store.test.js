@@ -38,6 +38,34 @@ describe("history-store", () => {
     assert.equal(await getDraft("missing"), null);
   });
 
+  it("drops the legacy single-draft key when writing drafts", async () => {
+    /** @param {(store: IDBObjectStore) => IDBRequest} op */
+    const kv = async (mode, op) => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("md-editor-history", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const req = op(db.transaction("kv", mode).objectStore("kv"));
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      } finally {
+        db.close();
+      }
+    };
+    await setDraft("seed", "doc1");
+    await kv("readwrite", (store) => store.put({ content: "legacy" }, "draft"));
+    assert.equal(await setDraft("next", "doc1"), true);
+    assert.equal(
+      await kv("readonly", (store) => store.get("draft")),
+      undefined,
+    );
+    assert.equal((await getDraft("doc1")).content, "next");
+  });
+
   it("moves a draft between keys", async () => {
     await setDraft("x", "old");
     assert.equal(await moveDraft("old", "new"), true);

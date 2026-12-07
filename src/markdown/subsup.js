@@ -10,22 +10,31 @@
  * single-tilde strikethrough.
  */
 
+import { suffixStartCache } from "./start-cache.js";
+
 /**
  * @param {string} src
  * @param {string} ch
- * @returns {number}
+ * @param {number} [from]
+ * @param {number} [to]
+ * @returns {number} index of a valid opener in `[from, to)`, or -1
  */
-function findWrapped(src, ch) {
-  for (let i = 0; i < src.length; i++) {
-    if (src[i] !== ch) continue;
+function findWrapped(src, ch, from = 0, to = src.length) {
+  if (from >= to) return -1;
+  let i = src.indexOf(ch, from);
+  while (i !== -1 && i < to) {
+    const next = src.indexOf(ch, i + 1);
+    // No later marker means no later opener can close either.
+    if (next === -1) return -1;
     // Leave doubled markers to GFM strikethrough / other syntax.
-    if (src[i + 1] === ch) continue;
-    const close = src.indexOf(ch, i + 1);
-    if (close === -1) continue;
-    if (src[close + 1] === ch) continue;
-    const inner = src.slice(i + 1, close);
-    if (!inner || /[\s]/.test(inner)) continue;
-    return i;
+    if (
+      next !== i + 1 &&
+      src[next + 1] !== ch &&
+      !/\s/.test(src.slice(i + 1, next))
+    ) {
+      return i;
+    }
+    i = next;
   }
   return -1;
 }
@@ -52,13 +61,19 @@ function tokenizeWrapped(src, ch, type) {
 
 /** marked extension: `~sub~` → `<sub>`, `^sup^` → `<sup>` */
 export function subSupExtension() {
+  const findSub = suffixStartCache((src, from, to) =>
+    findWrapped(src, "~", from, to),
+  );
+  const findSup = suffixStartCache((src, from, to) =>
+    findWrapped(src, "^", from, to),
+  );
   return {
     extensions: [
       {
         name: "subscript",
         level: "inline",
         start(src) {
-          const index = findWrapped(src, "~");
+          const index = findSub(src);
           return index === -1 ? undefined : index;
         },
         tokenizer(src) {
@@ -72,7 +87,7 @@ export function subSupExtension() {
         name: "superscript",
         level: "inline",
         start(src) {
-          const index = findWrapped(src, "^");
+          const index = findSup(src);
           return index === -1 ? undefined : index;
         },
         tokenizer(src) {

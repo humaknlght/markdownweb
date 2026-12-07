@@ -66,11 +66,32 @@ function rebuild() {
  * @param {Record<string, string | null | undefined>} vars
  */
 export function setRootVars(vars) {
+  let changed = false;
   for (const [name, value] of Object.entries(vars)) {
-    if (value == null || value === "") rootVars.delete(name);
-    else rootVars.set(name, value);
+    if (value == null || value === "") {
+      if (rootVars.delete(name)) changed = true;
+    } else if (rootVars.get(name) !== value) {
+      rootVars.set(name, value);
+      changed = true;
+    }
   }
-  rebuild();
+  // replaceSync restyles the whole document even when the CSS is identical.
+  if (changed) rebuild();
+}
+
+/**
+ * @param {Record<string, string> | undefined} a
+ * @param {Record<string, string>} b
+ */
+function sameDecls(a, b) {
+  if (!a) return false;
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  for (let i = 0; i < aKeys.length; i++) {
+    if (aKeys[i] !== bKeys[i] || a[aKeys[i]] !== b[bKeys[i]]) return false;
+  }
+  return true;
 }
 
 /**
@@ -79,8 +100,12 @@ export function setRootVars(vars) {
  * @param {Record<string, string> | null | undefined} decls
  */
 export function setRule(selector, decls) {
-  if (!decls || Object.keys(decls).length === 0) rules.delete(selector);
-  else rules.set(selector, { ...decls });
+  if (!decls || Object.keys(decls).length === 0) {
+    if (!rules.delete(selector)) return;
+  } else {
+    if (sameDecls(rules.get(selector), decls)) return;
+    rules.set(selector, { ...decls });
+  }
   rebuild();
 }
 

@@ -33,8 +33,9 @@ function armDocumentOpenLoading() {
 
 export async function finishOpenDocument(name, seq = state.openDocumentSeq) {
   if (seq !== state.openDocumentSeq) return;
-  await hooks.persistDraft(hooks.getMarkdownSource());
-  if (seq !== state.openDocumentSeq) return;
+  // The IndexedDB commit takes tens of ms with the main thread idle; render
+  // meanwhile and only order it before the history push.
+  const draftSaved = hooks.persistDraft(hooks.getMarkdownSource());
   // setEditorValue leaves the caret at EOF; start a freshly opened doc at the
   // top so sync-scroll / caret reveal cannot yank the preview to the bottom.
   if (editor) {
@@ -47,6 +48,7 @@ export async function finishOpenDocument(name, seq = state.openDocumentSeq) {
   // loading icon shows (renderMarkdown only eager-loads on an empty preview).
   armDocumentOpenLoading();
   await hooks.renderMarkdown(hooks.getMarkdownSource());
+  await draftSaved;
   if (seq !== state.openDocumentSeq) return;
   await hooks.pushHistory(hooks.getMarkdownSource());
   if (seq !== state.openDocumentSeq) return;

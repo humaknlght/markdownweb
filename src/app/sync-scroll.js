@@ -16,6 +16,42 @@ import {
 } from "./state.js";
 
 const LINE_MIRROR_SELECTOR = ".line-mirror";
+/** Scroll events this soon after preview input count as the user's. */
+const PREVIEW_USER_SCROLL_MS = 250;
+const PREVIEW_SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
+
+/** Note user scroll input on the preview; the preview now leads sync. */
+export function markPreviewUserScroll() {
+  state.previewUserScrollAt = performance.now();
+  state.syncScrollLeader = "preview";
+  // The user moved on; restoring an older position would fight them.
+  state.previewScrollAnchor = null;
+}
+
+export function markEditorLeads() {
+  state.syncScrollLeader = "editor";
+  state.previewScrollAnchor = null;
+}
+
+/** @param {KeyboardEvent} e */
+export function isPreviewScrollKey(e) {
+  return PREVIEW_SCROLL_KEYS.has(e.key);
+}
+
+export function previewUserScrolledRecently(now = performance.now()) {
+  return (
+    state.previewPointerHeld ||
+    now - state.previewUserScrollAt < PREVIEW_USER_SCROLL_MS
+  );
+}
 
 export function scrollRatio(el) {
   const max = el.scrollHeight - el.clientHeight;
@@ -295,14 +331,18 @@ export function syncPreviewFromEditor() {
     return;
   }
   beginSyncDriver("editor");
-  const anchors = getScrollAnchors();
   let target;
-  if (anchors.length >= 2) {
-    target = interpolateAnchor(editor.scrollTop, anchors, "editor", "preview");
+  if (editor.scrollTop <= 0) {
+    // Anchors always start at { editor: 0, preview: 0 } and ratio sync gives 0,
+    // so skip measuring every line (common right after a document opens).
+    target = 0;
   } else {
+    const anchors = getScrollAnchors();
     target =
-      scrollRatio(editor) *
-      Math.max(0, previewPane.scrollHeight - previewPane.clientHeight);
+      anchors.length >= 2
+        ? interpolateAnchor(editor.scrollTop, anchors, "editor", "preview")
+        : scrollRatio(editor) *
+          Math.max(0, previewPane.scrollHeight - previewPane.clientHeight);
   }
   if (typeof hooks.adjustPreviewScrollForVisibleCaret === "function") {
     target = hooks.adjustPreviewScrollForVisibleCaret(target);
@@ -310,7 +350,11 @@ export function syncPreviewFromEditor() {
   clampScrollTop(previewPane, target);
 }
 
-export function syncEditorFromPreview() {
+/**
+ * @param {{ force?: boolean }} [opts] `force` maps even while Mermaid is
+ *   pending (used once its layout has settled).
+ */
+export function syncEditorFromPreview({ force = false } = {}) {
   if (!state.syncScrollEnabled || state.syncScrollDriver === "editor") return;
   if (
     panes.classList.contains("editor-collapsed") ||
@@ -320,7 +364,14 @@ export function syncEditorFromPreview() {
   }
   // Preview height is mid-flight while Mermaid paints; mapping back into the
   // editor causes the up/down jitter seen when typing at the end of diagram-heavy docs.
-  if (hooks.mermaidPreviewUnsettled()) return;
+  // A large diagram can stay pending for seconds, so user scrolls still map.
+  if (
+    !force &&
+    hooks.mermaidPreviewUnsettled() &&
+    !previewUserScrolledRecently()
+  ) {
+    return;
+  }
   if (isProofreadPreviewActive()) {
     beginSyncDriver("preview");
     applyScrollRatio(editor, scrollRatio(aiProofEditor));
@@ -341,6 +392,67 @@ export function syncEditorFromPreview() {
   } else {
     applyScrollRatio(editor, scrollRatio(previewPane));
   }
+}
+
+/**
+ * When the user leads from the preview, remember the first block at or below
+ * the viewport top so a Mermaid swap above it cannot shift what they see.
+ */
+export function capturePreviewScrollAnchor() {
+  if (!state.syncScrollEnabled || state.syncScrollLeader !== "preview") return;
+  // Later passes (fluid relayout) run after earlier SVGs shifted the page;
+  // keep the position the user actually left.
+  if (state.previewScrollAnchor) return;
+  const top = previewPane.scrollTop;
+  for (const el of preview.querySelectorAll("[data-source-line]")) {
+    if (!previewNodeIsLaidOut(el)) continue;
+    const elTop = offsetWithin(el, previewPane);
+    if (elTop >= top - 1) {
+      state.previewScrollAnchor = { el, offset: elTop - top };
+      return;
+    }
+  }
+}
+
+/**
+ * Put the captured block back at its viewport offset. The anchor is kept until
+ * the user scrolls or edits again: SVG sizing and frame height settle over
+ * several frames after the swap, and each settle must restore it.
+ */
+function restorePreviewScrollAnchor() {
+  const anchor = state.previewScrollAnchor;
+  if (!anchor) return;
+  if (!anchor.el.isConnected || !previewNodeIsLaidOut(anchor.el)) {
+    state.previewScrollAnchor = null;
+    return;
+  }
+  const contentTop = offsetWithin(anchor.el, previewPane);
+  let target = contentTop - anchor.offset;
+  // Content above the block can shrink (a Mermaid fence shows raw source while
+  // pending and becomes a shorter SVG). Then the block sits above the offset
+  // the user had, and the clamp would send the pane to the document top. Pin
+  // the block to the top of the viewport instead.
+  if (target < 0) target = Math.max(0, contentTop);
+  beginSyncDriver("preview");
+  clampScrollTop(previewPane, target);
+}
+
+/**
+ * Re-align panes after preview layout changes (Mermaid SVGs, frame height).
+ * Follows whichever pane the user last moved, so a preview the user scrolled
+ * while diagrams were pending does not jump back to the editor position.
+ */
+export function resyncAfterPreviewLayout() {
+  invalidateScrollAnchors();
+  if (state.syncScrollLeader === "preview") {
+    restorePreviewScrollAnchor();
+    beginSyncDriver("preview");
+    syncEditorFromPreview({ force: true });
+    return;
+  }
+  beginSyncDriver("editor");
+  syncPreviewFromEditor();
+  hooks.revealPreviewForEditorCaret();
 }
 
 /** 1-based source line of the editor caret (or selection start). */

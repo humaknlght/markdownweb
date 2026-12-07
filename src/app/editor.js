@@ -20,8 +20,16 @@ import {
   hljs,
 } from "./vendor-deps.js";
 
+/** Inputs of the last highlight pass, so unchanged re-renders can skip it. */
+let highlightedValue = null;
+let highlightedExternal = false;
+let highlightedLangCount = -1;
+
 export function updateEditorHighlight() {
   const value = editor.value;
+  highlightedValue = value;
+  highlightedExternal = state.contentIsExternal;
+  highlightedLangCount = hljs.listLanguages().length;
   let html = "";
   if (value) {
     // Untrusted external content: plain escaped text only — no highlighter.
@@ -47,6 +55,18 @@ export function updateEditorHighlight() {
     )
   );
   syncEditorHighlightScroll({ insets: true });
+}
+
+/** Re-highlight only when the text, trust mode, or loaded grammars changed. */
+export function refreshEditorHighlight() {
+  if (
+    editor.value === highlightedValue &&
+    state.contentIsExternal === highlightedExternal &&
+    hljs.listLanguages().length === highlightedLangCount
+  ) {
+    return;
+  }
+  updateEditorHighlight();
 }
 
 /** Mark collapsed data-URI tokens so they read as a single truncated chip. */
@@ -236,6 +256,7 @@ export function onEditorBeforeInput(e) {
 }
 
 hooks.updateEditorHighlight = updateEditorHighlight;
+hooks.refreshEditorHighlight = refreshEditorHighlight;
 hooks.decorateEmbedTokens = decorateEmbedTokens;
 hooks.scheduleEditorHighlight = scheduleEditorHighlight;
 hooks.syncEditorHighlightScroll = syncEditorHighlightScroll;

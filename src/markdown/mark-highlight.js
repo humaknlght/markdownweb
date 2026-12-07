@@ -5,23 +5,32 @@
  * ::highlighted::  (alternate Markdown Guide form)
  */
 
+import { suffixStartCache } from "./start-cache.js";
+
 /**
  * @param {string} src
  * @param {string} delim
- * @returns {number} index of a valid open delimiter, or -1
+ * @param {number} [from]
+ * @param {number} [to]
+ * @returns {number} index of a valid open delimiter in `[from, to)`, or -1
  */
-function findDelim(src, delim) {
+function findDelim(src, delim, from = 0, to = src.length) {
+  if (from >= to) return -1;
   const d0 = delim[0];
-  for (let i = 0; i < src.length; i++) {
-    if (src[i] !== d0) continue;
-    if (!src.startsWith(delim, i)) continue;
+  const len = delim.length;
+  for (
+    let i = src.indexOf(delim, from);
+    i !== -1 && i < to;
+    i = src.indexOf(delim, i + 1)
+  ) {
     // Don't treat a run of 3+ as an opener (`===`, `:::`).
-    if (src[i + delim.length] === d0) continue;
-    const close = src.indexOf(delim, i + delim.length);
-    if (close === -1) continue;
-    if (src[close + delim.length] === d0) continue;
-    const inner = src.slice(i + delim.length, close);
-    if (!inner || /^\s/.test(inner) || /\s$/.test(inner)) continue;
+    if (src[i + len] === d0) continue;
+    const close = src.indexOf(delim, i + len);
+    // Any later opener would need a closer past this point too.
+    if (close === -1) return -1;
+    if (src[close + len] === d0) continue;
+    if (close === i + len) continue;
+    if (/\s/.test(src[i + len]) || /\s/.test(src[close - 1])) continue;
     return i;
   }
   return -1;
@@ -50,13 +59,19 @@ function tokenizeDelim(src, delim, type) {
 
 /** marked extension: `==text==` / `::text::` → `<mark>` */
 export function markHighlightExtension() {
+  const findEquals = suffixStartCache((src, from, to) =>
+    findDelim(src, "==", from, to),
+  );
+  const findColons = suffixStartCache((src, from, to) =>
+    findDelim(src, "::", from, to),
+  );
   return {
     extensions: [
       {
         name: "markEquals",
         level: "inline",
         start(src) {
-          const index = findDelim(src, "==");
+          const index = findEquals(src);
           return index === -1 ? undefined : index;
         },
         tokenizer(src) {
@@ -70,7 +85,7 @@ export function markHighlightExtension() {
         name: "markColons",
         level: "inline",
         start(src) {
-          const index = findDelim(src, "::");
+          const index = findColons(src);
           return index === -1 ? undefined : index;
         },
         tokenizer(src) {

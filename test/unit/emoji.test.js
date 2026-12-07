@@ -78,4 +78,29 @@ describe("emojiExtension", () => {
     const html = renderMarkdownHtml("x <3 y");
     assert.match(html, /❤️|❤/);
   });
+
+  const edgeConvert = [
+    [":) hi", /<p>🙂 hi<\/p>/],
+    ["hi :)", /<p>hi 🙂<\/p>/],
+    ["done.:)", /<p>done\.🙂<\/p>/],
+    ["http://a.com :)", /<\/a> 🙂<\/p>/],
+    ["x\u00a0:)\u00a0y", /🙂/],
+    [":) **b** :)", /<p>🙂 <strong>b<\/strong> 🙂<\/p>/],
+  ];
+
+  for (const [src, expect] of edgeConvert) {
+    it(`converts emoticon in ${JSON.stringify(src)}`, () => {
+      assert.match(renderMarkdownHtml(src), expect);
+    });
+  }
+
+  it("skips every colon in a URL token, then converts the next shortcode", () => {
+    const html = renderMarkdownHtml("http://a:b:c/:wink: :wink:");
+    assert.equal(html.match(/😉/gu)?.length, 1);
+  });
+
+  it("converts an emoticon at the end of a very long paragraph", () => {
+    const html = renderMarkdownHtml(`${"word ".repeat(2000)}:)`);
+    assert.match(html, /word 🙂<\/p>/);
+  });
 });

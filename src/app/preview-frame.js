@@ -15,6 +15,11 @@ import {
   setPreviewElement,
   state,
 } from "./state.js";
+import {
+  isPreviewScrollKey,
+  markPreviewUserScroll,
+  resyncAfterPreviewLayout,
+} from "./sync-scroll.js";
 import { isSameDocumentHref, openSafeExternalUrl } from "./vendor-deps.js";
 
 export {
@@ -180,25 +185,27 @@ export function syncPreviewFrameHeight() {
  */
 function maybeRevealPreviewAfterHeightSettle() {
   if (!state.syncScrollEnabled) return;
-  if (state.syncScrollDriver === "preview") return;
+  // Echo of an editor-from-preview map; a preview the user leads still needs
+  // its anchor restored and the editor re-mapped with settled geometry.
+  if (
+    state.syncScrollDriver === "preview" &&
+    state.syncScrollLeader !== "preview"
+  ) {
+    return;
+  }
   // Reveal now with settled height. Cancel any caret RAF queued before layout
   // finished (image decode / Mermaid) so it cannot run against stale offsets.
   if (state.caretRevealRaf) {
     cancelAnimationFrame(state.caretRevealRaf);
     state.caretRevealRaf = 0;
   }
-  // Refresh the editor driver lock: image decode can outlast the usual 80ms
-  // unlock window, and reverse sync must not fight this post-settle reveal.
-  // Drop stale anchors measured before the image/Mermaid height change.
-  hooks.invalidateScrollAnchors?.();
-  hooks.beginSyncDriver?.("editor");
-  // Re-align to the editor viewport first. Mermaid/image growth can leave the
-  // preview scrolled away from the editor (scroll anchoring / stale targets);
-  // caret reveal alone would keep an EOF caret pinned to the bottom.
-  hooks.syncPreviewFromEditor?.();
   // Bypass same-line skip so settle still re-reveals after geometry changes.
   state.lastCaretRevealLine = 0;
-  hooks.revealPreviewForEditorCaret?.();
+  // Drops anchors measured before the image/Mermaid height change. When the
+  // editor leads, it refreshes the editor driver lock (image decode can outlast
+  // the 80ms unlock) and re-aligns to the editor viewport before caret reveal,
+  // so an EOF caret is not pinned to the bottom.
+  resyncAfterPreviewLayout();
 }
 
 export function schedulePreviewFrameHeight() {
@@ -393,6 +400,7 @@ function bindPreviewFrameInputBridge(doc) {
   // bridge, Cmd/Ctrl+O and other app shortcuts appear to fail "most of the time"
   // after clicking the preview.
   doc.addEventListener("keydown", (e) => {
+    if (isPreviewScrollKey(e)) markPreviewUserScroll();
     hooks.handleAppKeydown?.(e);
   });
 
@@ -413,6 +421,7 @@ function bindPreviewFrameInputBridge(doc) {
     "wheel",
     (e) => {
       if (!previewPane || e.ctrlKey || e.metaKey) return;
+      markPreviewUserScroll();
       // Auto-height frame does not scroll itself; keep #preview-pane as scroller.
       previewPane.scrollTop += e.deltaY;
       previewPane.scrollLeft += e.deltaX;
