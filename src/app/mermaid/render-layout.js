@@ -8,6 +8,9 @@ import {
 } from "../state.js";
 import { capturePreviewScrollAnchor } from "../sync-scroll.js";
 
+/** @type {{ gen: number, promise: Promise<void>, rerun: Promise<void> | null } | null} */
+let mermaidPass = null;
+
 /**
  * Ensure the diagram SVG is a direct child of the Mermaid host.
  * Mermaid's iframe-hosted `run()` can leave an empty sibling SVG next to the
@@ -187,8 +190,33 @@ export function relayoutFluidMermaidDiagrams() {
  * (`[hidden]` / `.md-section-folded`) unless `force` is set — those get a wrong
  * viewBox if measured while display:none. Call again when a slide/section is shown.
  * @param {{ force?: boolean }} [opts]
+ * @returns {Promise<void>}
  */
-export async function renderMermaidDiagrams({ force = false } = {}) {
+export function renderMermaidDiagrams({ force = false } = {}) {
+  // Paint, section toggles and frame-height settles all ask for a pass in the
+  // same frame. Join the running pass, then run one follow-up for hosts that
+  // became pending or visible meanwhile.
+  if (!force && mermaidPass && mermaidPass.gen === state.mermaidGen) {
+    mermaidPass.rerun ??= mermaidPass.promise.then(() =>
+      renderMermaidDiagrams(),
+    );
+    return mermaidPass.rerun;
+  }
+  /** @type {{ gen: number, promise: Promise<void>, rerun: Promise<void> | null }} */
+  const pass = {
+    gen: state.mermaidGen,
+    promise: Promise.resolve(),
+    rerun: null,
+  };
+  mermaidPass = pass;
+  pass.promise = runMermaidPass({ force }).finally(() => {
+    if (mermaidPass === pass) mermaidPass = null;
+  });
+  return pass.promise;
+}
+
+/** @param {{ force?: boolean }} opts */
+async function runMermaidPass({ force }) {
   const all = [...preview.querySelectorAll(".mermaid")];
   if (!all.length) return;
 

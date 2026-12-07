@@ -1,4 +1,5 @@
 import { MERMAID_LOOKS, STORAGE_KEYS, THEMES, WIDTHS } from "./constants.js";
+import { warmCommonHljsLanguages } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
 import { panes, state } from "./state.js";
 import {
@@ -20,6 +21,7 @@ export async function init() {
   } finally {
     // is-booting drops before the draft restore. This is the "restore finished" signal.
     document.documentElement.dataset.boot = "ready";
+    warmCommonHljsLanguages();
   }
 }
 

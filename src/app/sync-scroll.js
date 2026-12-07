@@ -106,10 +106,64 @@ export function ensureLineMirror() {
   return state.lineMirror;
 }
 
+/** @type {{ value: string, metrics: string, tops: number[] } | null} */
+let lineTopsCache = null;
+
+// A web font swap changes glyph widths without changing computed styles.
+document.fonts?.addEventListener?.("loadingdone", () => {
+  lineTopsCache = null;
+});
+
 /** Pixel offset of each source line start inside the editor (handles wrapping). */
 export function measureEditorLineTops() {
-  const mirror = ensureLineMirror();
   const cs = getComputedStyle(editor);
+  const value = editor.value;
+  // Preview relayouts invalidate scroll anchors many times while a document
+  // loads; line tops only move when the editor text or its text box changes.
+  const metrics = [
+    editor.clientWidth,
+    cs.fontFamily,
+    cs.fontSize,
+    cs.fontWeight,
+    cs.fontStyle,
+    cs.fontVariant,
+    cs.letterSpacing,
+    cs.lineHeight,
+    cs.textTransform,
+    cs.wordSpacing,
+    cs.textIndent,
+    cs.tabSize,
+    cs.whiteSpace,
+    cs.overflowWrap,
+    cs.wordWrap,
+    cs.paddingTop,
+    cs.paddingRight,
+    cs.paddingBottom,
+    cs.paddingLeft,
+    cs.borderTopWidth,
+    cs.borderRightWidth,
+    cs.borderBottomWidth,
+    cs.borderLeftWidth,
+    cs.boxSizing,
+  ].join("|");
+  if (
+    lineTopsCache &&
+    lineTopsCache.value === value &&
+    lineTopsCache.metrics === metrics
+  ) {
+    return lineTopsCache.tops;
+  }
+  const tops = measureEditorLineTopsUncached(cs, value);
+  lineTopsCache = { value, metrics, tops };
+  return tops;
+}
+
+/**
+ * @param {CSSStyleDeclaration} cs
+ * @param {string} value
+ */
+function measureEditorLineTopsUncached(cs, value) {
+  const mirror = ensureLineMirror();
   // Match editor metrics so sync-scroll anchors stay aligned when wrapping changes.
   setRule(LINE_MIRROR_SELECTOR, {
     "box-sizing": cs.boxSizing,
@@ -138,7 +192,7 @@ export function measureEditorLineTops() {
     width: `${editor.clientWidth}px`,
   });
 
-  const lines = editor.value.split("\n");
+  const lines = value.split("\n");
   mirror.replaceChildren();
   const frag = document.createDocumentFragment();
   for (const line of lines) {

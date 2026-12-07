@@ -71,13 +71,14 @@ export async function fetchEsmCdnGraph(
 ) {
   /** @type {Record<string, string>} */
   const modules = {};
-  const queue = [...entries];
   const seen = new Set();
+  /** @type {Set<Promise<void>>} */
+  const pending = new Set();
+  /** @type {unknown} */
+  let failure = null;
 
-  while (queue.length) {
-    const url = queue.shift();
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
+  /** @param {string} url */
+  const load = async (url) => {
     const hash = integrity[url];
     if (typeof hash !== "string" || !hash.startsWith("sha384-")) {
       throw new Error(`Missing SRI for ${url}`);
@@ -97,10 +98,32 @@ export async function fetchEsmCdnGraph(
         spec.startsWith("https://cdn.jsdelivr.net/") &&
         typeof integrity[spec] === "string"
       ) {
-        queue.push(spec);
+        enqueue(spec);
       }
     }
-  }
+  };
+
+  /** @param {string} url */
+  const enqueue = (url) => {
+    if (!url || seen.has(url) || failure) return;
+    seen.add(url);
+    const task = load(url).then(
+      () => {
+        pending.delete(task);
+      },
+      (err) => {
+        pending.delete(task);
+        failure ??= err;
+      },
+    );
+    pending.add(task);
+  };
+
+  for (const url of entries) enqueue(url);
+  // Each module's imports are queued as soon as its body arrives, so chunks
+  // download in parallel instead of one round trip at a time.
+  while (pending.size && !failure) await Promise.race(pending);
+  if (failure) throw failure;
 
   return modules;
 }

@@ -91,16 +91,21 @@ export function animateSectionFold(heading, collapsing) {
   });
 }
 
-export function applySectionCollapse() {
+/**
+ * @param {{ renderMermaid?: boolean }} [opts] `renderMermaid: false` when the
+ *   caller starts its own Mermaid pass right after (preview paint).
+ */
+export function applySectionCollapse({ renderMermaid = true } = {}) {
   hooks.clearSectionFolds();
   if (hooks.isSlideNavView()) return;
 
   hooks.applyFoldClassesFromSet();
-  void hooks.renderMermaidDiagrams();
+  if (renderMermaid) void hooks.renderMermaidDiagrams();
   hooks.invalidateScrollAnchors();
 }
 
-export function enhanceSectionToggles() {
+/** @param {{ renderMermaid?: boolean }} [opts] */
+export function enhanceSectionToggles({ renderMermaid = true } = {}) {
   // Preview lives in a same-origin iframe — create nodes in that document so
   // TrustedHTML and layout run in the sink's window (not the parent).
   const doc = preview.ownerDocument;
@@ -128,7 +133,7 @@ export function enhanceSectionToggles() {
     btn.appendChild(twistie);
     heading.append(btn, label);
   }
-  applySectionCollapse();
+  applySectionCollapse({ renderMermaid });
 }
 
 export function setSectionCollapsed(heading, collapsed) {
