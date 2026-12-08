@@ -1,3 +1,4 @@
+import { trustedSanitizedHtml } from "../lib/trusted-html.js";
 import { RENDER_DEBOUNCE_MS } from "./constants.js";
 import { ensureHljsLanguagesForSource } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
@@ -6,15 +7,15 @@ import { morphPreviewHtml } from "./preview-morph.js";
 import { mermaidSources, preview, state } from "./state.js";
 import { resyncAfterPreviewLayout } from "./sync-scroll.js";
 import { isRenderLoadingVisible } from "./ui-feedback.js";
-import { DOMPurify, marked } from "./vendor-deps.js";
+import { DOMPurify, marked, wrapHighlightedLines } from "./vendor-deps.js";
+
+const MERMAID_FENCE_RE = /^ {0,3}(?:```|~~~)\s*mermaid\b/im;
 
 /**
  * @param {string} source
  * @param {{ skipLoadingUi?: boolean }} [options]
- *   Quiet re-paint after a background HLJS grammar load: keep the existing
- *   preview visible (no clear / spinner flash). Mermaid fence grammars are
- *   editor-only, so those loads refresh the editor highlight without a
- *   second preview paint.
+ *   Quiet re-paint: keep the existing preview visible (no clear / spinner
+ *   flash).
  */
 export async function renderMarkdown(source, options = {}) {
   if (state.contentIsExternal) {
@@ -22,7 +23,7 @@ export async function renderMarkdown(source, options = {}) {
     return;
   }
   // Stop read-aloud only when the document text changed. Same-source re-paints
-  // (textarea `change` on blur, quiet HLJS grammar loads) must not interrupt.
+  // (textarea `change` on blur, quiet re-paints) must not interrupt.
   if (
     state.speechActive &&
     source !== state.lastRenderedMarkdown &&
@@ -33,6 +34,27 @@ export async function renderMarkdown(source, options = {}) {
 
   const skipLoadingUi = options.skipLoadingUi === true;
   const gen = ++state.paintGen;
+
+  if (MERMAID_FENCE_RE.test(source)) hooks.prewarmMermaidSandbox?.();
+
+  // Load missing fence grammars in the background, started before the paint
+  // waits so they often land before the parse. Mermaid preview uses its own
+  // renderer, so a mermaid-only load only refreshes the editor overlay; other
+  // grammars re-highlight the matching preview code blocks in place.
+  void ensureHljsLanguagesForSource(source).then((loadedLangs) => {
+    if (!loadedLangs.length || state.contentIsExternal) return;
+    if (hooks.getMarkdownSource() !== source) return;
+    hooks.updateEditorHighlight();
+    hooks.scheduleEditorHighlight();
+    const codeLangs = loadedLangs.filter((lang) => lang !== "mermaid");
+    if (!codeLangs.length) return;
+    // After any paint already parsed (and waiting on its frame) has landed.
+    requestAnimationFrame(() => {
+      if (state.contentIsExternal) return;
+      if (hooks.getMarkdownSource() !== source) return;
+      rehighlightPreviewCode(codeLangs);
+    });
+  });
 
   // Editor first: finish highlight and let it paint before any preview spinner.
   if (state.editorHighlightRaf) {
@@ -66,24 +88,39 @@ export async function renderMarkdown(source, options = {}) {
     }
   }
 
-  // Load missing fence grammars in the background. Mermaid preview uses its
-  // own renderer, so a mermaid-only HLJS load only refreshes the editor
-  // overlay. Other newly loaded grammars re-paint the preview quietly.
-  void ensureHljsLanguagesForSource(source).then((loadedLangs) => {
-    if (!loadedLangs.length || state.contentIsExternal) return;
-    if (hooks.getMarkdownSource() !== source) return;
-    hooks.updateEditorHighlight();
-    hooks.scheduleEditorHighlight();
-    if (loadedLangs.every((lang) => lang === "mermaid")) return;
-    void renderMarkdown(source, { skipLoadingUi: true });
-  });
-
   try {
     paintMarkdown(source, gen);
   } catch (err) {
     if (gen === state.paintGen) hooks.endRenderLoading();
     throw err;
   }
+}
+
+/**
+ * Re-highlight preview code blocks for grammars that just loaded, without a
+ * full re-parse / morph / Mermaid pass.
+ * @param {string[]} langs Canonical highlight.js language ids.
+ */
+export function rehighlightPreviewCode(langs) {
+  const wanted = new Set(langs);
+  const doc = preview.ownerDocument;
+  let changed = false;
+  for (const code of preview.querySelectorAll("pre > code")) {
+    const langClass = [...code.classList].find((c) =>
+      c.startsWith("language-"),
+    );
+    const lang = langClass?.slice("language-".length);
+    if (!lang || !wanted.has(lang)) continue;
+    const lines = code.querySelectorAll(":scope > .code-line > .line-src");
+    const text = `${Array.from(lines, (el) => el.textContent ?? "").join("\n")}\n`;
+    const { html } = hooks.highlightCode(text, lang);
+    const clean = DOMPurify.sanitize(wrapHighlightedLines(html));
+    code.innerHTML = /** @type {string & TrustedHTML} */ (
+      trustedSanitizedHtml(String(clean), doc)
+    );
+    changed = true;
+  }
+  if (changed) hooks.addCodeLineNumbers(preview);
 }
 
 /**
@@ -122,7 +159,7 @@ export function paintMarkdown(source, gen = state.paintGen) {
     morphPreviewHtml(preview, clean, (el) => mermaidSources.get(el));
     hooks.restoreMermaidRenders(mermaidReuse);
     hooks.addCodeLineNumbers(preview);
-    hooks.enhanceSectionToggles();
+    hooks.enhanceSectionToggles({ renderMermaid: false });
     hooks.bindPreviewMediaHeightSettle?.(preview);
     hooks.schedulePreviewFrameHeight?.();
     if (hooks.isSlideNavView()) {

@@ -7,6 +7,7 @@ import {
   collectEditorLanguages,
   HLJS_LANG_ALIASES,
 } from "../markdown/markdown-utils.js";
+import { HLJS_WARMUP_LANGS, loadOnce } from "./hljs-lang-loads.js";
 import { CDN_INTEGRITY_URLS } from "./lazy-modules.js";
 
 const HLJS_LANG_CDN =
@@ -38,37 +39,51 @@ export function ensureHljsLanguage(name) {
   if (!canonical) return Promise.resolve(false);
   if (hljs.getLanguage(canonical)) return Promise.resolve(false);
 
-  let pending = hljsLangLoads.get(canonical);
-  if (pending) return pending;
-
   if (canonical === "mermaid") {
     // Not on the highlight.js CDN — local grammar, code-split from the app entry.
-    pending = import("../markdown/hljs-mermaid.js")
-      .then((mod) => {
-        const grammar = mod.default;
-        if (typeof grammar !== "function") return false;
-        hljs.registerLanguage("mermaid", grammar);
-        return true;
-      })
-      .catch(() => false);
-    hljsLangLoads.set(canonical, pending);
-    return pending;
+    return loadOnce(hljsLangLoads, canonical, () =>
+      import("../markdown/hljs-mermaid.js")
+        .then((mod) => {
+          const grammar = mod.default;
+          if (typeof grammar !== "function") return false;
+          hljs.registerLanguage("mermaid", grammar);
+          return true;
+        })
+        .catch(() => false),
+    );
   }
 
   const url = `${HLJS_LANG_CDN}/${canonical}.min.js`;
   if (!CDN_INTEGRITY_URLS.has(url)) return Promise.resolve(false);
 
-  pending = import(url)
-    .then((mod) => {
-      const grammar = mod.default;
-      if (typeof grammar !== "function") return false;
-      registerHljsAliases(canonical, grammar);
-      return true;
-    })
-    .catch(() => false);
+  return loadOnce(hljsLangLoads, canonical, () =>
+    import(url)
+      .then((mod) => {
+        const grammar = mod.default;
+        if (typeof grammar !== "function") return false;
+        registerHljsAliases(canonical, grammar);
+        return true;
+      })
+      .catch(() => false),
+  );
+}
 
-  hljsLangLoads.set(canonical, pending);
-  return pending;
+/**
+ * Fetch the common grammars in the background after boot, one at a time, so
+ * they are cached for later offline use and do not compete with a document's
+ * own fence loads. Skipped while the browser reports offline.
+ */
+export function warmCommonHljsLanguages() {
+  const schedule =
+    typeof requestIdleCallback === "function"
+      ? (fn) => requestIdleCallback(fn, { timeout: 5000 })
+      : (fn) => setTimeout(fn, 2000);
+  schedule(async () => {
+    for (const lang of HLJS_WARMUP_LANGS) {
+      if (navigator.onLine === false) return;
+      await ensureHljsLanguage(lang);
+    }
+  });
 }
 
 /**

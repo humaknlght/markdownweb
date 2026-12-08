@@ -26,6 +26,8 @@ let sandboxReady = null;
 /** @type {Promise<Record<string, string>> | null} */
 let sandboxModulesPromise = null;
 let reqSeq = 0;
+/** @type {Map<string, Promise<any[]>>} */
+const inflightRenders = new Map();
 /** @type {ReturnType<typeof DOMPurify> | null} */
 let svgPurify = null;
 /** @type {{ sheetCount: number, names: string[] } | null} */
@@ -306,6 +308,17 @@ function mermaidSandboxEnvironment() {
 }
 
 /**
+ * Start booting the sandbox (module graph fetch + frame load) ahead of the
+ * first render so it overlaps with the markdown parse and preview paint.
+ */
+export function prewarmMermaidSandbox() {
+  if (sandboxFrame && !sandboxFrame.isConnected) resetSandboxFrame();
+  ensureSandboxFrame().catch(() => {
+    /* the first real render retries and surfaces the failure */
+  });
+}
+
+/**
  * Render Mermaid sources in the sandbox frame.
  * @param {{ source: string, width: number }[]} items
  * @param {{ sketch?: boolean }} [opts]
@@ -320,16 +333,37 @@ export async function renderMermaidInSandbox(items, { sketch = false } = {}) {
     resetSandboxFrame();
     throw new Error("Mermaid renderer unavailable");
   }
-  const req = `mm-${++reqSeq}`;
-  const message = {
-    type: MERMAID_SANDBOX_MESSAGE,
-    action: "render",
-    req,
+  const payload = {
     items,
     config: hooks.mermaidConfig(),
     env: mermaidSandboxEnvironment(),
     sketch,
     handFont: MERMAID_HAND_FONT,
+  };
+  // A repaint with unchanged diagrams (same source, width, theme) joins the
+  // request already queued in the sandbox instead of rendering it again.
+  const key = JSON.stringify(payload);
+  const shared = inflightRenders.get(key);
+  if (shared) return shared;
+  const promise = postSandboxRender(win, payload).finally(() => {
+    inflightRenders.delete(key);
+  });
+  inflightRenders.set(key, promise);
+  return promise;
+}
+
+/**
+ * @param {Window} win
+ * @param {{ items: { source: string, width: number }[] } & Record<string, unknown>} payload
+ */
+function postSandboxRender(win, payload) {
+  const { items } = payload;
+  const req = `mm-${++reqSeq}`;
+  const message = {
+    type: MERMAID_SANDBOX_MESSAGE,
+    action: "render",
+    req,
+    ...payload,
   };
 
   return new Promise((resolve, reject) => {
@@ -390,6 +424,7 @@ export function resanitizeMermaidSvgForZoom(svg, doc) {
   return resanitizeMermaidSvgElement(svg, doc, ensureSvgPurify());
 }
 
+hooks.prewarmMermaidSandbox = prewarmMermaidSandbox;
 hooks.renderMermaidInSandbox = renderMermaidInSandbox;
 hooks.adoptSandboxMermaidSvg = adoptSandboxMermaidSvg;
 hooks.adoptMermaidSvgStyles = adoptMermaidSvgStyles;

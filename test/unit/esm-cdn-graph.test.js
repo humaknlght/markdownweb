@@ -68,4 +68,39 @@ describe("esm-cdn-graph", () => {
     );
     assert.equal(modules[dep], "export const x = 1;");
   });
+
+  it("fetches sibling chunks concurrently", async () => {
+    const base = "https://cdn.jsdelivr.net/npm/pkg@1/";
+    const entry = `${base}entry.mjs`;
+    const deps = ["a", "b", "c", "d"].map((n) => `${base}${n}.mjs`);
+    const integrity = Object.fromEntries(
+      [entry, ...deps].map((url) => [url, `sha384-${url}`]),
+    );
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const modules = await fetchEsmCdnGraph([entry], integrity, async (url) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      const body =
+        url === entry
+          ? deps.map((d) => `import"./${d.slice(base.length)}";`).join("")
+          : "export {};";
+      return new Response(body, { status: 200 });
+    });
+    assert.equal(maxInFlight, deps.length);
+    assert.deepEqual(Object.keys(modules).sort(), [entry, ...deps].sort());
+  });
+
+  it("rejects entries without SRI", async () => {
+    await assert.rejects(
+      fetchEsmCdnGraph(
+        ["https://cdn.jsdelivr.net/npm/pkg@1/entry.mjs"],
+        {},
+        async () => new Response("", { status: 200 }),
+      ),
+      /Missing SRI/,
+    );
+  });
 });
