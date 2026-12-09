@@ -9,8 +9,6 @@ import { resyncAfterPreviewLayout } from "./sync-scroll.js";
 import { isRenderLoadingVisible } from "./ui-feedback.js";
 import { DOMPurify, marked, wrapHighlightedLines } from "./vendor-deps.js";
 
-const MERMAID_FENCE_RE = /^ {0,3}(?:```|~~~)\s*mermaid\b/im;
-
 /**
  * @param {string} source
  * @param {{ skipLoadingUi?: boolean }} [options]
@@ -35,7 +33,7 @@ export async function renderMarkdown(source, options = {}) {
   const skipLoadingUi = options.skipLoadingUi === true;
   const gen = ++state.paintGen;
 
-  if (MERMAID_FENCE_RE.test(source)) hooks.prewarmMermaidSandbox?.();
+  hooks.prewarmMermaidSandboxForSource?.(source);
 
   // Load missing fence grammars in the background, started before the paint
   // waits so they often land before the parse. Mermaid preview uses its own

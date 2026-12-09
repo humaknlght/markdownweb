@@ -238,9 +238,28 @@ async function collectResult(host, msg) {
 }
 
 /**
- * @param {{ items?: { source?: string, width?: number }[], config?: object, env?: object, sketch?: boolean, handFont?: string }} msg
+ * @param {{ source?: string, width?: number }} item
  */
-async function render(msg) {
+function makeHost(item) {
+  const host = document.createElement("div");
+  host.className = "mermaid";
+  host.textContent = String(item?.source ?? "");
+  const width = Math.min(
+    Math.max(Math.round(Number(item?.width) || 1), 1),
+    MAX_HOST_WIDTH,
+  );
+  host.style.cssText = `position:absolute;left:0;top:0;width:${width}px;visibility:hidden;pointer-events:none;`;
+  return host;
+}
+
+/**
+ * Render one diagram at a time and report each result via `onProgress` so the
+ * parent can paint before the full batch finishes (avoids a multi-second
+ * main-thread wait that looks like an unexplained gap in DevTools).
+ * @param {{ items?: { source?: string, width?: number }[], config?: object, env?: object, sketch?: boolean, handFont?: string }} msg
+ * @param {(index: number, result: object) => void} [onProgress]
+ */
+async function render(msg, onProgress) {
   const items = Array.isArray(msg.items) ? msg.items : [];
   applyEnvironment(/** @type {any} */ (msg.env));
   if (msg.sketch && msg.handFont && document.fonts?.load) {
@@ -253,26 +272,25 @@ async function render(msg) {
     securityLevel: "strict",
   });
 
-  const hosts = items.map((item) => {
-    const host = document.createElement("div");
-    host.className = "mermaid";
-    host.textContent = String(item?.source ?? "");
-    const width = Math.min(
-      Math.max(Math.round(Number(item?.width) || 1), 1),
-      MAX_HOST_WIDTH,
-    );
-    host.style.cssText = `position:absolute;left:0;top:0;width:${width}px;visibility:hidden;pointer-events:none;`;
+  /** @type {object[]} */
+  const results = [];
+  for (let i = 0; i < items.length; i++) {
+    const host = makeHost(items[i]);
     document.body.appendChild(host);
-    return host;
-  });
-  try {
-    await mermaid.run({ nodes: hosts, suppressErrors: true });
-    const results = [];
-    for (const host of hosts) results.push(await collectResult(host, msg));
-    return results;
-  } finally {
-    for (const host of hosts) host.remove();
+    try {
+      await mermaid.run({ nodes: [host], suppressErrors: true });
+      const result = await collectResult(host, msg);
+      results.push(result);
+      try {
+        onProgress?.(i, result);
+      } catch {
+        /* parent progress must not abort the remaining diagrams */
+      }
+    } finally {
+      host.remove();
+    }
   }
+  return results;
 }
 
 if (typeof window !== "undefined" && window.parent !== window) {
@@ -285,7 +303,19 @@ if (typeof window !== "undefined" && window.parent !== window) {
     queue = queue.then(async () => {
       let reply;
       try {
-        reply = { action: "result", results: await render(msg) };
+        const results = await render(msg, (index, result) => {
+          window.parent.postMessage(
+            {
+              type: MESSAGE_TYPE,
+              req,
+              action: "progress",
+              index,
+              result,
+            },
+            "*",
+          );
+        });
+        reply = { action: "result", results };
       } catch (err) {
         reply = { action: "error", error: String(err?.message || err) };
       }

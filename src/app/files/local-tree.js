@@ -75,6 +75,7 @@ export async function openDriveTreeFile(fileId) {
     if (seq !== state.openDocumentSeq) return;
     const { text: content, meta } = await readDriveFileWithMeta(token, fileId);
     if (seq !== state.openDocumentSeq) return;
+    hooks.prewarmMermaidSandboxForSource?.(content);
     hooks.setEditorValue(content);
     const fromKey = hooks.currentDocKey();
     hooks.bindCurrentDriveFile({
@@ -126,6 +127,7 @@ export async function openGistTreeFile(entryId) {
       entry.filename,
     );
     if (seq !== state.openDocumentSeq) return;
+    hooks.prewarmMermaidSandboxForSource?.(content);
     hooks.setEditorValue(content);
     const fromKey = hooks.currentDocKey();
     hooks.bindCurrentGistFile({
@@ -333,6 +335,7 @@ export async function openFsFile(path) {
       /** @type {FileSystemFileHandle} */ (entry.handle),
     );
     if (seq !== state.openDocumentSeq) return;
+    hooks.prewarmMermaidSandboxForSource?.(text);
     hooks.setEditorValue(text);
     hooks.bindCurrentFile(
       /** @type {FileSystemFileHandle} */ (entry.handle),

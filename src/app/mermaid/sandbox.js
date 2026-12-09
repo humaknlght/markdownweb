@@ -165,19 +165,57 @@ function waitForServiceWorkerControl() {
   );
 }
 
+function markPerf(name) {
+  try {
+    performance.mark(name);
+  } catch {
+    /* User Timing can be unavailable or buffer-full */
+  }
+}
+
+function measurePerf(name, startMark, endMark) {
+  try {
+    performance.measure(name, startMark, endMark);
+  } catch {
+    /* missing marks or User Timing unavailable */
+  }
+}
+
 /** @returns {Promise<HTMLIFrameElement>} */
 function ensureSandboxFrame() {
   if (sandboxReady) return sandboxReady;
+  markPerf("mermaid-sandbox-ensure-start");
+  // Kick the SRI graph fetch immediately so it overlaps SW control + iframe
+  // navigation. Modules are fed only after the frame posts "boot".
+  const modulesPromise = loadSandboxModules();
   sandboxReady = new Promise((resolve, reject) => {
     waitForServiceWorkerControl().then(async () => {
-      // Fetch the SRI graph only after the worker controls the page so the
-      // offline re-boot can read those modules back from the SW cache.
-      const modulesPromise = loadSandboxModules();
       const url = new URL(resolveMermaidSandboxPath(), window.location.href)
         .href;
-      await notePageOfflineState();
-      await rememberSandboxDocument(url);
-      startSandboxFrame(modulesPromise, resolve, reject);
+      // Offline flag + cache remember must not gate first paint; fire and forget.
+      void notePageOfflineState();
+      void rememberSandboxDocument(url);
+      startSandboxFrame(
+        modulesPromise,
+        (frame) => {
+          markPerf("mermaid-sandbox-ensure-end");
+          measurePerf(
+            "mermaid-sandbox-ready",
+            "mermaid-sandbox-ensure-start",
+            "mermaid-sandbox-ensure-end",
+          );
+          resolve(frame);
+        },
+        (err) => {
+          markPerf("mermaid-sandbox-ensure-end");
+          measurePerf(
+            "mermaid-sandbox-ready",
+            "mermaid-sandbox-ensure-start",
+            "mermaid-sandbox-ensure-end",
+          );
+          reject(err);
+        },
+      );
     }, reject);
   });
   return sandboxReady;
@@ -318,12 +356,36 @@ export function prewarmMermaidSandbox() {
   });
 }
 
+const MERMAID_FENCE_RE = /^ {0,3}(?:```|~~~)\s*mermaid\b/im;
+
+/** Prewarm only when `source` contains a Mermaid fence. */
+export function prewarmMermaidSandboxForSource(source) {
+  if (MERMAID_FENCE_RE.test(source || "")) prewarmMermaidSandbox();
+}
+
+/**
+ * Fetch the Mermaid sandbox graph + frame in the background after boot, so the
+ * first diagram-heavy document open does not pay a cold OOPIF wait on click.
+ */
+export function warmMermaidSandbox() {
+  const schedule =
+    typeof requestIdleCallback === "function"
+      ? (fn) => requestIdleCallback(fn, { timeout: 5000 })
+      : (fn) => setTimeout(fn, 2000);
+  schedule(() => {
+    prewarmMermaidSandbox();
+  });
+}
+
 /**
  * Render Mermaid sources in the sandbox frame.
  * @param {{ source: string, width: number }[]} items
- * @param {{ sketch?: boolean }} [opts]
+ * @param {{ sketch?: boolean, onProgress?: (index: number, result: { svg: string | null, scopeId: string, sourceSize: object | null }) => void }} [opts]
  */
-export async function renderMermaidInSandbox(items, { sketch = false } = {}) {
+export async function renderMermaidInSandbox(
+  items,
+  { sketch = false, onProgress } = {},
+) {
   if (sandboxFrame && !sandboxFrame.isConnected) {
     resetSandboxFrame();
   }
@@ -342,10 +404,12 @@ export async function renderMermaidInSandbox(items, { sketch = false } = {}) {
   };
   // A repaint with unchanged diagrams (same source, width, theme) joins the
   // request already queued in the sandbox instead of rendering it again.
+  // Progress callbacks are not part of the key — joiners only get the final
+  // results array (the first caller owns incremental adopt).
   const key = JSON.stringify(payload);
   const shared = inflightRenders.get(key);
   if (shared) return shared;
-  const promise = postSandboxRender(win, payload).finally(() => {
+  const promise = postSandboxRender(win, payload, onProgress).finally(() => {
     inflightRenders.delete(key);
   });
   inflightRenders.set(key, promise);
@@ -355,8 +419,9 @@ export async function renderMermaidInSandbox(items, { sketch = false } = {}) {
 /**
  * @param {Window} win
  * @param {{ items: { source: string, width: number }[] } & Record<string, unknown>} payload
+ * @param {(index: number, result: { svg: string | null, scopeId: string, sourceSize: object | null }) => void} [onProgress]
  */
-function postSandboxRender(win, payload) {
+function postSandboxRender(win, payload, onProgress) {
   const { items } = payload;
   const req = `mm-${++reqSeq}`;
   const message = {
@@ -367,10 +432,37 @@ function postSandboxRender(win, payload) {
   };
 
   return new Promise((resolve, reject) => {
+    markPerf("mermaid-sandbox-render-start");
     /** @param {MessageEvent} event */
     const onMessage = (event) => {
       if (!isSandboxMessage(event, win) || event.data.req !== req) return;
+      // Per-diagram progress: adopt early; keep listening for the final result.
+      if (event.data.action === "progress") {
+        const index = Number(event.data.index);
+        if (
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= items.length ||
+          typeof onProgress !== "function"
+        ) {
+          return;
+        }
+        markPerf(`mermaid-sandbox-progress-${index}`);
+        const [normalized] = normalizeSandboxResults([event.data.result], 1);
+        try {
+          onProgress(index, normalized);
+        } catch {
+          /* adopt failures must not tear down the in-flight render */
+        }
+        return;
+      }
       cleanup();
+      markPerf("mermaid-sandbox-render-end");
+      measurePerf(
+        "mermaid-sandbox-render",
+        "mermaid-sandbox-render-start",
+        "mermaid-sandbox-render-end",
+      );
       if (event.data.action === "result") {
         resolve(normalizeSandboxResults(event.data.results, items.length));
       } else {
@@ -379,6 +471,12 @@ function postSandboxRender(win, payload) {
     };
     const timer = window.setTimeout(() => {
       cleanup();
+      markPerf("mermaid-sandbox-render-end");
+      measurePerf(
+        "mermaid-sandbox-render",
+        "mermaid-sandbox-render-start",
+        "mermaid-sandbox-render-end",
+      );
       // A wedged renderer would also stall every later request in its queue.
       resetSandboxFrame();
       reject(new Error("Mermaid render timed out"));
@@ -425,6 +523,8 @@ export function resanitizeMermaidSvgForZoom(svg, doc) {
 }
 
 hooks.prewarmMermaidSandbox = prewarmMermaidSandbox;
+hooks.prewarmMermaidSandboxForSource = prewarmMermaidSandboxForSource;
+hooks.warmMermaidSandbox = warmMermaidSandbox;
 hooks.renderMermaidInSandbox = renderMermaidInSandbox;
 hooks.adoptSandboxMermaidSvg = adoptSandboxMermaidSvg;
 hooks.adoptMermaidSvgStyles = adoptMermaidSvgStyles;

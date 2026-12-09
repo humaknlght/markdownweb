@@ -11,6 +11,32 @@ import { capturePreviewScrollAnchor } from "../sync-scroll.js";
 /** @type {{ gen: number, promise: Promise<void>, rerun: Promise<void> | null } | null} */
 let mermaidPass = null;
 
+/** Adopt this many sandbox SVGs before yielding so open stays interactive. */
+const MERMAID_ADOPT_BATCH = 3;
+
+function markPerf(name) {
+  try {
+    performance.mark(name);
+  } catch {
+    /* User Timing can be unavailable or buffer-full */
+  }
+}
+
+function measurePerf(name, startMark, endMark) {
+  try {
+    performance.measure(name, startMark, endMark);
+  } catch {
+    /* missing marks or User Timing unavailable */
+  }
+}
+
+/** Yield to the event loop so a large adopt pass does not freeze paint. */
+function yieldToPaint() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+}
+
 /**
  * Ensure the diagram SVG is a direct child of the Mermaid host.
  * Mermaid's iframe-hosted `run()` can leave an empty sibling SVG next to the
@@ -261,8 +287,6 @@ async function runMermaidPass({ force }) {
   // Defer narrow hosts (esp. gantt) — leave data-pending for resize retry.
   const nodes = candidates.filter((el) => hooks.mermaidHostWideEnough(el));
 
-  /** @type {Map<HTMLElement, { svg: string | null, scopeId: string, sourceSize: object | null }>} */
-  const results = new Map();
   try {
     if (nodes.length) {
       if (state.mermaidLook === "handDrawn")
@@ -277,18 +301,50 @@ async function runMermaidPass({ force }) {
           width: Math.max(el.clientWidth, 1),
         };
       });
+      let anchored = false;
+      let adopted = 0;
+      markPerf("mermaid-adopt-start");
+      /** @param {number} index @param {{ svg: string | null, scopeId: string, sourceSize: object | null }} result */
+      const adoptOne = (index, result) => {
+        if (gen !== state.mermaidGen) return;
+        const el = nodes[index];
+        // Skip hosts already painted by an earlier progress event.
+        if (!el?.hasAttribute("data-pending")) return;
+        if (!anchored) {
+          capturePreviewScrollAnchor();
+          anchored = true;
+        }
+        const svg = hooks.adoptSandboxMermaidSvg(result, el.ownerDocument);
+        if (svg) {
+          el.replaceChildren(svg);
+          // Finish before returning so a paint never shows SVG under the
+          // "Loading diagram…" label without a zoom control.
+          finishAdoptedMermaidHost(el, result);
+        } else {
+          el.removeAttribute("data-pending");
+          patchElementDecls(el, { "min-height": "" });
+        }
+        adopted += 1;
+        if (adopted % MERMAID_ADOPT_BATCH === 0) {
+          markPerf(`mermaid-adopt-batch-${adopted}`);
+        }
+      };
+      // Sandbox streams each diagram via `progress` so the first SVG paints
+      // without waiting for the full ~N-diagram batch (the old main-thread gap).
       const rendered = await hooks.renderMermaidInSandbox(items, {
         sketch: hooks.mermaidNeedsSketch(),
+        onProgress: adoptOne,
       });
       if (gen !== state.mermaidGen) return;
-      capturePreviewScrollAnchor();
-      nodes.forEach((el, i) => {
-        const result = rendered[i];
-        const svg = hooks.adoptSandboxMermaidSvg(result, el.ownerDocument);
-        if (!svg) return;
-        el.replaceChildren(svg);
-        results.set(el, result);
-      });
+      // Fill any hosts that missed progress (older sandbox / joiners).
+      for (let i = 0; i < nodes.length; i++) {
+        if (!nodes[i].hasAttribute("data-pending")) continue;
+        adoptOne(i, rendered[i]);
+        if (adopted % MERMAID_ADOPT_BATCH === 0) await yieldToPaint();
+        if (gen !== state.mermaidGen) return;
+      }
+      markPerf("mermaid-adopt-end");
+      measurePerf("mermaid-adopt", "mermaid-adopt-start", "mermaid-adopt-end");
     }
   } catch {
     /* renderer load / timeout failures leave the diagram source visible */
@@ -297,37 +353,50 @@ async function runMermaidPass({ force }) {
   }
 
   if (gen !== state.mermaidGen) return;
+  // Hosts that never got an SVG still drop pending so source text is readable.
   for (const el of nodes) {
+    if (!el.hasAttribute("data-pending")) continue;
     el.removeAttribute("data-pending");
-    // Fresh SVG from this run — retag natural/fluid at the current host width.
-    const svg = el.querySelector(":scope > svg");
-    if (svg) {
-      const sourceSize = results.get(el)?.sourceSize;
-      if (sourceSize) hooks.finishSketchedMermaidSvg(svg, sourceSize);
-      // Sketched SVGs already recorded natural size from the classic CSS box —
-      // don't wipe it or syncMermaidSvgSizes will treat width=host as "fluid"
-      // and stretch them again.
-      if (svg.dataset.mermaidSketched !== "1") {
-        delete svg.dataset.mermaidNatural;
-        delete svg.dataset.mermaidFluid;
-      }
-      // Long gantt titles overflow the fluid viewBox; constrain after insert so
-      // getBBox reflects the live SVG (must be connected).
-      hooks.fitMermaidDiagramTitle?.(svg);
-      // Re-apply constructable CSS if SVG <style> CSSOM is blocked (black gantt).
-      hooks.adoptMermaidSvgStyles?.(svg);
-      // Mermaid bindFunctions attach JS listeners that never cross the sandbox
-      // boundary. Re-apply click hrefs as real SVG <a> links.
-      const srcForLinks = mermaidSources.get(el) ?? "";
-      if (srcForLinks) hooks.linkMermaidSvgClicks?.(svg, srcForLinks);
-    }
-    // Release the paint reservation now that the real SVG owns layout.
     patchElementDecls(el, { "min-height": "" });
-    const src = mermaidSources.get(el);
-    const h = el.offsetHeight;
-    if (src && h > 0) mermaidHeightCache.set(hooks.mermaidReuseKey(src), h);
   }
   syncMermaidSvgSizes();
+}
+
+/**
+ * Apply post-sandbox finish for one host and clear pending so a yield cannot
+ * paint the diagram under the loading label.
+ * @param {HTMLElement} el
+ * @param {{ svg: string | null, scopeId: string, sourceSize: object | null }} result
+ */
+function finishAdoptedMermaidHost(el, result) {
+  const svg = el.querySelector(":scope > svg");
+  if (svg) {
+    const sourceSize = result?.sourceSize;
+    if (sourceSize) hooks.finishSketchedMermaidSvg(svg, sourceSize);
+    // Sketched SVGs already recorded natural size from the classic CSS box —
+    // don't wipe it or syncMermaidSvgSizes will treat width=host as "fluid"
+    // and stretch them again.
+    if (svg.dataset.mermaidSketched !== "1") {
+      delete svg.dataset.mermaidNatural;
+      delete svg.dataset.mermaidFluid;
+    }
+    // Long gantt titles overflow the fluid viewBox; constrain after insert so
+    // getBBox reflects the live SVG (must be connected).
+    hooks.fitMermaidDiagramTitle?.(svg);
+    // Re-apply constructable CSS if SVG <style> CSSOM is blocked (black gantt).
+    hooks.adoptMermaidSvgStyles?.(svg);
+    // Mermaid bindFunctions attach JS listeners that never cross the sandbox
+    // boundary. Re-apply click hrefs as real SVG <a> links.
+    const srcForLinks = mermaidSources.get(el) ?? "";
+    if (srcForLinks) hooks.linkMermaidSvgClicks?.(svg, srcForLinks);
+    hooks.ensureMermaidZoomControls?.(el);
+  }
+  el.removeAttribute("data-pending");
+  // Release the paint reservation now that the real SVG owns layout.
+  patchElementDecls(el, { "min-height": "" });
+  const src = mermaidSources.get(el);
+  const h = el.offsetHeight;
+  if (src && h > 0) mermaidHeightCache.set(hooks.mermaidReuseKey(src), h);
 }
 
 /**
