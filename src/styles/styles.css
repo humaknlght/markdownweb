@@ -847,6 +847,8 @@ html.site-intro-seen .site-intro {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Keep chrome controls on one baseline; selects are otherwise taller than icon buttons. */
@@ -1184,6 +1186,8 @@ a.btn {
   text-align: left;
   cursor: pointer;
   color: var(--chrome-text);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .dropdown-menu > div > button:hover,
