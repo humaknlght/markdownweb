@@ -11,6 +11,7 @@ export function loadExternalLocalFile({
 }) {
   hooks.stashPreExternalState();
   state.pendingExternalFromUrl = false;
+  hooks.prewarmMermaidSandboxForSource?.(text);
   hooks.setEditorValue(text);
   hooks.bindCurrentFile(handle || null, name || "", "");
   if (handle && lastModified != null)

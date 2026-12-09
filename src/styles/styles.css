@@ -2939,6 +2939,12 @@ html[data-mermaid-look="handDrawn"] {
   color: transparent;
 }
 
+/* Keep the adopted SVG invisible until data-pending clears, so batch yields
+   never paint the diagram under the "Loading diagram…" label. */
+.preview .mermaid[data-pending] > svg {
+  visibility: hidden;
+}
+
 .preview .mermaid[data-pending] .mermaid-zoom-btn {
   display: none;
 }

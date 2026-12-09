@@ -1,6 +1,7 @@
 import { MERMAID_LOOKS, STORAGE_KEYS, THEMES, WIDTHS } from "./constants.js";
 import { warmCommonHljsLanguages } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
+import { warmMermaidSandbox } from "./mermaid/sandbox.js";
 import { panes, state } from "./state.js";
 import {
   clearSharedGithubTokenOnce,
@@ -22,6 +23,9 @@ export async function init() {
     // is-booting drops before the draft restore. This is the "restore finished" signal.
     document.documentElement.dataset.boot = "ready";
     warmCommonHljsLanguages();
+    // Overlap Mermaid sandbox boot with idle time so the first diagram-heavy
+    // file open does not wait on a cold OOPIF + blob ESM graph.
+    warmMermaidSandbox();
   }
 }
 

@@ -495,14 +495,17 @@ test.describe("editor + render", () => {
     page,
   }) => {
     // Run before Mermaid-loading tests. Settle on a no-diagram doc first so a
-    // GUIDE seed cannot leave an in-flight sandbox boot, then measure.
+    // GUIDE seed / idle sandbox prewarm cannot leave an in-flight boot, then
+    // measure that plain-text edits do not recreate the frame.
     await openFreshApp(page);
     await page.locator("#editor").fill("# No diagrams\n\nJust text.");
     await expect
       .poll(async () => headingText(previewLocator(page, "h1")))
       .toBe("No diagrams");
     await expect(previewLocator(page, ".mermaid")).toHaveCount(0);
-    // GUIDE seed during boot may have created the frame; drop it before measuring.
+    // Idle prewarm (requestIdleCallback timeout 5s) may still be pending after
+    // boot — wait for it to settle, then drop the frame before measuring.
+    await page.waitForTimeout(5500);
     await page.evaluate(() => {
       document.getElementById("mermaid-sandbox-frame")?.remove();
     });
