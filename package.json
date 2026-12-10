@@ -24,7 +24,7 @@
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@gfx/zopfli": "^1.0.15",
-    "dompurify": "^3.5.0",
+    "dompurify": "^3.5.1",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
