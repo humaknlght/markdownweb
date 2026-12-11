@@ -25,6 +25,7 @@ import {
   fsPermissionAllowBtn,
   fsPermissionDismissBtn,
   panes,
+  reloadFileBtn,
   saveBtn,
   state,
 } from "../state.js";
@@ -142,6 +143,10 @@ export function setupFilesDrawer() {
       saveBtn.hidden = false;
       saveBtn.addEventListener("click", () => void hooks.saveCurrentDocument());
     }
+    reloadFileBtn?.addEventListener(
+      "click",
+      () => void hooks.reloadCurrentDocument(),
+    );
     filesNewFileBtn?.addEventListener(
       "click",
       () => void hooks.createUntitledDocument(),
@@ -271,6 +276,7 @@ export function setupFilesDrawer() {
   hooks.setFilesDrawerOpen(savedOpen, { persist: false });
   hooks.updateFilesChrome();
   hooks.updateSaveButton();
+  hooks.setupFileChangeWatch?.();
 }
 
 export async function restoreFilesDirectoryOnLoad() {

@@ -206,6 +206,7 @@ export async function saveCurrentDocument() {
       ) {
         return;
       }
+      hooks.noteOwnFileWrite?.();
       await writeTextFile(state.currentFileHandle, text);
       const after = await state.currentFileHandle.getFile();
       hooks.setCurrentFileRevision("fs", after.lastModified);
@@ -221,6 +222,7 @@ export async function saveCurrentDocument() {
       const raw = window.prompt("Save as file name", suggestedName);
       if (raw == null) return;
       const name = ensureEditableExtension(raw, text);
+      hooks.noteOwnFileWrite?.();
       const handle = await createFile(dir, name, text);
       const basePath =
         dir === state.rootDirHandle
@@ -245,6 +247,7 @@ export async function saveCurrentDocument() {
       return;
     }
 
+    hooks.noteOwnFileWrite?.();
     const handle = await saveWithPicker(suggestedName, text);
     if (!handle) {
       hooks.showToast("Open a folder to save, or use a supported browser");

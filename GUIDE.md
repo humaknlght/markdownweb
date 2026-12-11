@@ -53,6 +53,10 @@ Drafts and “unsaved” snapshots are scoped per open file (and a shared **unti
 
 **Save** writes back to the bound local file, Drive file, or Gist. If that remote copy changed since you opened it (or since your last save in this tab)—for example another app edited the file on disk—you get a confirm before overwrite.
 
+**Reload from file** (toolbar, next to Save) re-reads the bound local, Drive, or Gist file into the editor. Use it when another app—such as an AI agent—updated the file while it was open. If you have unsaved edits, you are asked to discard them first. The Files drawer **Refresh** only reloads the folder tree, not the open document.
+
+For **local** files opened or saved with a File System Access handle, the app also watches the file (Chrome’s `FileSystemObserver` when available, otherwise a short poll while the tab is focused). When the on-disk copy changes, a toast like the app-update banner offers **Reload** or **Dismiss**. Your own Saves do not trigger it.
+
 | Action                      | What it does                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | **Local / Drive / Gist**    | Switch the drawer between a local folder, Google Drive `/markdown-editor`, or your GitHub gists (when configured) |
@@ -63,6 +67,7 @@ Drafts and “unsaved” snapshots are scoped per open file (and a shared **unti
 | **New folder**              | Create a subfolder in the current Local folder or the current Drive folder                                        |
 | **Refresh**                 | Reload the current source’s tree                                                                                  |
 | **Save** / `Ctrl`/`Cmd`+`S` | Write the current local, Drive, or Gist file                                                                      |
+| **Reload from file**        | Re-read the open local, Drive, or Gist file (for example after an external AI edit)                               |
 | **Outline**                 | Heading list for the open document; click to jump in editor and preview                                           |
 
 Right-click (or long-press) a file or folder for a context menu: **New file**, **New folder**, **Rename**, **Delete** (Local and Drive). Gist supports **New file** and **Delete** (deletes the whole gist). Drive deletes move items to Google Drive trash.

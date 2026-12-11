@@ -31,7 +31,16 @@ function armDocumentOpenLoading() {
   hooks.beginRenderLoading({ eager: true });
 }
 
-export async function finishOpenDocument(name, seq = state.openDocumentSeq) {
+/**
+ * @param {string} name
+ * @param {number} [seq]
+ * @param {{ toastVerb?: string }} [opts]
+ */
+export async function finishOpenDocument(
+  name,
+  seq = state.openDocumentSeq,
+  opts = {},
+) {
   if (seq !== state.openDocumentSeq) return;
   // The IndexedDB commit takes tens of ms with the main thread idle; render
   // meanwhile and only order it before the history push.
@@ -55,7 +64,7 @@ export async function finishOpenDocument(name, seq = state.openDocumentSeq) {
   hooks.markCleanFromEditor();
   hooks.setContentExternal(false);
   hooks.highlightActiveFileInTree();
-  hooks.showToast(`Loaded ${name}`);
+  hooks.showToast(`${opts.toastVerb || "Loaded"} ${name}`);
 }
 
 export async function openDriveTreeFile(fileId) {
@@ -148,6 +157,100 @@ export async function openGistTreeFile(entryId) {
     hooks.endRenderLoading();
     console.error(err);
     hooks.showToast(err?.message || "Could not open Gist file");
+  }
+}
+
+/**
+ * Re-read the bound local / Drive / Gist file into the editor.
+ * Use when another app (for example an AI agent) changed the file on disk.
+ */
+export async function reloadCurrentDocument() {
+  if (!hooks.canReloadDocument()) return;
+  if (!hooks.confirmDiscardIfDirty()) return;
+
+  const seq = ++state.openDocumentSeq;
+  armDocumentOpenLoading();
+  try {
+    if (state.currentFileHandle) {
+      const permission = await ensureHandlePermission(
+        state.currentFileHandle,
+        "read",
+      ).catch(() => "denied");
+      if (permission !== "granted") {
+        if (seq !== state.openDocumentSeq) return;
+        hooks.endRenderLoading();
+        hooks.showToast("Permission needed to reload this file");
+        return;
+      }
+      if (seq !== state.openDocumentSeq) return;
+      const { text, lastModified } = await readTextFileMeta(
+        state.currentFileHandle,
+      );
+      if (seq !== state.openDocumentSeq) return;
+      const name =
+        state.currentFileName || state.currentFileHandle.name || "file";
+      hooks.noteOwnFileWrite?.();
+      hooks.prewarmMermaidSandboxForSource?.(text);
+      hooks.setEditorValue(text);
+      hooks.setCurrentFileRevision("fs", lastModified);
+      hooks.markCleanFromEditor();
+      await finishOpenDocument(name, seq, { toastVerb: "Reloaded" });
+      return;
+    }
+
+    if (state.currentDriveFile?.id) {
+      const token = await ensureDriveAccessToken();
+      if (seq !== state.openDocumentSeq) return;
+      const { text: content, meta } = await readDriveFileWithMeta(
+        token,
+        state.currentDriveFile.id,
+      );
+      if (seq !== state.openDocumentSeq) return;
+      const name =
+        state.currentDriveFile.name || state.currentFileName || "file";
+      hooks.prewarmMermaidSandboxForSource?.(content);
+      hooks.setEditorValue(content);
+      hooks.bindCurrentDriveFile({
+        id: state.currentDriveFile.id,
+        name,
+        mimeType: state.currentDriveFile.mimeType,
+        modifiedTime: meta.modifiedTime,
+      });
+      hooks.markCleanFromEditor();
+      await finishOpenDocument(name, seq, { toastVerb: "Reloaded" });
+      return;
+    }
+
+    if (state.currentGistFile?.gistId && state.currentGistFile?.filename) {
+      const token = await ensureGistAccessToken();
+      if (seq !== state.openDocumentSeq) return;
+      const { content, updatedAt } = await readGistFileWithMeta(
+        token,
+        state.currentGistFile.gistId,
+        state.currentGistFile.filename,
+      );
+      if (seq !== state.openDocumentSeq) return;
+      const name = state.currentGistFile.filename;
+      hooks.prewarmMermaidSandboxForSource?.(content);
+      hooks.setEditorValue(content);
+      hooks.bindCurrentGistFile({
+        gistId: state.currentGistFile.gistId,
+        filename: name,
+        updatedAt,
+      });
+      hooks.markCleanFromEditor();
+      await finishOpenDocument(name, seq, { toastVerb: "Reloaded" });
+      return;
+    }
+
+    if (seq !== state.openDocumentSeq) return;
+    hooks.endRenderLoading();
+  } catch (err) {
+    if (err?.name === "AbortError") return;
+    if (seq !== state.openDocumentSeq) return;
+    hooks.endRenderLoading();
+    console.error(err);
+    hooks.showToast(err?.message || "Could not reload file");
   }
 }
 
@@ -397,6 +500,7 @@ export async function toggleFsDirectory(path) {
 hooks.finishOpenDocument = finishOpenDocument;
 hooks.openDriveTreeFile = openDriveTreeFile;
 hooks.openGistTreeFile = openGistTreeFile;
+hooks.reloadCurrentDocument = reloadCurrentDocument;
 hooks.activateFilesTreeEntry = activateFilesTreeEntry;
 hooks.cssEscape = cssEscape;
 hooks.renderDirectoryChildren = renderDirectoryChildren;

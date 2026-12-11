@@ -140,6 +140,16 @@ export const mermaidZoomCloseBtn =
 export const installBtn = document.getElementById("install-btn");
 export const updateToast = document.getElementById("update-toast");
 export const updateReloadBtn = document.getElementById("update-reload-btn");
+export const fileChangedToast = document.getElementById("file-changed-toast");
+export const fileChangedToastCopy = document.getElementById(
+  "file-changed-toast-copy",
+);
+export const fileChangedReloadBtn = document.getElementById(
+  "file-changed-reload-btn",
+);
+export const fileChangedDismissBtn = document.getElementById(
+  "file-changed-dismiss-btn",
+);
 export const fsPermissionToast = document.getElementById("fs-permission-toast");
 export const fsPermissionAllowBtn = document.getElementById(
   "fs-permission-allow-btn",
@@ -149,6 +159,7 @@ export const fsPermissionDismissBtn = document.getElementById(
 );
 export const filesToggleBtn = document.getElementById("files-toggle-btn");
 export const saveBtn = document.getElementById("save-btn");
+export const reloadFileBtn = document.getElementById("reload-file-btn");
 export const filesDrawer = document.getElementById("files-drawer");
 export const filesBackdrop = document.getElementById("files-backdrop");
 export const filesDrawerTitle = document.getElementById("files-drawer-title");

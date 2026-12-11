@@ -113,6 +113,7 @@ export async function promptCreateFile(target = null) {
       hooks.showToast("Open a folder first");
       return;
     }
+    hooks.noteOwnFileWrite?.();
     const handle = await createFile(dir, name, "");
     const createdMeta = await readTextFileMeta(handle);
     const basePath =

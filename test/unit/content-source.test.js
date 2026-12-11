@@ -13,6 +13,7 @@ describe("content source chrome", () => {
   it("ships toolbar icons for fs, url, drive, and gist", async () => {
     const html = await fs.readFile(path.join(root, "src/index.html"), "utf8");
     assert.match(html, /id="current-file"/);
+    assert.match(html, /id="reload-file-btn"/);
     for (const source of ["fs", "url", "drive", "gist"]) {
       assert.match(
         html,
@@ -20,6 +21,22 @@ describe("content source chrome", () => {
         `missing ${source} icon`,
       );
     }
+  });
+
+  it("exposes reload for bound local, Drive, and Gist files", async () => {
+    const chrome = await fs.readFile(
+      path.join(root, "src/app/document-chrome.js"),
+      "utf8",
+    );
+    assert.match(chrome, /export function canReloadDocument/);
+    assert.match(chrome, /export function updateReloadFileButton/);
+
+    const tree = await fs.readFile(
+      path.join(root, "src/app/files/local-tree.js"),
+      "utf8",
+    );
+    assert.match(tree, /export async function reloadCurrentDocument/);
+    assert.match(tree, /toastVerb: "Reloaded"/);
   });
 
   it("tracks contentSource on bind/clear and URL open paths", async () => {

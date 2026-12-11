@@ -222,6 +222,119 @@ test.describe("editor + render", () => {
     await expect(page.locator("#editor")).toHaveValue(/# Shortcut open/);
   });
 
+  test("Reload from file re-reads disk content after an external edit", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      let diskText = "# Opened\n\nFrom disk.";
+      let lastModified = 1_700_000_000_000;
+      window.__mdSetDiskText = (text) => {
+        diskText = String(text);
+        lastModified += 1;
+      };
+      window.showOpenFilePicker = async () => {
+        const handle = {
+          kind: "file",
+          name: "reload.md",
+          queryPermission: async () => "granted",
+          requestPermission: async () => "granted",
+          getFile: async () => {
+            const blob = new Blob([diskText], { type: "text/markdown" });
+            return new File([blob], "reload.md", {
+              type: "text/markdown",
+              lastModified,
+            });
+          },
+        };
+        return [handle];
+      };
+    });
+
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await openFreshApp(page);
+    await page.locator("#files-toggle-btn").click();
+    await page.locator("#files-open-file-btn").click();
+    await expect(page.locator("#open-url-dialog")).toBeVisible();
+    await page.locator("#open-url-pick-file-btn").click();
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await page.locator("#external-modal .external-modal-accept").click();
+    await expect(page.locator("#external-modal")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/From disk/);
+    await expect(page.locator("#reload-file-btn")).toBeVisible();
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Opened\n\nUpdated by AI.");
+    });
+    await page.locator("#reload-file-btn").click();
+    await expect(page.locator("#editor")).toHaveValue(/Updated by AI/);
+    await expect(page.locator("#save-btn")).not.toHaveClass(/is-dirty/);
+  });
+
+  test("external disk change offers a Reload toast like app update", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      let diskText = "# Watched\n\nBase.";
+      let lastModified = 1_700_000_000_000;
+      window.__mdSetDiskText = (text) => {
+        diskText = String(text);
+        lastModified += 1;
+      };
+      window.showOpenFilePicker = async () => {
+        const handle = {
+          kind: "file",
+          name: "watched.md",
+          queryPermission: async () => "granted",
+          requestPermission: async () => "granted",
+          getFile: async () => {
+            const blob = new Blob([diskText], { type: "text/markdown" });
+            return new File([blob], "watched.md", {
+              type: "text/markdown",
+              lastModified,
+            });
+          },
+        };
+        return [handle];
+      };
+    });
+
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await openFreshApp(page);
+    await page.locator("#files-toggle-btn").click();
+    await page.locator("#files-open-file-btn").click();
+    await expect(page.locator("#open-url-dialog")).toBeVisible();
+    await page.locator("#open-url-pick-file-btn").click();
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await page.locator("#external-modal .external-modal-accept").click();
+    await expect(page.locator("#external-modal")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Base/);
+    await expect(page.locator("#file-changed-toast")).toBeHidden();
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged outside.");
+    });
+    // Poll / focus check (FileSystemObserver is unavailable for mock handles).
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          return page.locator("#file-changed-toast").isVisible();
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(true);
+    await expect(page.locator("#file-changed-toast-copy")).toContainText(
+      /changed on disk/i,
+    );
+    await page.locator("#file-changed-reload-btn").click();
+    await expect(page.locator("#file-changed-toast")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Changed outside/);
+  });
+
   test("Save prompts when the on-disk file changed and cancel skips write", async ({
     page,
   }) => {
