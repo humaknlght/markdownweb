@@ -243,6 +243,7 @@ export function clearCurrentFileBinding() {
   hooks.updateSaveButton();
   hooks.highlightActiveFileInTree();
   persistCurrentFileBinding();
+  hooks.syncFileChangeWatch?.();
 }
 
 /**
@@ -251,6 +252,7 @@ export function clearCurrentFileBinding() {
  * @param {string} [path]
  */
 export function bindCurrentFile(fileHandle, name, path = "") {
+  const prevHandle = state.currentFileHandle;
   state.currentDriveFile = null;
   state.currentGistFile = null;
   state.currentFileHandle = fileHandle;
@@ -258,9 +260,15 @@ export function bindCurrentFile(fileHandle, name, path = "") {
   state.currentFilePath = path || pathForHandle(fileHandle) || "";
   state.contentSource = "fs";
   // Revision stamp is set by the open/save caller (needs lastModified from getFile).
-  if (!fileHandle) clearCurrentFileRevision();
-  else if (state.currentFileRevision?.source !== "fs")
+  // Clear when the handle changes so a file-change watch cannot compare the new
+  // file against the previous file’s stamp and false-prompt Reload.
+  if (
+    !fileHandle ||
+    prevHandle !== fileHandle ||
+    state.currentFileRevision?.source !== "fs"
+  ) {
     clearCurrentFileRevision();
+  }
   // Do not reload savedSnapshot here — open/create paths set the editor first and
   // markClean afterward. Restoring a stale snap made rapid switches (and disconnect)
   // look dirty via the same confirmDiscardIfDirty() check.
@@ -268,6 +276,7 @@ export function bindCurrentFile(fileHandle, name, path = "") {
   hooks.updateSaveButton();
   hooks.highlightActiveFileInTree();
   persistCurrentFileBinding();
+  hooks.syncFileChangeWatch?.();
 }
 
 /**
@@ -291,6 +300,7 @@ export function bindCurrentDriveFile(file) {
   hooks.updateSaveButton();
   hooks.highlightActiveFileInTree();
   persistCurrentFileBinding();
+  hooks.syncFileChangeWatch?.();
 }
 
 /**
@@ -310,6 +320,7 @@ export function bindCurrentGistFile(file) {
   hooks.updateSaveButton();
   hooks.highlightActiveFileInTree();
   persistCurrentFileBinding();
+  hooks.syncFileChangeWatch?.();
 }
 
 /**
@@ -328,6 +339,7 @@ export function bindCurrentUrlDocument(name = "Shared document") {
   hooks.updateSaveButton();
   hooks.highlightActiveFileInTree();
   persistCurrentFileBinding();
+  hooks.syncFileChangeWatch?.();
 }
 
 /** True after we have prompted for notification permission for Dock badging. */

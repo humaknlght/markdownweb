@@ -48,6 +48,7 @@ import "./files/gist-tree.js";
 import "./files/local-tree.js";
 import "./files/local-crud.js";
 import "./files/save.js";
+import "./files/file-change-watch.js";
 import "./sections-folds.js";
 import "./sections-fold-anim.js";
 import "./sections-outline.js";

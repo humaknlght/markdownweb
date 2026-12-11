@@ -3590,9 +3590,17 @@ html[data-theme] .preview .markdown-frontmatter-error {
   background: var(--chrome-hover);
 }
 
-/* Stack above the SW update toast when both are visible. */
-#update-toast:not([hidden]) ~ #fs-permission-toast:not([hidden]) {
+/* Stack file-change / folder-permission toasts above the SW update toast. */
+#update-toast:not([hidden]) ~ #file-changed-toast:not([hidden]),
+#update-toast:not([hidden]) ~ #fs-permission-toast:not([hidden]),
+#file-changed-toast:not([hidden]) ~ #fs-permission-toast:not([hidden]) {
   bottom: 4.25rem;
+}
+
+#update-toast:not([hidden])
+  ~ #file-changed-toast:not([hidden])
+  ~ #fs-permission-toast:not([hidden]) {
+  bottom: 7.5rem;
 }
 
 #install-btn[hidden] {

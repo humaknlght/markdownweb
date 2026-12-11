@@ -2,6 +2,7 @@ import { hooks } from "./hooks.js";
 import {
   fsAccessSupported,
   isStandaloneDisplay,
+  reloadFileBtn,
   saveBtn,
   state,
 } from "./state.js";
@@ -140,10 +141,30 @@ export function canSaveDocument() {
   );
 }
 
+/** True when the open doc is bound to a local, Drive, or Gist file we can re-read. */
+export function canReloadDocument() {
+  return Boolean(
+    state.currentFileHandle ||
+      state.currentDriveFile?.id ||
+      (state.currentGistFile?.gistId && state.currentGistFile?.filename),
+  );
+}
+
+export function updateReloadFileButton() {
+  if (!reloadFileBtn) return;
+  const canReload = canReloadDocument();
+  reloadFileBtn.hidden = !canReload;
+  if (!canReload) return;
+  const name = state.currentFileName || "file";
+  reloadFileBtn.title = `Reload ${name} from its saved location`;
+  reloadFileBtn.setAttribute("aria-label", `Reload ${name}`);
+}
+
 export function updateSaveButton() {
   const dirty = hooks.isDirty();
   updateUnsavedAppBadge(dirty);
   updateUnsavedFavicon(dirty);
+  updateReloadFileButton();
   if (!saveBtn || !canSaveDocument()) return;
   saveBtn.classList.toggle("is-dirty", dirty);
   saveBtn.title = dirty
@@ -162,4 +183,6 @@ hooks.applyFaviconHref = applyFaviconHref;
 hooks.restoreCleanFavicons = restoreCleanFavicons;
 hooks.updateUnsavedFavicon = updateUnsavedFavicon;
 hooks.canSaveDocument = canSaveDocument;
+hooks.canReloadDocument = canReloadDocument;
+hooks.updateReloadFileButton = updateReloadFileButton;
 hooks.updateSaveButton = updateSaveButton;
