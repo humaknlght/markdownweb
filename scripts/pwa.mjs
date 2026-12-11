@@ -106,14 +106,18 @@ export function buildDevServiceWorker(extraPrecacheUrls = []) {
   });
 }
 
+/** Match Biome's default `formatter.lineWidth` for JSON. */
+const BIOME_JSON_LINE_WIDTH = 80;
+
 /**
  * JSON text that matches Biome's JSON formatter: 2-space indent, trailing
- * newline, and primitive arrays kept on one line (so `npm run build` does not
- * dirty `src/manifest.webmanifest` under `biome check`).
+ * newline, and primitive arrays kept on one line when they fit (so
+ * `npm run build` does not dirty `src/manifest.webmanifest` under `biome check`).
  * @param {unknown} value
  * @param {number} [indent]
+ * @param {number} [prefixLen] Columns already used on the same line (e.g. key).
  */
-export function formatJsonLikeBiome(value, indent = 0) {
+export function formatJsonLikeBiome(value, indent = 0, prefixLen = indent) {
   const pad = " ".repeat(indent);
   const padIn = " ".repeat(indent + 2);
   if (value === null || typeof value !== "object") {
@@ -125,7 +129,11 @@ export function formatJsonLikeBiome(value, indent = 0) {
       (item) => item === null || typeof item !== "object",
     );
     if (allPrimitive) {
-      return `[${value.map((item) => JSON.stringify(item)).join(", ")}]`;
+      const compact = `[${value.map((item) => JSON.stringify(item)).join(", ")}]`;
+      if (prefixLen + compact.length <= BIOME_JSON_LINE_WIDTH) return compact;
+      return `[\n${value
+        .map((item) => `${padIn}${JSON.stringify(item)}`)
+        .join(",\n")}\n${pad}]`;
     }
     return `[\n${value
       .map((item) => `${padIn}${formatJsonLikeBiome(item, indent + 2)}`)
@@ -134,10 +142,10 @@ export function formatJsonLikeBiome(value, indent = 0) {
   const keys = Object.keys(value);
   if (!keys.length) return "{}";
   return `{\n${keys
-    .map(
-      (key) =>
-        `${padIn}${JSON.stringify(key)}: ${formatJsonLikeBiome(value[key], indent + 2)}`,
-    )
+    .map((key) => {
+      const keyPrefix = `${padIn}${JSON.stringify(key)}: `;
+      return `${keyPrefix}${formatJsonLikeBiome(value[key], indent + 2, keyPrefix.length)}`;
+    })
     .join(",\n")}\n${pad}}`;
 }
 
@@ -178,9 +186,18 @@ export function buildManifest(iconNames) {
       {
         action: "./",
         accept: {
-          "text/markdown": [".md", ".markdown", ".mdown", ".mkd"],
+          "text/markdown": [
+            ".md",
+            ".markdown",
+            ".mdown",
+            ".mkdn",
+            ".mkdown",
+            ".mdwn",
+            ".mkd",
+          ],
           "text/plain": [".txt"],
           "text/html": [".html", ".htm"],
+          "application/json": [".json"],
         },
         launch_type: "single-client",
       },

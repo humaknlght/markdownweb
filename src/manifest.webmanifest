@@ -29,9 +29,18 @@
     {
       "action": "./",
       "accept": {
-        "text/markdown": [".md", ".markdown", ".mdown", ".mkd"],
+        "text/markdown": [
+          ".md",
+          ".markdown",
+          ".mdown",
+          ".mkdn",
+          ".mkdown",
+          ".mdwn",
+          ".mkd"
+        ],
         "text/plain": [".txt"],
-        "text/html": [".html", ".htm"]
+        "text/html": [".html", ".htm"],
+        "application/json": [".json"]
       },
       "launch_type": "single-client"
     }

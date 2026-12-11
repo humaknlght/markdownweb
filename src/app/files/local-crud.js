@@ -69,7 +69,7 @@ export async function promptCreateFile(target = null) {
   if (raw == null) return;
   const name = hooks.normalizeEntryName(raw, "file");
   if (!name) {
-    hooks.showToast("Use a .md, .txt, or .html name");
+    hooks.showToast("Use a .md, .txt, .html, or .json name");
     return;
   }
 
@@ -196,7 +196,7 @@ export async function promptRenameEntry(id) {
   const finalName = hooks.normalizeEntryName(next, entry.kind);
   if (!finalName) {
     if (entry.kind === "file")
-      hooks.showToast("Use a .md, .txt, or .html name");
+      hooks.showToast("Use a .md, .txt, .html, or .json name");
     return;
   }
   if (finalName === entry.name) return;
