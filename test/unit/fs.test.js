@@ -14,9 +14,14 @@ describe("fs helpers", () => {
     for (const name of [
       "readme.md",
       "doc.markdown",
+      "notes.mkdn",
+      "page.mkdown",
+      "wiki.mdwn",
+      "legacy.mkd",
       "notes.txt",
       "index.html",
       "x.HTM",
+      "data.json",
     ]) {
       assert.equal(isEditableFileName(name), true, name);
     }
@@ -31,6 +36,8 @@ describe("fs helpers", () => {
     assert.equal(detectEditableExtension("<html lang='en'>"), "html");
     assert.equal(detectEditableExtension("Just plain prose no markup"), "txt");
     assert.equal(detectEditableExtension("**bold** and [link](url)"), "md");
+    assert.equal(detectEditableExtension('{"a": 1}'), "json");
+    assert.equal(detectEditableExtension("[\n  1,\n  2\n]\n"), "json");
   });
 
   it("ignores leading HTML comments when detecting html documents", () => {

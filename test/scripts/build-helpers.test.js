@@ -300,16 +300,17 @@ describe("pwa.mjs", () => {
     assert.ok(m.file_handlers[0].accept["text/markdown"].includes(".md"));
   });
 
-  it("emits Biome-compatible compact arrays in the manifest text", () => {
+  it("emits Biome-compatible arrays in the manifest text", () => {
     const text = buildManifest();
-    // JSON.stringify(…, null, 2) expands these; Biome keeps them on one line.
+    // Short primitive arrays stay one-line; long ones wrap like Biome (lineWidth 80).
     assert.match(text, /"display_override": \["window-controls-overlay"\],/);
     assert.match(
       text,
-      /"text\/markdown": \["\.md", "\.markdown", "\.mdown", "\.mkd"\],/,
+      /"text\/markdown": \[\n\s+"\.md",\n\s+"\.markdown",\n\s+"\.mdown",\n\s+"\.mkdn",\n\s+"\.mkdown",\n\s+"\.mdwn",\n\s+"\.mkd"\n\s+\],/,
     );
     assert.match(text, /"text\/plain": \["\.txt"\],/);
-    assert.match(text, /"text\/html": \["\.html", "\.htm"\]/);
+    assert.match(text, /"text\/html": \["\.html", "\.htm"\],/);
+    assert.match(text, /"application\/json": \["\.json"\]/);
     assert.doesNotMatch(text, /"display_override": \[\s*\n/);
   });
 

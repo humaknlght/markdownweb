@@ -98,17 +98,22 @@ describe("google-drive-api helpers", () => {
 
   it("validates editable Drive files", () => {
     assert.equal(isDriveEditableFile("notes.md"), true);
+    assert.equal(isDriveEditableFile("page.mkdn"), true);
     assert.equal(isDriveEditableFile("page.html"), true);
     assert.equal(isDriveEditableFile("readme.txt"), true);
+    assert.equal(isDriveEditableFile("data.json"), true);
     assert.equal(isDriveEditableFile("photo.png"), false);
     assert.equal(isDriveEditableFile("doc", "text/plain"), true);
+    assert.equal(isDriveEditableFile("doc", "application/json"), true);
     assert.equal(isDriveEditableFile("doc", "application/pdf"), false);
   });
 
   it("maps names to mime types", () => {
     assert.equal(mimeTypeForName("a.md"), "text/markdown");
+    assert.equal(mimeTypeForName("a.mkdn"), "text/markdown");
     assert.equal(mimeTypeForName("a.txt"), "text/plain");
     assert.equal(mimeTypeForName("a.html"), "text/html");
+    assert.equal(mimeTypeForName("a.json"), "application/json");
   });
 
   it("builds and recognizes postMessage payloads", () => {
