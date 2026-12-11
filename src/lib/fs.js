@@ -7,7 +7,8 @@ const DIR_HANDLE_KEY = "directory";
 const FILE_HANDLE_KEY = "currentFile";
 const INBOX_HANDLE_KEY = "openInbox";
 
-export const EDITABLE_FILE_RE = /\.(md|markdown|mdown|mkd|txt|html|htm)$/i;
+export const EDITABLE_FILE_RE =
+  /\.(md|markdown|mdown|mkdn|mkdown|mdwn|mkd|txt|html|htm|json)$/i;
 
 /**
  * @returns {boolean}
@@ -45,10 +46,10 @@ function skipLeadingHtmlComments(text) {
 /**
  * Infer the best editable extension from document contents.
  * Prefers strong HTML-document signals; otherwise markdown (this app's default).
- * Plain prose with no markup hints becomes `.txt`.
+ * Valid JSON becomes `.json`. Plain prose with no markup hints becomes `.txt`.
  *
  * @param {string} [text]
- * @returns {"md"|"html"|"txt"}
+ * @returns {"md"|"html"|"txt"|"json"}
  */
 export function detectEditableExtension(text) {
   const sample = String(text || "").replace(/^\uFEFF/, "");
@@ -74,6 +75,16 @@ export function detectEditableExtension(text) {
       ) || []
     ).length;
     if (tagCount >= 3 && tagCount > mdSignals * 2) return "html";
+  }
+
+  const trimmed = sample.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      JSON.parse(trimmed);
+      return "json";
+    } catch {
+      // Not JSON — fall through to markdown / plain-text heuristics.
+    }
   }
 
   const hasHtmlTag = /<[a-zA-Z!/?]/.test(sample);
@@ -496,9 +507,18 @@ export async function renameEntry(parentHandle, handle, newName) {
 /** Accept map shared by open/save pickers. */
 function editableAcceptTypes() {
   return {
-    "text/markdown": [".md", ".markdown", ".mdown", ".mkd"],
+    "text/markdown": [
+      ".md",
+      ".markdown",
+      ".mdown",
+      ".mkdn",
+      ".mkdown",
+      ".mdwn",
+      ".mkd",
+    ],
     "text/plain": [".txt"],
     "text/html": [".html", ".htm"],
+    "application/json": [".json"],
   };
 }
 
@@ -556,18 +576,28 @@ export async function saveWithPicker(suggestedName, text) {
           "text/html": [".html", ".htm"],
           "text/markdown": [".md", ".markdown"],
           "text/plain": [".txt"],
+          "application/json": [".json"],
         }
       : ext === "txt"
         ? {
             "text/plain": [".txt"],
             "text/markdown": [".md", ".markdown"],
             "text/html": [".html", ".htm"],
+            "application/json": [".json"],
           }
-        : {
-            "text/markdown": [".md", ".markdown"],
-            "text/plain": [".txt"],
-            "text/html": [".html", ".htm"],
-          };
+        : ext === "json"
+          ? {
+              "application/json": [".json"],
+              "text/markdown": [".md", ".markdown"],
+              "text/plain": [".txt"],
+              "text/html": [".html", ".htm"],
+            }
+          : {
+              "text/markdown": [".md", ".markdown"],
+              "text/plain": [".txt"],
+              "text/html": [".html", ".htm"],
+              "application/json": [".json"],
+            };
   const handle = await window.showSaveFilePicker({
     suggestedName: name,
     types: [

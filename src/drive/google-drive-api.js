@@ -26,6 +26,7 @@ export const DRIVE_EDITABLE_MIME_TYPES = [
   "text/x-markdown",
   "text/plain",
   "text/html",
+  "application/json",
 ].join(",");
 
 /**
@@ -84,7 +85,8 @@ export function isDriveEditableFile(name, mimeType = "") {
     mime === "text/markdown" ||
     mime === "text/x-markdown" ||
     mime === "text/plain" ||
-    mime === "text/html"
+    mime === "text/html" ||
+    mime === "application/json"
   ) {
     return true;
   }
@@ -576,6 +578,7 @@ export async function trashDriveItem(accessToken, fileId) {
 export function mimeTypeForName(name) {
   if (/\.html?$/i.test(name)) return "text/html";
   if (/\.txt$/i.test(name)) return "text/plain";
+  if (/\.json$/i.test(name)) return "application/json";
   if (EDITABLE_FILE_RE.test(name)) return "text/markdown";
   return "text/plain";
 }
