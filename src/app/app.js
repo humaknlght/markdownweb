@@ -47,6 +47,7 @@ import "./files/drive-tree.js";
 import "./files/gist-tree.js";
 import "./files/local-tree.js";
 import "./files/local-crud.js";
+import "./files/tree-dnd.js";
 import "./files/save.js";
 import "./files/file-change-watch.js";
 import "./sections-folds.js";

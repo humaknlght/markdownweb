@@ -14,6 +14,7 @@ import {
   listDriveFolderChildren,
   makeDriveMessage,
   mimeTypeForName,
+  moveDriveItem,
   readDriveFileText,
   readDriveFileWithMeta,
   renameDriveItem,
@@ -385,6 +386,31 @@ describe("google-drive-api helpers", () => {
       await trashDriveItem("tok", "f1");
       assert.equal(calls[1].method, "PATCH");
       assert.match(String(calls[1].body), /"trashed":\s*true/);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("moves Drive items between parents", async () => {
+    const original = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = mock.fn(async (url, init) => {
+      calls.push({ url: String(url), method: init.method, body: init.body });
+      return {
+        ok: true,
+        json: async () => ({
+          id: "f1",
+          name: "note.md",
+          mimeType: "text/markdown",
+        }),
+      };
+    });
+    try {
+      const moved = await moveDriveItem("tok", "f1", "parent-a", "parent-b");
+      assert.equal(moved.id, "f1");
+      assert.equal(calls[0].method, "PATCH");
+      assert.match(calls[0].url, /addParents=parent-b/);
+      assert.match(calls[0].url, /removeParents=parent-a/);
     } finally {
       globalThis.fetch = original;
     }

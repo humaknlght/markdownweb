@@ -33,6 +33,7 @@ import {
   DRIVE_AUTH_CHANNEL,
   DRIVE_HELPER_PATH,
   isDriveMessage,
+  moveDriveItem,
   renameDriveItem,
   trashDriveItem,
   updateDriveFile,
@@ -542,6 +543,25 @@ export async function renameDriveItemWithToken(fileId, newName) {
       clearDriveAccessToken();
       token = await ensureDriveAccessToken();
       return renameDriveItem(token, fileId, newName);
+    }
+    throw err;
+  }
+}
+
+/**
+ * @param {string} fileId
+ * @param {string} fromParentId
+ * @param {string} toParentId
+ */
+export async function moveDriveItemWithToken(fileId, fromParentId, toParentId) {
+  let token = await ensureDriveAccessToken();
+  try {
+    return await moveDriveItem(token, fileId, fromParentId, toParentId);
+  } catch (err) {
+    if (err?.status === 401) {
+      clearDriveAccessToken();
+      token = await ensureDriveAccessToken();
+      return moveDriveItem(token, fileId, fromParentId, toParentId);
     }
     throw err;
   }

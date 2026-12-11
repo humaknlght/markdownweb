@@ -483,12 +483,36 @@ export async function removeEntry(parentHandle, name, recursive = true) {
  * @returns {Promise<FileSystemHandle>}
  */
 export async function renameEntry(parentHandle, handle, newName) {
+  return moveEntry(handle, parentHandle, parentHandle, newName);
+}
+
+/**
+ * Move a file or directory into another folder (optionally renaming).
+ * Prefers handle.move(); falls back to copy+delete for files.
+ *
+ * @param {FileSystemHandle} handle
+ * @param {FileSystemDirectoryHandle} fromParent
+ * @param {FileSystemDirectoryHandle} toParent
+ * @param {string} [newName]
+ * @returns {Promise<FileSystemHandle>}
+ */
+export async function moveEntry(
+  handle,
+  fromParent,
+  toParent,
+  newName = handle.name,
+) {
   const next = String(newName || "").trim();
   if (!next) throw new Error("Name required");
-  if (next === handle.name) return handle;
+  if (!fromParent || !toParent) throw new Error("Destination folder required");
+
+  const sameParent = fromParent === toParent;
+  if (sameParent && next === handle.name) return handle;
 
   if (typeof handle.move === "function") {
-    await handle.move(next);
+    if (sameParent) await handle.move(next);
+    else if (next === handle.name) await handle.move(toParent);
+    else await handle.move(toParent, next);
     return handle;
   }
 
@@ -496,12 +520,12 @@ export async function renameEntry(parentHandle, handle, newName) {
     const text = await readTextFile(
       /** @type {FileSystemFileHandle} */ (handle),
     );
-    const created = await createFile(parentHandle, next, text);
-    await removeEntry(parentHandle, handle.name, false);
+    const created = await createFile(toParent, next, text);
+    await removeEntry(fromParent, handle.name, false);
     return created;
   }
 
-  throw new Error("Rename is not supported in this browser");
+  throw new Error("Move is not supported in this browser");
 }
 
 /** Accept map shared by open/save pickers. */

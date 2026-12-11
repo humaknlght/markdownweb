@@ -184,6 +184,8 @@ export function setupFilesDrawer() {
       void hooks.activateFilesTreeEntry(id, kind);
     });
 
+    hooks.setupFilesTreeDragAndDrop();
+
     filesTree?.addEventListener("contextmenu", (e) => {
       const row = e.target.closest(".files-tree-row");
       if (!row || !filesTree.contains(row)) return;

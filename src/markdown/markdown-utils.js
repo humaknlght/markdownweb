@@ -391,6 +391,18 @@ export function parentPathOf(path) {
 }
 
 /**
+ * Whether `path` is `ancestor` or nested under it.
+ * Root (`""`) contains every path.
+ * @param {string} path
+ * @param {string} ancestor
+ * @returns {boolean}
+ */
+export function isFsPathWithin(path, ancestor) {
+  if (ancestor === "") return true;
+  return path === ancestor || path.startsWith(`${ancestor}/`);
+}
+
+/**
  * @param {string | null | undefined} raw
  * @returns {{ v: number, docKey: string, content: string } | null}
  */

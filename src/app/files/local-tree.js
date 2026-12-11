@@ -300,6 +300,7 @@ export async function renderDirectoryChildren(dirHandle, path, listEl) {
       idAttr: "path",
       twistieText: isDir ? (expandedPaths.has(childPath) ? "▼" : "▶") : "•",
       twistieSpacer: !isDir,
+      draggable: true,
     });
     if (isDir) li.setAttribute("aria-expanded", "false");
 
