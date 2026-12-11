@@ -543,6 +543,61 @@ export async function renameDriveItem(accessToken, fileId, newName) {
 }
 
 /**
+ * Move a Drive file or folder under a new parent.
+ * @param {string} accessToken
+ * @param {string} fileId
+ * @param {string} fromParentId
+ * @param {string} toParentId
+ * @returns {Promise<DriveFileMeta>}
+ */
+export async function moveDriveItem(
+  accessToken,
+  fileId,
+  fromParentId,
+  toParentId,
+) {
+  if (!fromParentId || !toParentId)
+    throw new Error("Destination folder required");
+  if (fromParentId === toParentId) {
+    return { id: fileId, name: "", mimeType: undefined };
+  }
+  if (fileId === toParentId)
+    throw new Error("Cannot move a folder into itself");
+
+  const params = new URLSearchParams({
+    addParents: toParentId,
+    removeParents: fromParentId,
+    fields: "id,name,mimeType",
+  });
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${params}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    const err = new Error(
+      `Drive move failed (${res.status})${detail ? `: ${detail}` : ""}`,
+    );
+    // @ts-expect-error attach status for token refresh
+    err.status = res.status;
+    throw err;
+  }
+  const json = await res.json();
+  return {
+    id: String(json.id || fileId),
+    name: String(json.name || ""),
+    mimeType: json.mimeType,
+  };
+}
+
+/**
  * Move a Drive file or folder to trash.
  * @param {string} accessToken
  * @param {string} fileId

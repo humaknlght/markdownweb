@@ -2057,6 +2057,32 @@ body.files-source-drive .gist-only:not(.cloud-only):not(.files-source-btn) {
   font-weight: 600;
 }
 
+.files-tree-row.is-dragging {
+  opacity: 0.45;
+}
+
+.files-tree-item.is-drop-target {
+  border-radius: 0.35rem;
+  background: var(--chrome-hover);
+  box-shadow: inset 0 0 0 1px var(--chrome-focus);
+}
+
+.files-tree-item.is-drop-target > .files-tree-row {
+  background: transparent;
+}
+
+.files-tree.is-drop-target-root {
+  border-radius: 0.35rem;
+  box-shadow: inset 0 0 0 1px var(--chrome-focus);
+  background: var(--chrome-hover);
+}
+
+.files-drawer-title-row.is-drop-target-root {
+  border-radius: 0.35rem;
+  box-shadow: inset 0 0 0 1px var(--chrome-focus);
+  background: var(--chrome-hover);
+}
+
 .files-tree-twistie {
   flex-shrink: 0;
   width: 0.9rem;

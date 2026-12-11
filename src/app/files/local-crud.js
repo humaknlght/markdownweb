@@ -1,5 +1,12 @@
 import { hooks } from "../hooks.js";
-import { expandedPaths, fsEntries, gistEntries, state } from "../state.js";
+import {
+  driveCurrentFolderId,
+  driveEntries,
+  expandedPaths,
+  fsEntries,
+  gistEntries,
+  state,
+} from "../state.js";
 import {
   createDriveFileWithToken,
   createDriveFolderWithToken,
@@ -8,8 +15,11 @@ import {
   createPrivateGist,
   deleteGist,
   ensureGistAccessToken,
+  isFsPathWithin,
   joinFsPath,
   moveDraft,
+  moveDriveItemWithToken,
+  moveEntry,
   parentPathOf,
   readTextFileMeta,
   removeEntry,
@@ -266,6 +276,134 @@ export async function promptRenameEntry(id) {
   }
 }
 
+/**
+ * Remap expanded folder keys after a local move.
+ * @param {string} fromPath
+ * @param {string} toPath
+ */
+function remapExpandedPathsAfterMove(fromPath, toPath) {
+  const next = [];
+  for (const p of [...expandedPaths]) {
+    if (p === fromPath || p.startsWith(`${fromPath}/`)) {
+      expandedPaths.delete(p);
+      next.push(`${toPath}${p.slice(fromPath.length)}`);
+    }
+  }
+  for (const p of next) expandedPaths.add(p);
+}
+
+/**
+ * Keep the open document binding in sync when its path (or ancestor) moves.
+ * @param {string} fromPath
+ * @param {string} toPath
+ * @param {FileSystemHandle} [movedHandle]
+ */
+function rebindCurrentFileAfterFsMove(fromPath, toPath, movedHandle) {
+  const currentPath =
+    state.currentFilePath ||
+    [...fsEntries.entries()].find(
+      ([, e]) => e.handle === state.currentFileHandle,
+    )?.[0];
+  if (!currentPath || !isFsPathWithin(currentPath, fromPath)) return;
+
+  const nextPath = `${toPath}${currentPath.slice(fromPath.length)}`;
+  const fromKey = hooks.currentDocKey();
+  const nextHandle =
+    currentPath === fromPath && movedHandle?.kind === "file"
+      ? /** @type {FileSystemFileHandle} */ (movedHandle)
+      : state.currentFileHandle;
+  hooks.bindCurrentFile(
+    nextHandle,
+    nextHandle?.name || state.currentFileName,
+    nextPath,
+  );
+  const toKey = hooks.currentDocKey();
+  if (fromKey !== toKey) {
+    void moveDraft(fromKey, toKey);
+    hooks.moveSavedSnapshot(fromKey, toKey);
+  }
+}
+
+/**
+ * Move a tree entry into a destination folder (local FS or Drive).
+ * @param {string} sourceId
+ * @param {string} destFolderId
+ */
+export async function moveTreeEntry(sourceId, destFolderId) {
+  if (hooks.isGistFilesSource()) {
+    hooks.showToast("Gists do not support folders");
+    return;
+  }
+  if (!sourceId) return;
+
+  try {
+    if (hooks.isDriveFilesSource()) {
+      if (!state.driveConnected) return;
+      if (sourceId === destFolderId) {
+        hooks.showToast("Cannot move a folder into itself");
+        return;
+      }
+      const dest = destFolderId ? driveEntries.get(destFolderId) : null;
+      if (!destFolderId || dest?.kind !== "directory") {
+        hooks.showToast("Drop onto a folder");
+        return;
+      }
+      const fromParentId = driveCurrentFolderId();
+      if (!fromParentId || fromParentId === destFolderId) return;
+      await moveDriveItemWithToken(sourceId, fromParentId, destFolderId);
+      await hooks.refreshActiveFilesTree();
+      hooks.showToast("Moved");
+      return;
+    }
+
+    const source = fsEntries.get(sourceId);
+    if (!source?.parent) return;
+    const destPath = destFolderId || "";
+    if (destPath === sourceId || isFsPathWithin(destPath, sourceId)) {
+      hooks.showToast("Cannot move a folder into itself");
+      return;
+    }
+    if (parentPathOf(sourceId) === destPath) return;
+
+    const destEntry = fsEntries.get(destPath);
+    if (destEntry?.kind !== "directory") {
+      hooks.showToast("Drop onto a folder");
+      return;
+    }
+    const toParent = /** @type {FileSystemDirectoryHandle} */ (
+      destEntry.handle
+    );
+    const name = source.handle.name;
+    const moved = await moveEntry(source.handle, source.parent, toParent, name);
+    const toPath = joinFsPath(destPath, name);
+
+    if (source.kind === "directory") {
+      remapExpandedPathsAfterMove(sourceId, toPath);
+    }
+    if (destPath) expandedPaths.add(destPath);
+
+    rebindCurrentFileAfterFsMove(sourceId, toPath, moved);
+
+    if (
+      state.selectedPath === sourceId ||
+      state.selectedPath.startsWith(`${sourceId}/`)
+    ) {
+      const nextSelected =
+        state.selectedPath === sourceId
+          ? toPath
+          : `${toPath}${state.selectedPath.slice(sourceId.length)}`;
+      hooks.selectFsPath(nextSelected);
+    }
+
+    await hooks.refreshActiveFilesTree();
+    hooks.showToast(`Moved ${name}`);
+  } catch (err) {
+    if (err?.name === "AbortError") return;
+    console.error(err);
+    hooks.showToast(err?.message || "Could not move");
+  }
+}
+
 /** @param {string} id */
 export async function promptDeleteEntry(id) {
   const entry = hooks.getActiveTreeEntry(id);
@@ -332,4 +470,5 @@ hooks.openCreatedEmptyDocument = openCreatedEmptyDocument;
 hooks.promptCreateFile = promptCreateFile;
 hooks.promptCreateFolder = promptCreateFolder;
 hooks.promptRenameEntry = promptRenameEntry;
+hooks.moveTreeEntry = moveTreeEntry;
 hooks.promptDeleteEntry = promptDeleteEntry;

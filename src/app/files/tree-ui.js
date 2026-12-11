@@ -60,6 +60,7 @@ export function createFilesTreeItem(opts) {
   else if (idAttr === "gistId") row.dataset.gistId = opts.id;
   else row.dataset.path = opts.id;
   if (opts.action) row.dataset.driveAction = opts.action;
+  if (opts.draggable) row.draggable = true;
 
   const twistie = document.createElement("span");
   twistie.className = "files-tree-twistie";

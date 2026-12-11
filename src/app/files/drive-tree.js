@@ -64,6 +64,7 @@ export async function renderDriveTree() {
       name: entry.name,
       idAttr: "driveId",
       twistieText: entry.kind === "directory" ? "▶" : "",
+      draggable: true,
     });
     filesTree.append(li);
   }

@@ -4,10 +4,12 @@ import {
   detectEditableExtension,
   ensureEditableExtension,
   isEditableFileName,
+  moveEntry,
   resolveFilePath,
   revisionStampChanged,
   suggestedUntitledName,
 } from "../../src/lib/fs.js";
+import { isFsPathWithin } from "../../src/markdown/markdown-utils.js";
 
 describe("fs helpers", () => {
   it("recognizes editable file names", () => {
@@ -120,5 +122,81 @@ describe("fs helpers", () => {
     assert.equal(revisionStampChanged("1", "2"), true);
     assert.equal(revisionStampChanged(100, "100"), false);
     assert.equal(revisionStampChanged(100, "101"), true);
+  });
+
+  it("isFsPathWithin treats root as ancestor of every path", () => {
+    assert.equal(isFsPathWithin("", ""), true);
+    assert.equal(isFsPathWithin("a.md", ""), true);
+    assert.equal(isFsPathWithin("docs/a.md", "docs"), true);
+    assert.equal(isFsPathWithin("docs", "docs"), true);
+    assert.equal(isFsPathWithin("docs-old/a.md", "docs"), false);
+    assert.equal(isFsPathWithin("docs", "docs/nested"), false);
+  });
+
+  it("moveEntry uses handle.move when available", async () => {
+    const calls = [];
+    const handle = {
+      kind: "file",
+      name: "note.md",
+      move: async (...args) => {
+        calls.push(args);
+        handle.name = args.length > 1 ? args[1] : args[0]?.name || args[0];
+      },
+    };
+    const from = { name: "from" };
+    const to = { name: "to" };
+
+    await moveEntry(/** @type {any} */ (handle), from, from, "renamed.md");
+    assert.deepEqual(calls, [["renamed.md"]]);
+
+    calls.length = 0;
+    handle.name = "renamed.md";
+    await moveEntry(/** @type {any} */ (handle), from, to);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0], to);
+
+    calls.length = 0;
+    await moveEntry(/** @type {any} */ (handle), from, to, "other.md");
+    assert.deepEqual(calls, [[to, "other.md"]]);
+  });
+
+  it("moveEntry falls back to copy+delete for files without move()", async () => {
+    const removed = [];
+    const created = [];
+    const from = {
+      removeEntry: async (name) => {
+        removed.push(name);
+      },
+    };
+    const to = {
+      getFileHandle: async (name, opts) => {
+        created.push({ name, opts });
+        return {
+          kind: "file",
+          name,
+          createWritable: async () => ({
+            write: async () => {},
+            close: async () => {},
+          }),
+        };
+      },
+    };
+    const handle = {
+      kind: "file",
+      name: "note.md",
+      getFile: async () => ({
+        text: async () => "# hi",
+        lastModified: 1,
+      }),
+    };
+
+    const result = await moveEntry(
+      /** @type {any} */ (handle),
+      /** @type {any} */ (from),
+      /** @type {any} */ (to),
+    );
+    assert.equal(result.name, "note.md");
+    assert.deepEqual(created, [{ name: "note.md", opts: { create: true } }]);
+    assert.deepEqual(removed, ["note.md"]);
   });
 });
