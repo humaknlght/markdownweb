@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import {
+  adoptedMermaidCssForSvg,
   adoptMermaidSvgStyles,
   filterScopedCssText,
   normalizeSandboxResults,
@@ -347,5 +348,69 @@ describe("parseSandboxMermaidSvg", () => {
     assert.ok(again);
     assert.match(again.outerHTML, /Zoom/);
     assert.doesNotMatch(again.outerHTML, /onload/i);
+  });
+
+  it("resanitize carries adopted CSS stripped from the live preview SVG", () => {
+    const preview = setup();
+    const zoom = setup();
+    /** @type {string[]} */
+    const previewSynced = [];
+    /** @type {string[]} */
+    const zoomSynced = [];
+    class PreviewSheet {
+      /** @param {string} css */
+      replaceSync(css) {
+        previewSynced.push(String(css));
+      }
+    }
+    class ZoomSheet {
+      /** @param {string} css */
+      replaceSync(css) {
+        zoomSynced.push(String(css));
+      }
+    }
+    preview.window.CSSStyleSheet = PreviewSheet;
+    zoom.window.CSSStyleSheet = ZoomSheet;
+    /** @type {PreviewSheet[]} */
+    const previewAdopted = [];
+    /** @type {ZoomSheet[]} */
+    const zoomAdopted = [];
+    Object.defineProperty(preview.doc, "adoptedStyleSheets", {
+      configurable: true,
+      get: () => previewAdopted,
+      set: (next) => {
+        previewAdopted.length = 0;
+        previewAdopted.push(...next);
+      },
+    });
+    Object.defineProperty(zoom.doc, "adoptedStyleSheets", {
+      configurable: true,
+      get: () => zoomAdopted,
+      set: (next) => {
+        zoomAdopted.length = 0;
+        zoomAdopted.push(...next);
+      },
+    });
+
+    const once = parseSandboxMermaidSvg(
+      {
+        svg:
+          '<svg xmlns="http://www.w3.org/2000/svg" id="mermaid-5">' +
+          "<style>#mermaid-5 .task0{fill:#1588a8!important}</style>" +
+          '<rect class="task0" width="10" height="10"/></svg>',
+        scopeId: "mermaid-5",
+      },
+      preview.doc,
+      preview.purify,
+    );
+    assert.ok(once);
+    assert.equal(once.querySelector("style"), null);
+    assert.match(adoptedMermaidCssForSvg(once), /#mermaid-5 \.task0/);
+    assert.match(previewSynced.join("\n"), /#mermaid-5 \.task0\{fill:#1588a8/);
+
+    const again = resanitizeMermaidSvgElement(once, zoom.doc, zoom.purify);
+    assert.ok(again);
+    assert.equal(again.querySelector("style"), null);
+    assert.match(zoomSynced.join("\n"), /#mermaid-5 \.task0\{fill:#1588a8/);
   });
 });

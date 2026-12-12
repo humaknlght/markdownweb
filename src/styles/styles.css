@@ -2991,9 +2991,10 @@ html[data-mermaid-look="handDrawn"] {
 
 .mermaid-zoom-dialog {
   width: 96vw;
-  height: min(92vh, 52rem);
+  /* JS sets height to min(diagram+toolbar, 95vh); 95vh is the open-before-measure fallback. */
+  height: 95vh;
   max-width: 96vw;
-  max-height: calc(100% - 1.5rem);
+  max-height: 95vh;
   margin: auto;
   padding: 0;
   border: 1px solid var(--chrome-border);

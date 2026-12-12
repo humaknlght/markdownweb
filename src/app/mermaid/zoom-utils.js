@@ -83,6 +83,24 @@ export function clampMermaidZoom(factor) {
 }
 
 /**
+ * Dialog outer height: diagram (+ toolbar) or 95vh, whichever is smaller.
+ * @param {{ toolbarH: number, contentH: number, viewportH: number, maxVh?: number }} dims
+ * @returns {number}
+ */
+export function mermaidZoomDialogHeightPx(dims) {
+  const toolbarH = Math.max(0, Number(dims.toolbarH) || 0);
+  const contentH = Math.max(0, Number(dims.contentH) || 0);
+  const viewportH = Math.max(0, Number(dims.viewportH) || 0);
+  const maxVh =
+    typeof dims.maxVh === "number" && dims.maxVh > 0 ? dims.maxVh : 0.95;
+  const maxPx = viewportH * maxVh;
+  if (!(maxPx > 0)) return 0;
+  const needed = toolbarH + contentH;
+  if (!(needed > 0)) return Math.round(maxPx);
+  return Math.round(Math.min(needed, maxPx));
+}
+
+/**
  * Resolve a viewBox so display width/height changes scale vectors and
  * foreignObject HTML together (1:1 width≈viewBox leaves labels at 16px).
  * @param {SVGElement} svg
