@@ -1278,12 +1278,14 @@ test.describe("editor + render", () => {
     await zoomDialog.locator("#mermaid-zoom-close").click();
     await expect(zoomDialog).toBeHidden();
 
+    // Large rankSpacing so fit-to-width content exceeds the old 52rem cap.
     await fillEditor(
       page,
       [
         "```mermaid",
+        "%%{init: {'flowchart': {'rankSpacing': 180, 'nodeSpacing': 40}}}%%",
         "graph TB",
-        "  A-->B-->C-->D-->E-->F-->G-->H-->I-->J-->K-->L",
+        "  A-->B-->C-->D-->E-->F-->G-->H-->I-->J",
         "```",
       ].join("\n"),
     );
@@ -1291,17 +1293,29 @@ test.describe("editor + render", () => {
     await expect(tallDiagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
     await tallDiagram.locator(".mermaid-zoom-btn").click();
     await expect(zoomDialog).toBeVisible();
+    await expect.poll(async () => (await measureZoomDialog()).ready).toBe(true);
+
+    const tall = await measureZoomDialog();
+    expect(
+      tall.needed,
+      `expected tall diagram to exceed 52rem (needed=${tall.needed})`,
+    ).toBeGreaterThan(tall.rem52);
+    expect(tall.dialogH).toBeGreaterThan(tall.rem52);
+    expect(tall.dialogH).toBeLessThanOrEqual(tall.vh95 + 1);
+    expect(
+      Math.abs(tall.dialogH - Math.min(tall.needed, tall.vh95)),
+    ).toBeLessThan(8);
+
+    // Shrink the viewport so 95vh falls below content; Reset re-syncs height.
+    await page.setViewportSize({ width: 1600, height: 500 });
+    await zoomDialog.locator("#mermaid-zoom-reset").click();
     await expect
       .poll(async () => {
         const m = await measureZoomDialog();
-        return m.ready && m.needed > m.vh95 + 20;
+        return Math.abs(m.dialogH - m.vh95) < 8 && m.needed > m.vh95 + 20;
       })
       .toBe(true);
 
-    const tall = await measureZoomDialog();
-    expect(tall.dialogH).toBeGreaterThan(tall.rem52);
-    expect(tall.dialogH).toBeLessThanOrEqual(tall.vh95 + 1);
-    expect(Math.abs(tall.dialogH - tall.vh95)).toBeLessThan(8);
     await zoomDialog.locator("#mermaid-zoom-close").click();
   });
 
