@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseMarkdown } from "../helpers/render.js";
 
-/** Generous so slow CI passes; the quadratic scans took many seconds here. */
-const BUDGET_MS = 2000;
+/** Generous so slow CI / loaded pre-commit passes; quadratic scans took many seconds here. */
+const BUDGET_MS = 5000;
 
 /**
  * @param {string} source

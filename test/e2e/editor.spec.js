@@ -1230,8 +1230,191 @@ test.describe("editor + render", () => {
     expect(after.transform).toBe("none");
     expect(after.parentTransform).toBe("none");
 
+    // Focus is on the zoom iframe; Escape must still close (native dialog
+    // cancel does not see keys typed inside the stage frame).
+    await page.locator("#mermaid-zoom-stage").focus();
+    await page.keyboard.press("Escape");
+    await expect(zoomDialog).toBeHidden();
+  });
+
+  test("mermaid zoom dialog height is diagram or 95vh", async ({ page }) => {
+    await openFreshApp(page);
+    // Tall viewport: old CSS capped at 52rem and clipped taller diagrams.
+    await page.setViewportSize({ width: 1600, height: 1200 });
+
+    const measureZoomDialog = async () =>
+      page.locator("#mermaid-zoom-dialog").evaluate((dialog) => {
+        const toolbar = dialog.querySelector(".mermaid-zoom-toolbar");
+        const stage = /** @type {HTMLIFrameElement | null} */ (
+          dialog.querySelector("#mermaid-zoom-stage")
+        );
+        const bodyH = stage?.contentDocument?.body?.scrollHeight ?? 0;
+        const toolbarH = toolbar?.getBoundingClientRect().height ?? 0;
+        const dialogH = dialog.getBoundingClientRect().height;
+        const vh95 = window.innerHeight * 0.95;
+        return {
+          dialogH,
+          needed: toolbarH + bodyH,
+          vh95,
+          rem52: 52 * 16,
+          ready: bodyH > 40 && dialogH > 40,
+        };
+      });
+
+    await fillEditor(page, "```mermaid\nflowchart LR\n  A-->B\n```");
+    const shortDiagram = previewLocator(page, ".mermaid").first();
+    await expect(shortDiagram.locator("> svg")).toBeVisible({
+      timeout: 20_000,
+    });
+    await shortDiagram.locator(".mermaid-zoom-btn").click();
+    const zoomDialog = page.locator("#mermaid-zoom-dialog");
+    await expect(zoomDialog).toBeVisible();
+    await expect.poll(async () => (await measureZoomDialog()).ready).toBe(true);
+
+    const short = await measureZoomDialog();
+    expect(short.needed).toBeLessThan(short.vh95);
+    expect(short.dialogH).toBeLessThanOrEqual(short.vh95 + 1);
+    expect(Math.abs(short.dialogH - short.needed)).toBeLessThan(12);
     await zoomDialog.locator("#mermaid-zoom-close").click();
     await expect(zoomDialog).toBeHidden();
+
+    await fillEditor(
+      page,
+      [
+        "```mermaid",
+        "graph TB",
+        "  A-->B-->C-->D-->E-->F-->G-->H-->I-->J-->K-->L",
+        "```",
+      ].join("\n"),
+    );
+    const tallDiagram = previewLocator(page, ".mermaid").first();
+    await expect(tallDiagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
+    await tallDiagram.locator(".mermaid-zoom-btn").click();
+    await expect(zoomDialog).toBeVisible();
+    await expect
+      .poll(async () => {
+        const m = await measureZoomDialog();
+        return m.ready && m.needed > m.vh95 + 20;
+      })
+      .toBe(true);
+
+    const tall = await measureZoomDialog();
+    expect(tall.dialogH).toBeGreaterThan(tall.rem52);
+    expect(tall.dialogH).toBeLessThanOrEqual(tall.vh95 + 1);
+    expect(Math.abs(tall.dialogH - tall.vh95)).toBeLessThan(8);
+    await zoomDialog.locator("#mermaid-zoom-close").click();
+  });
+
+  test("mermaid zoom keeps classDef fills from adopted diagram CSS", async ({
+    page,
+  }) => {
+    // Preview strips <style> into adoptedStyleSheets; zoom must re-adopt that
+    // CSS or classDef rules never reach the zoom iframe (illegible diagrams).
+    // Assert stylesheet text — computed fills can be remapped by contrast code.
+    await openFreshApp(page);
+    await openSettings(page);
+    await page.locator("#theme-select").selectOption("github-light");
+    await closeSettings(page);
+    // Classic look (not handDrawn): colors live in adopted CSS, not baked paths.
+    await fillEditor(
+      page,
+      [
+        "```mermaid",
+        "graph TB",
+        "    sq[Square shape] --> ci((Circle shape))",
+        "    classDef green fill:#9f6,stroke:#333,stroke-width:2px;",
+        "    class sq green",
+        "```",
+      ].join("\n"),
+    );
+    const diagram = previewLocator(page, ".mermaid").first();
+    await expect(diagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
+
+    const classDefCssProbe = () =>
+      page.evaluate(() => {
+        /** @param {Document | null | undefined} doc */
+        const sheetTexts = (doc) => {
+          /** @type {string[]} */
+          const out = [];
+          for (const sheet of doc?.adoptedStyleSheets || []) {
+            try {
+              for (const rule of sheet.cssRules) out.push(rule.cssText || "");
+            } catch {
+              out.push("/*unreadable*/");
+            }
+          }
+          return out;
+        };
+        /** @param {string[]} texts */
+        const hasClassDefGreen = (texts) =>
+          texts.some(
+            (t) =>
+              /\.green\b/i.test(t) &&
+              /(fill:\s*#9f6|fill:\s*rgb\(\s*153\s*,\s*255\s*,\s*102)/i.test(t),
+          );
+        const previewDoc =
+          document.getElementById("preview-frame")?.contentDocument;
+        const zoomDoc = /** @type {HTMLIFrameElement | null} */ (
+          document.getElementById("mermaid-zoom-stage")
+        )?.contentDocument;
+        const previewSvg = previewDoc?.querySelector("#preview .mermaid svg");
+        const zoomSvg = zoomDoc?.querySelector(".mermaid-zoom-scaler > svg");
+        const previewSheets = sheetTexts(previewDoc);
+        const zoomSheets = sheetTexts(zoomDoc);
+        return {
+          previewHas: hasClassDefGreen(previewSheets),
+          zoomHas: hasClassDefGreen(zoomSheets),
+          previewStyleNodes: previewSvg?.querySelectorAll("style").length ?? -1,
+          zoomStyleNodes: zoomSvg?.querySelectorAll("style").length ?? -1,
+          previewHits: previewSheets
+            .filter((t) => /\.green\b/i.test(t))
+            .map((t) => t.slice(0, 160))
+            .slice(0, 4),
+          zoomHits: zoomSheets
+            .filter((t) => /\.green\b/i.test(t))
+            .map((t) => t.slice(0, 160))
+            .slice(0, 4),
+        };
+      });
+
+    await expect
+      .poll(async () => (await classDefCssProbe()).previewHas, {
+        timeout: 20_000,
+      })
+      .toBe(true);
+
+    const beforeZoom = await classDefCssProbe();
+    expect(
+      beforeZoom.previewStyleNodes,
+      "preview <style> should be stripped",
+    ).toBe(0);
+
+    await diagram.locator(".mermaid-zoom-btn").click();
+    const zoomDialog = page.locator("#mermaid-zoom-dialog");
+    await expect(zoomDialog).toBeVisible();
+    await expect(
+      zoomDialog.frameLocator("#mermaid-zoom-stage").locator("svg"),
+    ).toBeVisible();
+
+    try {
+      await expect
+        .poll(async () => (await classDefCssProbe()).zoomHas, {
+          timeout: 10_000,
+        })
+        .toBe(true);
+    } catch (err) {
+      const d = await classDefCssProbe();
+      throw new Error(
+        `zoom missing classDef CSS (styleNodes=${d.zoomStyleNodes}, previewHits=${JSON.stringify(d.previewHits)}, zoomHits=${JSON.stringify(d.zoomHits)})`,
+        { cause: err },
+      );
+    }
+
+    const after = await classDefCssProbe();
+    expect(after.zoomStyleNodes, "zoom <style> should stay stripped").toBe(0);
+    expect(after.zoomHas).toBe(true);
+
+    await zoomDialog.locator("#mermaid-zoom-close").click();
   });
 
   test("mermaid Excalidraw zoom keeps foreignObject labels unclipped", async ({

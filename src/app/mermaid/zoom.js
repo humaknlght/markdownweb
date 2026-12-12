@@ -1,3 +1,4 @@
+import { patchElementDecls } from "../../lib/doc-style.js";
 import { trustedStaticHtml, writeTrustedHtml } from "../../lib/trusted-html.js";
 import {
   buildPreviewFrameCsp,
@@ -20,12 +21,13 @@ import {
 import {
   adoptZoomStageCss,
   clampMermaidZoom,
+  mermaidZoomDialogHeightPx,
   mermaidZoomViewBox,
   zoomStageCssText,
   zoomStageVariableDeclarations,
 } from "./zoom-utils.js";
 
-export { clampMermaidZoom, mermaidZoomViewBox };
+export { clampMermaidZoom, mermaidZoomDialogHeightPx, mermaidZoomViewBox };
 
 /** @returns {Document | null} */
 function zoomStageDocument() {
@@ -107,9 +109,34 @@ export function ensureMermaidZoomControls(host) {
 }
 
 /**
+ * Size the dialog to min(toolbar + diagram, 95vh). Large monitors used to cap
+ * at 52rem, which clipped tall diagrams; short diagrams should not leave a
+ * huge empty frame.
+ */
+export function syncMermaidZoomDialogHeight() {
+  if (!mermaidZoomDialog?.open) return;
+  const toolbar = mermaidZoomDialog.querySelector(".mermaid-zoom-toolbar");
+  const toolbarH = toolbar?.getBoundingClientRect().height || 0;
+  const stageDoc = zoomStageDocument();
+  const contentH =
+    stageDoc?.body?.scrollHeight ||
+    zoomStageSvg()?.getBoundingClientRect().height ||
+    0;
+  const h = mermaidZoomDialogHeightPx({
+    toolbarH,
+    contentH,
+    viewportH: window.innerHeight,
+    maxVh: 0.95,
+  });
+  if (!(h > 0)) return;
+  patchElementDecls(mermaidZoomDialog, { height: `${h}px` });
+}
+
+/**
  * Scale by SVG viewport width (keep viewBox; height:auto). Avoid CSS
  * transform: scale — browsers often rasterize that layer and the diagram
- * looks blurry when zoomed.
+ * looks blurry when zoomed. Use constructable decls: `element.style` is
+ * blocked by the inherited `style-src 'self'` policy on this about:blank frame.
  */
 export function applyMermaidZoom() {
   const svg = zoomStageSvg();
@@ -117,14 +144,19 @@ export function applyMermaidZoom() {
   if (!(state.mermaidZoomBaseW > 0)) return;
   state.mermaidZoomFactor = clampMermaidZoom(state.mermaidZoomFactor);
   const w = state.mermaidZoomBaseW * state.mermaidZoomFactor;
-  svg.style.maxWidth = "none";
-  svg.style.width = `${w}px`;
-  svg.style.height = "auto";
+  // !important: Mermaid lifts max-width onto `#mermaid-N…` rules that beat a
+  // plain class; element.style is a CSP no-op on this about:blank frame.
+  patchElementDecls(svg, {
+    "max-width": "none !important",
+    width: `${w}px !important`,
+    height: "auto !important",
+  });
   svg.setAttribute("width", String(Math.round(w)));
   svg.removeAttribute("height");
   if (mermaidZoomLevel) {
     mermaidZoomLevel.textContent = `${Math.round(state.mermaidZoomFactor * 100)}%`;
   }
+  syncMermaidZoomDialogHeight();
 }
 
 /** Fit the zoomed SVG to the dialog stage width. */
@@ -172,9 +204,11 @@ export function openMermaidZoom(host) {
     "viewBox",
     mermaidZoomViewBox(srcSvg, state.mermaidZoomBaseW, state.mermaidZoomBaseH),
   );
-  clone.style.maxWidth = "none";
-  clone.style.width = `${state.mermaidZoomBaseW}px`;
-  clone.style.height = "auto";
+  patchElementDecls(clone, {
+    "max-width": "none !important",
+    width: `${state.mermaidZoomBaseW}px !important`,
+    height: "auto !important",
+  });
   clone.setAttribute("width", String(Math.round(state.mermaidZoomBaseW)));
   clone.removeAttribute("height");
 
@@ -183,17 +217,15 @@ export function openMermaidZoom(host) {
   scaler.appendChild(clone);
   stageDoc.body.replaceChildren(scaler);
 
-  // foreignObject HTML ignores the iframe's author CSS; inline margin is allowed here.
-  for (const node of clone.querySelectorAll(
-    "foreignObject p, foreignObject div",
-  )) {
-    /** @type {HTMLElement} */ (node).style.margin = "0";
-  }
+  // Label margins: ZOOM_STAGE_LAYOUT_CSS sets these via the adopted sheet
+  // (`element.style` is a CSP no-op on this frame).
 
   applyMermaidZoom();
   mermaidZoomDialog.showModal();
 
-  // Wheel over the SVG stays inside the iframe — listen there.
+  // Keys/wheel over the SVG stay inside the iframe — listen there.
+  // Focus is moved to the stage after open, so Escape would not reach the
+  // dialog's native cancel path without this.
   stageDoc.addEventListener(
     "wheel",
     (e) => {
@@ -204,6 +236,24 @@ export function openMermaidZoom(host) {
     },
     { passive: false },
   );
+  stageDoc.addEventListener("keydown", (e) => {
+    if (!mermaidZoomDialog?.open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMermaidZoom();
+      return;
+    }
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      stepMermaidZoom(MERMAID_ZOOM_STEP);
+    } else if (e.key === "-" || e.key === "_") {
+      e.preventDefault();
+      stepMermaidZoom(-MERMAID_ZOOM_STEP);
+    } else if (e.key === "0" && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      fitMermaidZoom();
+    }
+  });
 
   // After layout, fit to stage width (viewBox keeps aspect via height:auto).
   requestAnimationFrame(() => {
@@ -211,6 +261,7 @@ export function openMermaidZoom(host) {
     const laidOut = zoomStageSvg()?.getBoundingClientRect().height;
     if (laidOut && laidOut > 0) state.mermaidZoomBaseH = laidOut;
     fitMermaidZoom();
+    syncMermaidZoomDialogHeight();
     mermaidZoomStage.focus({ preventScroll: true });
   });
 }
@@ -226,6 +277,9 @@ export function onMermaidZoomDialogClose() {
   state.mermaidZoomBaseW = 0;
   state.mermaidZoomBaseH = 0;
   state.mermaidZoomFactor = 1;
+  if (mermaidZoomDialog) {
+    patchElementDecls(mermaidZoomDialog, { height: "" });
+  }
 }
 
 export function stepMermaidZoom(delta) {
@@ -259,6 +313,11 @@ export function setupMermaidZoom() {
   });
   mermaidZoomDialog?.addEventListener("keydown", (e) => {
     if (!mermaidZoomDialog.open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMermaidZoom();
+      return;
+    }
     if (e.key === "+" || e.key === "=") {
       e.preventDefault();
       stepMermaidZoom(MERMAID_ZOOM_STEP);
@@ -274,7 +333,9 @@ export function setupMermaidZoom() {
 
 hooks.ensureMermaidZoomControls = ensureMermaidZoomControls;
 hooks.clampMermaidZoom = clampMermaidZoom;
+hooks.mermaidZoomDialogHeightPx = mermaidZoomDialogHeightPx;
 hooks.mermaidZoomViewBox = mermaidZoomViewBox;
+hooks.syncMermaidZoomDialogHeight = syncMermaidZoomDialogHeight;
 hooks.applyMermaidZoom = applyMermaidZoom;
 hooks.fitMermaidZoom = fitMermaidZoom;
 hooks.openMermaidZoom = openMermaidZoom;

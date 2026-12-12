@@ -388,8 +388,12 @@ function injectMermaidForeignObjectThemePatch(svg, scopeId) {
   svg.appendChild(style);
 }
 
-/** Preview/zoom docs → scopeId → constructable sheet (survives style-src without SVG CSSOM). */
-/** @type {WeakMap<Document, Map<string, CSSStyleSheet>>} */
+/**
+ * Preview/zoom docs → scopeId → constructable sheet + source CSS.
+ * Source CSS is kept because live SVGs drop `<style>` under `style-src 'self'`;
+ * zoom re-sanitizes via `outerHTML` and must re-adopt that text into the zoom doc.
+ */
+/** @type {WeakMap<Document, Map<string, { sheet: CSSStyleSheet, css: string }>>} */
 const mermaidDocSheets = new WeakMap();
 
 /**
@@ -436,28 +440,42 @@ export function adoptMermaidSvgStyles(svg, cssText) {
     byId.delete(id);
     try {
       doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(
-        (s) => s !== stale,
+        (s) => s !== stale.sheet,
       );
     } catch {
       /* ignore */
     }
   }
 
-  let sheet = byId.get(scopeId);
-  if (!sheet) {
+  let entry = byId.get(scopeId);
+  if (!entry) {
     try {
-      sheet = new view.CSSStyleSheet();
+      const sheet = new view.CSSStyleSheet();
       doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
-      byId.set(scopeId, sheet);
+      entry = { sheet, css: "" };
+      byId.set(scopeId, entry);
     } catch {
       return;
     }
   }
+  entry.css = css;
   try {
-    sheet.replaceSync(css);
+    entry.sheet.replaceSync(css);
   } catch {
     /* ignore invalid CSS from sandbox */
   }
+}
+
+/**
+ * CSS previously adopted for this preview SVG (empty when never mirrored).
+ * Zoom needs this: `outerHTML` no longer carries `<style>` nodes.
+ * @param {Element} svg
+ * @returns {string}
+ */
+export function adoptedMermaidCssForSvg(svg) {
+  const scopeId = mermaidScopeIdFromSvg(svg);
+  if (!scopeId) return "";
+  return mermaidDocSheets.get(svg.ownerDocument)?.get(scopeId)?.css || "";
 }
 
 /** Keep diagram id for scoping when zoom re-sanitizes (outerHTML drops no-id roots). */
@@ -575,7 +593,7 @@ function appendDiagramCss(svg, css) {
 
 /**
  * Sanitize sandbox SVG markup and parse it into `doc`.
- * @param {{ svg: string | null, scopeId: string }} result
+ * @param {{ svg: string | null, scopeId: string, css?: string }} result
  * @param {Document} doc
  * @param {import("dompurify").DOMPurify} purify
  * @returns {SVGSVGElement | null}
@@ -613,10 +631,15 @@ export function parseSandboxMermaidSvg(result, doc, purify) {
   appendDiagramCss(svg, lifted.css);
   // `<style>` in the live preview is blocked by style-src 'self'. Keep the
   // text for the constructable sheet and import the SVG without those nodes.
-  const css = [...svg.querySelectorAll("style")]
+  // Zoom may also pass CSS recovered from the preview's adopted sheet — that
+  // markup has already had its `<style>` nodes stripped.
+  const fromNodes = [...svg.querySelectorAll("style")]
     .map((el) => el.textContent || "")
     .filter((text) => text.trim())
     .join("\n");
+  const carried =
+    typeof result.css === "string" && result.css.trim() ? result.css : "";
+  const css = [fromNodes, carried].filter((text) => text.trim()).join("\n");
   for (const style of [...svg.querySelectorAll("style")]) style.remove();
   const adopted = /** @type {SVGSVGElement} */ (doc.importNode(svg, true));
   adoptMermaidSvgStyles(adopted, css);
@@ -626,6 +649,7 @@ export function parseSandboxMermaidSvg(result, doc, purify) {
 /**
  * Defense in depth when moving a preview SVG into another document (zoom).
  * Re-serializes and runs the full sanitize + style-scope pipeline again.
+ * Carries adopted diagram CSS: preview SVGs no longer embed `<style>` nodes.
  * @param {Element} svg
  * @param {Document} doc
  * @param {import("dompurify").DOMPurify} purify
@@ -638,5 +662,6 @@ export function resanitizeMermaidSvgElement(svg, doc, purify) {
   const markup = svg.outerHTML;
   if (!markup || markup.length > MERMAID_SVG_MAX_CHARS) return null;
   const scopeId = mermaidScopeIdFromSvg(svg);
-  return parseSandboxMermaidSvg({ svg: markup, scopeId }, doc, purify);
+  const css = adoptedMermaidCssForSvg(svg);
+  return parseSandboxMermaidSvg({ svg: markup, scopeId, css }, doc, purify);
 }

@@ -5,6 +5,7 @@ import { MERMAID_ZOOM_MAX, MERMAID_ZOOM_MIN } from "../../src/app/constants.js";
 import {
   adoptZoomStageCss,
   clampMermaidZoom,
+  mermaidZoomDialogHeightPx,
   mermaidZoomViewBox,
   zoomStageCssText,
   zoomStageVariableDeclarations,
@@ -15,6 +16,33 @@ describe("mermaid zoom viewport helpers", () => {
     assert.equal(clampMermaidZoom(0), MERMAID_ZOOM_MIN);
     assert.equal(clampMermaidZoom(99), MERMAID_ZOOM_MAX);
     assert.equal(clampMermaidZoom(1.5), 1.5);
+  });
+
+  it("sizes the dialog to the diagram or 95vh, whichever is smaller", () => {
+    assert.equal(
+      mermaidZoomDialogHeightPx({
+        toolbarH: 48,
+        contentH: 200,
+        viewportH: 1200,
+      }),
+      248,
+    );
+    assert.equal(
+      mermaidZoomDialogHeightPx({
+        toolbarH: 48,
+        contentH: 2000,
+        viewportH: 1200,
+      }),
+      Math.round(1200 * 0.95),
+    );
+    assert.equal(
+      mermaidZoomDialogHeightPx({
+        toolbarH: 0,
+        contentH: 0,
+        viewportH: 1000,
+      }),
+      Math.round(1000 * 0.95),
+    );
   });
 
   it("keeps an existing viewBox", () => {
