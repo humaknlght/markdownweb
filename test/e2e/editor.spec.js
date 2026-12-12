@@ -1275,46 +1275,34 @@ test.describe("editor + render", () => {
     expect(short.needed).toBeLessThan(short.vh95);
     expect(short.dialogH).toBeLessThanOrEqual(short.vh95 + 1);
     expect(Math.abs(short.dialogH - short.needed)).toBeLessThan(12);
-    await zoomDialog.locator("#mermaid-zoom-close").click();
-    await expect(zoomDialog).toBeHidden();
 
-    // Large rankSpacing so fit-to-width content exceeds the old 52rem cap.
-    await fillEditor(
-      page,
-      [
-        "```mermaid",
-        "%%{init: {'flowchart': {'rankSpacing': 180, 'nodeSpacing': 40}}}%%",
-        "graph TB",
-        "  A-->B-->C-->D-->E-->F-->G-->H-->I-->J",
-        "```",
-      ].join("\n"),
-    );
-    const tallDiagram = previewLocator(page, ".mermaid").first();
-    await expect(tallDiagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
-    await tallDiagram.locator(".mermaid-zoom-btn").click();
-    await expect(zoomDialog).toBeVisible();
-    await expect.poll(async () => (await measureZoomDialog()).ready).toBe(true);
-
-    const tall = await measureZoomDialog();
-    expect(
-      tall.needed,
-      `expected tall diagram to exceed 52rem (needed=${tall.needed})`,
-    ).toBeGreaterThan(tall.rem52);
-    expect(tall.dialogH).toBeGreaterThan(tall.rem52);
-    expect(tall.dialogH).toBeLessThanOrEqual(tall.vh95 + 1);
-    expect(
-      Math.abs(tall.dialogH - Math.min(tall.needed, tall.vh95)),
-    ).toBeLessThan(8);
-
-    // Shrink the viewport so 95vh falls below content; Reset re-syncs height.
-    await page.setViewportSize({ width: 1600, height: 500 });
+    // Mermaid fit-to-width height is font/layout dependent (CI stayed ~315px).
+    // Inject a tall spacer so dialog sizing is deterministic above 52rem / 95vh.
+    await page.evaluate(() => {
+      const stage = /** @type {HTMLIFrameElement | null} */ (
+        document.getElementById("mermaid-zoom-stage")
+      );
+      const doc = stage?.contentDocument;
+      if (!doc?.body) return;
+      const spacer = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+      spacer.setAttribute("width", "1");
+      spacer.setAttribute("height", "2000");
+      spacer.setAttribute("aria-hidden", "true");
+      doc.body.appendChild(spacer);
+    });
+    // Reset re-runs fit + syncMermaidZoomDialogHeight without clearing the spacer.
     await zoomDialog.locator("#mermaid-zoom-reset").click();
     await expect
       .poll(async () => {
         const m = await measureZoomDialog();
-        return Math.abs(m.dialogH - m.vh95) < 8 && m.needed > m.vh95 + 20;
+        return m.needed > m.rem52 && m.needed > m.vh95 + 20;
       })
       .toBe(true);
+
+    const tall = await measureZoomDialog();
+    expect(tall.dialogH).toBeGreaterThan(tall.rem52);
+    expect(tall.dialogH).toBeLessThanOrEqual(tall.vh95 + 1);
+    expect(Math.abs(tall.dialogH - tall.vh95)).toBeLessThan(8);
 
     await zoomDialog.locator("#mermaid-zoom-close").click();
   });
