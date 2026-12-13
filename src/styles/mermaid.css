@@ -1,0 +1,206 @@
+html[data-mermaid-look="handDrawn"] {
+  --mermaid-font: "Excalifont", "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+.preview .mermaid {
+  position: relative;
+  overflow: auto;
+  margin: 1rem 0;
+  background: var(--mermaid-bg);
+  font-family: var(--mermaid-font);
+}
+
+.preview .mermaid svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  background: var(--mermaid-bg);
+  font-family: var(--mermaid-font);
+}
+
+.mermaid-zoom-stage {
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  background: var(--mermaid-bg);
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+.preview .mermaid text,
+.preview .mermaid tspan,
+.preview .mermaid .nodeLabel,
+.preview .mermaid .edgeLabel,
+.preview .mermaid .label,
+.preview .mermaid foreignObject,
+.preview .mermaid foreignObject div,
+.preview .mermaid foreignObject span,
+.preview .mermaid foreignObject p {
+  font-family: var(--mermaid-font);
+}
+
+.preview .mermaid foreignObject p,
+.preview .mermaid foreignObject div {
+  margin: 0;
+}
+
+/* Flowchart edge labels use foreignObject HTML. scopeMermaidSvgStyles keeps only
+   #mermaid-N rules in the SVG, so unscoped themeCSS chip paints live here. */
+.preview .mermaid .labelBkg,
+.preview .mermaid span.edgeLabel,
+.preview .mermaid .edgeLabel .labelBkg,
+.preview .mermaid .edgeLabel span {
+  background-color: var(--mermaid-label-bg);
+}
+
+.preview .mermaid .edgeLabel p {
+  margin: 0;
+  background-color: var(--mermaid-label-bg);
+}
+
+.preview .mermaid-zoom-btn {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--chrome-border, rgba(127, 127, 127, 0.35));
+  border-radius: 0.4rem;
+  background: color-mix(
+    in srgb,
+    var(--mermaid-bg) 88%,
+    var(--chrome-surface, #fff)
+  );
+  color: var(--mermaid-fg, var(--preview-fg, inherit));
+  cursor: pointer;
+  opacity: 0.55;
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease;
+}
+
+.preview .mermaid:hover .mermaid-zoom-btn,
+.preview .mermaid:focus-within .mermaid-zoom-btn,
+.preview .mermaid-zoom-btn:focus-visible {
+  opacity: 1;
+}
+
+.preview .mermaid-zoom-btn:hover,
+.preview .mermaid-zoom-btn:focus-visible {
+  background: var(--chrome-surface, var(--mermaid-bg));
+}
+
+.preview .mermaid-zoom-btn:focus-visible {
+  outline: 2px solid var(--chrome-focus, Highlight);
+  outline-offset: 1px;
+}
+
+.preview .mermaid-zoom-btn svg {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  max-width: none;
+  background: transparent;
+}
+
+@media (hover: none) {
+  .preview .mermaid-zoom-btn {
+    opacity: 0.85;
+  }
+}
+
+.preview .mermaid[data-pending] {
+  position: relative;
+  min-height: 2.5rem;
+  color: transparent;
+}
+
+/* Keep the adopted SVG invisible until data-pending clears, so batch yields
+   never paint the diagram under the "Loading diagram…" label. */
+.preview .mermaid[data-pending] > svg {
+  visibility: hidden;
+}
+
+.preview .mermaid[data-pending] .mermaid-zoom-btn {
+  display: none;
+}
+
+.preview .mermaid[data-pending]::before {
+  content: "Loading diagram…";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--preview-muted);
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+}
+
+.mermaid-zoom-dialog {
+  width: 96vw;
+  /* JS sets height to min(diagram+toolbar, 95vh); 95vh is the open-before-measure fallback. */
+  height: 95vh;
+  max-width: 96vw;
+  max-height: 95vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--chrome-border);
+  border-radius: 12px;
+  background: var(--mermaid-bg, var(--chrome-surface));
+  color: var(--mermaid-fg, var(--chrome-text));
+  box-shadow: var(--chrome-shadow, 0 16px 48px rgba(0, 0, 0, 0.28));
+  overflow: hidden;
+}
+
+.mermaid-zoom-dialog::backdrop {
+  background: color-mix(in srgb, #080a0e 72%, transparent);
+}
+
+.mermaid-zoom-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.mermaid-zoom-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--chrome-border, rgba(127, 127, 127, 0.35));
+  background: var(--chrome-surface, var(--mermaid-bg));
+  color: var(--chrome-text);
+}
+
+.mermaid-zoom-level {
+  min-width: 3.25rem;
+  text-align: center;
+  font: 600 0.8125rem / 1 var(--font-ui, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-muted, var(--chrome-text));
+}
+
+.mermaid-zoom-toolbar .btn {
+  min-height: 2rem;
+  padding: 0 0.65rem;
+}
+
+.mermaid-zoom-toolbar #mermaid-zoom-close {
+  margin-left: auto;
+}
+
+.mermaid-zoom-scaler {
+  margin: 0 auto;
+  width: max-content;
+  max-width: none;
+}

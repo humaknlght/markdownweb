@@ -12,6 +12,7 @@ import {
   buildMermaidSandboxContentSecurityPolicy,
   inlineScriptHashes,
 } from "../../scripts/csp.mjs";
+import { collectCssGraphSync } from "../../scripts/css-entry.mjs";
 import { renderMermaidSandboxHtml } from "../../scripts/mermaid-sandbox.mjs";
 import {
   CDN_LAZY,
@@ -248,6 +249,24 @@ describe("static source invariants", () => {
     ]) {
       assert.match(html, new RegExp(theme));
     }
+  });
+
+  it("keeps main stylesheet feature files at most 300 lines", async () => {
+    const entry = path.join(srcDir, "styles", "styles.css");
+    const files = collectCssGraphSync(entry).filter(
+      (file) => path.resolve(file) !== path.resolve(entry),
+    );
+    assert.ok(files.length >= 10, "expected feature CSS files");
+    const over = [];
+    for (const file of files) {
+      const text = await fs.readFile(file, "utf8");
+      const n = text.split(/\n/).filter((line, i, all) => {
+        if (i === all.length - 1 && line === "") return false;
+        return true;
+      }).length;
+      if (n > 300) over.push(`${path.basename(file)}: ${n}`);
+    }
+    assert.deepEqual(over, [], "feature CSS files must be ≤300 lines");
   });
 
   it("covers every CDN URL with an SRI hash", async () => {

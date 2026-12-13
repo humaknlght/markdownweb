@@ -1,0 +1,164 @@
+html[data-view="edit"] .reader-only,
+html[data-view="slides"] .reader-only {
+  display: none;
+}
+
+html[data-view="reader"] .authoring-only,
+html[data-view="present"] .authoring-only {
+  display: none;
+}
+
+html[data-view="reader"] .files-drawer,
+html[data-view="present"] .files-drawer,
+html[data-view="reader"] .files-backdrop,
+html[data-view="present"] .files-backdrop,
+html[data-view="reader"] .files-context-menu,
+html[data-view="present"] .files-context-menu {
+  display: none;
+}
+
+html[data-theme="fancy"] body.files-drawer-open .files-drawer {
+  border-right-color: var(--fancy-glass-border);
+}
+
+html[data-view="reader"] .panes,
+html[data-view="present"] .panes {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+html[data-view="reader"] .editor-pane,
+html[data-view="reader"] .splitter,
+html[data-view="present"] .editor-pane,
+html[data-view="present"] .splitter {
+  display: none;
+}
+
+html[data-view="reader"] .preview-pane,
+html[data-view="present"] .preview-pane {
+  border: 0;
+}
+
+html[data-view="reader"] .preview {
+  padding-top: 2rem;
+  padding-bottom: 3.5rem;
+}
+
+html[data-view="present"] .toolbar,
+html[data-view="present"] .site-intro {
+  display: none;
+}
+
+html[data-view="present"] .preview-pane,
+html[data-view="slides"] .preview-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--preview-bg, #fff);
+}
+
+html[data-view="present"] .preview-pane {
+  touch-action: pan-y;
+}
+
+html[data-view="present"] .preview {
+  flex: 1;
+  width: 100%;
+  max-width: min(52rem, 92vw);
+  margin: 0 auto;
+  overflow: auto;
+}
+
+html[data-view="slides"] .preview {
+  flex: 1;
+  overflow: auto;
+}
+
+html[data-view="present"] .preview[data-width="full"] {
+  max-width: none;
+}
+
+html[data-view="present"] .preview > [hidden],
+html[data-view="slides"] .preview > [hidden] {
+  display: none;
+}
+
+/* Each slide starts with an h1/h2 that is not :first-child (earlier slides
+   stay in the DOM as [hidden]), so the normal heading margin-top would leave
+   a gap. Zero it for all section titles in slides/present. */
+html[data-view="present"] .preview > h1,
+html[data-view="present"] .preview > h2,
+html[data-view="slides"] .preview > h1,
+html[data-view="slides"] .preview > h2 {
+  margin-top: 0;
+}
+
+.present-chrome {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.5rem;
+  background: color-mix(in srgb, var(--chrome-surface) 92%, transparent);
+  border: 1px solid var(--chrome-border);
+  border-radius: 999px;
+  box-shadow: var(--chrome-shadow, 0 8px 24px rgba(26, 29, 35, 0.12));
+  backdrop-filter: blur(12px);
+}
+
+html[data-view="present"] .present-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+html[data-view="present"] .present-chrome.is-active {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-view="present"] .present-chrome {
+    transition: none;
+  }
+}
+
+.present-chrome[hidden] {
+  display: none;
+}
+
+.present-progress {
+  min-width: 3.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--chrome-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#share-menu li button,
+#export-menu > div > button {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  color: var(--chrome-text);
+}
+
+#share-menu li button:hover,
+#share-menu li button:focus-visible,
+#export-menu > div > button:hover,
+#export-menu > div > button:focus-visible {
+  background: var(--chrome-hover);
+  outline: none;
+}

@@ -1,0 +1,214 @@
+.panes {
+  --collapse-duration: 0.5s;
+  --splitter-track: 6px;
+  --editor-track: var(--split, 50%);
+  --preview-track: calc(100% - var(--split, 50%));
+  display: grid;
+  grid-template-columns: minmax(0, var(--editor-track)) var(--splitter-track) minmax(
+      0,
+      var(--preview-track)
+    );
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  transition:
+    grid-template-columns var(--collapse-duration) ease,
+    grid-template-rows var(--collapse-duration) ease,
+    column-gap var(--collapse-duration) ease,
+    row-gap var(--collapse-duration) ease;
+}
+
+/* Collapsing only changes these track values, so every state keeps the same
+   track count and units. Track lists only interpolate when they match.
+   Both pane tracks are percentages that add up to 100%, so one always takes
+   over the width the other gives up instead of leaving a gap mid-animation. */
+.panes.editor-collapsed {
+  --editor-track: 0%;
+  --preview-track: 100%;
+  --splitter-track: 0px;
+}
+
+.panes.preview-collapsed {
+  --editor-track: 100%;
+  --preview-track: 0%;
+  --splitter-track: 0px;
+}
+
+.panes.editor-collapsed.preview-collapsed {
+  --editor-track: 0%;
+  --preview-track: 0%;
+}
+
+/* Head boot script paints collapse via <html> attrs before #panes exists / JS runs. */
+
+html.is-booting .panes {
+  --collapse-duration: 0s;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panes {
+    --collapse-duration: 0s;
+  }
+}
+
+/* Head boot sets layout attrs then drops is-booting before first paint. Keep the
+   hide gate only if that script fails, so a late JS restore cannot animate from
+   the default 50/50 split. */
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: visibility 0s;
+}
+
+.editor-pane {
+  display: flex;
+  flex-direction: column;
+  border-right: 0;
+}
+
+.format-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+  z-index: 5;
+  overflow: visible;
+}
+
+.format-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.format-bar-sep {
+  width: 1px;
+  align-self: stretch;
+  min-height: 1.25rem;
+  margin-inline: 0.1rem;
+  background: var(--chrome-border);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.format-bar .btn {
+  min-height: var(--toolbar-control-h);
+  min-width: var(--toolbar-control-h);
+  padding: 0.25rem 0.35rem;
+}
+
+/* Match toolbar voice / view-mode split controls (slim caret, shared edge). */
+.format-bar .split-btn-group > .split-btn-main:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.format-bar .split-btn-group .split-btn-toggle {
+  min-width: 1.35rem;
+  padding-inline: 0.2rem;
+}
+
+.format-bar .format-btn {
+  gap: 0.2rem;
+}
+
+.format-glyph {
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.format-glyph-italic {
+  font-style: italic;
+  font-weight: 600;
+}
+
+.format-glyph-code {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.format-bar .dropdown {
+  flex-shrink: 0;
+  z-index: 120;
+}
+
+.format-bar .dropdown-menu {
+  min-width: 11rem;
+}
+
+#format-more-btn[aria-expanded="true"] .kebab {
+  transform: rotate(45deg);
+}
+
+#format-more-btn[aria-expanded="true"] .kebab .circle {
+  opacity: 1;
+}
+
+/*
+ * Insert controls (image/table/…) sit on the bar when there is room.
+ * .is-compact is toggled from JS based on the format bar’s own width
+ * (viewport media queries miss splitter-resized editor panes).
+ */
+.format-bar-narrow {
+  display: none;
+}
+
+.format-bar.is-compact .format-bar-wide {
+  display: none;
+}
+
+.format-bar.is-compact .format-bar-sep.format-bar-narrow {
+  display: block;
+}
+
+.format-bar.is-compact .format-bar-narrow.dropdown {
+  display: block;
+}
+
+.splitter {
+  transition: visibility 0s;
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--chrome-border);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+
+@media (max-width: 800px) {
+  .splitter::after {
+    inset: -10px 0;
+  }
+}
+
+.splitter:hover,
+.splitter:focus-visible {
+  background: var(--chrome-focus);
+  outline: none;
+}
+
+.panes.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+  transition: none;
+}

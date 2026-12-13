@@ -323,7 +323,7 @@ describe("pwa.mjs", () => {
     assert.match(sw, /SKIP_WAITING/);
     assert.match(sw, /\.\/index\.html/);
     assert.match(sw, /isMutableShell/);
-    assert.match(sw, /file === "styles.css"/);
+    assert.match(sw, /file\.endsWith\("\.css"\)/);
     assert.match(sw, /cache: "no-cache"/);
   });
 
@@ -342,7 +342,9 @@ describe("pwa.mjs", () => {
     assert.equal(isMutableShellPath("/GUIDE.md"), true);
     assert.equal(isMutableShellPath("/styles/styles.css"), true);
     assert.equal(isMutableShellPath("/styles/print.css"), true);
+    assert.equal(isMutableShellPath("/styles/toolbar.css"), true);
     assert.equal(isMutableShellPath("/styles/styles.abc12345.css"), false);
+    assert.equal(isMutableShellPath("/styles.affe0c86.css"), false);
     assert.equal(isMutableShellPath("/sw.abc12345.js"), false);
     assert.equal(isMutableShellPath("/GUIDE.abc12345.md"), false);
     assert.equal(isMutableShellPath("/app.abc12345.js"), false);

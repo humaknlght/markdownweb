@@ -1,0 +1,26 @@
+/* Excalidraw’s hand-drawn face — used when Diagrams → Hand-drawn is selected.
+   Font files stay on jsDelivr (font-src); CSS is local (style-src 'self'). */
+@font-face {
+  font-family: "Excalifont";
+  src:
+    url("https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff2")
+    format("woff2"),
+    url("https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff")
+    format("woff");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Author `display:` rules (e.g. .svg-btn) must not defeat the hidden attribute.
+   Browsers no longer map [hidden] to display:none !important in the UA sheet. */
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: polyfill — beat author display without UA !important */
+  display: none !important;
+}

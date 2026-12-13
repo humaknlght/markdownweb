@@ -1,0 +1,23 @@
+/* Keep Zen out of the open list; the closed select still shows the label. */
+#theme-select option[value="zen"] {
+  display: none;
+}
+
+html {
+  color-scheme: var(--color-scheme);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+  color: var(--chrome-text);
+  background-color: var(--chrome-bg);
+}

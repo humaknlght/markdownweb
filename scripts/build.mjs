@@ -27,6 +27,7 @@ import {
   buildUrlFetchHelperScriptSrc,
   inlineScriptHashes,
 } from "./csp.mjs";
+import { flattenCssFileSync } from "./css-entry.mjs";
 import { createStateHooksManglePlugin } from "./mangle-state-hooks.mjs";
 import {
   MERMAID_SANDBOX_DIR,
@@ -160,7 +161,7 @@ async function buildIcons() {
 }
 
 async function minifyCssFile(fileName, { rewriteFancy } = {}) {
-  let css = await readFile(path.join(srcDir, "styles", fileName), "utf8");
+  let css = flattenCssFileSync(path.join(srcDir, "styles", fileName));
   if (rewriteFancy) {
     for (const pattern of [
       'url("../assets/fancy.avif")',

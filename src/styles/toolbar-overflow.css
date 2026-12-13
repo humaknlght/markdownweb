@@ -1,0 +1,181 @@
+/* When the bar is relocated into the panel (narrow), separate it from Theme+. */
+.toolbar-actions > .toolbar-bar {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 0.1rem;
+  margin-bottom: 0.2rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.toolbar-actions .select-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  color: var(--chrome-text);
+  box-sizing: border-box;
+}
+
+.toolbar-actions .select-label:hover {
+  background: var(--chrome-hover);
+}
+
+.toolbar-actions .select-caption {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip: unset;
+  clip-path: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.toolbar-actions .select-label select {
+  flex: 1;
+  min-width: 0;
+  margin-left: auto;
+  max-width: 62%;
+  text-align: right;
+  text-align-last: right;
+}
+
+.toolbar-actions .menu-icon {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.toolbar-more-sep {
+  height: 1px;
+  margin: 0.25rem 0.35rem;
+  background: var(--chrome-border);
+  flex-shrink: 0;
+}
+
+.toolbar-actions > .btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--chrome-text);
+  text-align: left;
+}
+
+.toolbar-actions > .btn:hover,
+.toolbar-actions > .btn:focus-visible {
+  background: var(--chrome-hover);
+  border-color: transparent;
+}
+
+.toolbar-actions > .btn .btn-text {
+  font-size: 0.8125rem;
+  font-weight: 450;
+}
+
+.dropdown-menu > div > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  color: var(--chrome-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dropdown-menu > div > button:hover,
+.dropdown-menu > div > button:focus-visible {
+  background: var(--chrome-hover);
+  outline: none;
+}
+
+.dropdown-menu .item-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.dropdown-menu .item-meta {
+  font-size: 0.75rem;
+  color: var(--chrome-muted);
+}
+
+.dropdown-menu .empty {
+  padding: 0.6rem 0.55rem;
+  font-size: 0.8125rem;
+  color: var(--chrome-muted);
+}
+
+#history-menu .history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 4px;
+}
+
+#history-menu .history-item:hover,
+#history-menu .history-item:focus-within {
+  background: var(--chrome-hover);
+}
+
+#history-menu .history-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+#history-menu .history-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+#history-menu .history-item-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 4px;
+  background: var(--chrome-surface, var(--chrome-bg));
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--chrome-text);
+  cursor: pointer;
+}
+
+#history-menu .history-item-actions > button:hover,
+#history-menu .history-item-actions > button:focus-visible {
+  background: var(--chrome-hover);
+  outline: none;
+}

@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { flattenCssFileSync } from "../../scripts/css-entry.mjs";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -12,7 +13,7 @@ const root = path.resolve(
 /** Main + lazy Zen theme CSS (zen Mermaid tokens live in src/styles/zen.css). */
 async function readThemeCss() {
   const [styles, zen] = await Promise.all([
-    fs.readFile(path.join(root, "src/styles/styles.css"), "utf8"),
+    flattenCssFileSync(path.join(root, "src/styles/styles.css")),
     fs.readFile(path.join(root, "src/styles/zen.css"), "utf8"),
   ]);
   return `${styles}\n${zen}`;
@@ -248,10 +249,7 @@ describe("Mermaid theme contrast (WCAG 2.2 AA)", () => {
       constants,
       sandboxRuntime,
     ].join("\n");
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
     assert.match(mermaid, /function mermaidThemeVariablesFromCss/);
     assert.match(mermaid, /function normalizeMermaidHandDrawnColors/);
     assert.match(mermaid, /function mermaidTextInkVarForFill/);
@@ -424,10 +422,7 @@ describe("Mermaid theme contrast (WCAG 2.2 AA)", () => {
   });
 
   it("keeps print/export Mermaid tokens in sync with github-light", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
     const light = parseMermaidTokens(css, "github-light");
     const print = await fs.readFile(
       path.join(root, "src/styles/print.css"),

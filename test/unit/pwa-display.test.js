@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import { flattenCssFileSync } from "../../scripts/css-entry.mjs";
 import { buildManifest } from "../../scripts/pwa.mjs";
 import { THEME_COLORS, THEMES } from "../../src/app/constants.js";
 import { applyPwaDisplayAttrs } from "../../src/app/pwa-display-attrs.js";
@@ -49,10 +49,7 @@ describe("applyPwaDisplayAttrs", () => {
 
 describe("PWA toolbar border CSS", () => {
   it("adds top+bottom borders for installed PWA with the system title bar", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
     assert.match(
       css,
       /html\[data-pwa\]:not\(\[data-wco\]\)\s*\.toolbar\s*\{[^}]*border-top:\s*1px solid var\(--chrome-border\)/s,
@@ -64,10 +61,7 @@ describe("PWA toolbar border CSS", () => {
   });
 
   it("removes top+bottom borders when the button bar is in the title bar (WCO)", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
     assert.match(css, /html\[data-wco\]\s*\.toolbar\s*\{[^}]*border-top:\s*0/s);
     assert.match(
       css,
@@ -76,10 +70,7 @@ describe("PWA toolbar border CSS", () => {
   });
 
   it("makes titlebar toolbar buttons borderless icon chrome under WCO", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
     assert.match(
       css,
       /html\[data-wco\]\s*\.toolbar\s*\.btn:not\(\.btn-spin-border\),\s*html\[data-wco\]\s*\.toolbar\s*#share-btn/s,
@@ -95,10 +86,7 @@ describe("PWA toolbar border CSS", () => {
   });
 
   it("keeps the default browser toolbar border-bottom outside PWA selectors", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
     const toolbarBlock = css.match(/(?:^|\n)\.toolbar\s*\{[^}]+\}/);
     assert.ok(toolbarBlock, "expected a base .toolbar rule");
     assert.match(

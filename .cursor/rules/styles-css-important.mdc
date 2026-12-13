@@ -1,12 +1,12 @@
 ---
-description: styles.css may only use !important for the [hidden] polyfill
+description: Main stylesheet may only use !important for the [hidden] polyfill
 globs: src/styles/**/*.css
 alwaysApply: false
 ---
 
-# styles.css `!important` policy
+# Main stylesheet `!important` policy
 
-In `src/styles/styles.css`, **only** the `[hidden]` polyfill may use `!important`:
+In the main stylesheet (`src/styles/styles.css` and the feature files it `@import`s), **only** the `[hidden]` polyfill may use `!important`:
 
 ```css
 [hidden] {
@@ -16,6 +16,8 @@ In `src/styles/styles.css`, **only** the `[hidden]` polyfill may use `!important
 
 That polyfill is required because browsers no longer give `[hidden]` UA-level `!important`, and author `display:` rules must not defeat it.
 
+Production concatenates those feature files into one hashed CSS asset. Do not add `@import` cycles, and keep each feature file at most 300 lines.
+
 ## Do
 
 - Prefer higher specificity or later cascade order instead of `!important`.
@@ -24,8 +26,8 @@ That polyfill is required because browsers no longer give `[hidden]` UA-level `!
 
 ## Do not
 
-- Add new `!important` in `styles.css`.
+- Add new `!important` in the main stylesheet graph.
 - Add `biome-ignore lint/complexity/noImportantStyles` to waive new `!important`s — Biome ignores do **not** satisfy the unit-test invariant in `test/unit/editor-wrap-cascade.test.js` (“only [hidden] polyfill may use !important”).
-- Assume print.css / injected preview CSS policies apply to `styles.css`; this rule is specific to the main stylesheet.
+- Assume print.css / injected preview CSS policies apply to the main stylesheet; this rule is specific to that graph.
 
-`npm test` / pre-commit (`npm run precommit`) will fail if `styles.css` gains extra `!important` declarations.
+`npm test` / pre-commit (`npm run precommit`) will fail if the main stylesheet gains extra `!important` declarations.

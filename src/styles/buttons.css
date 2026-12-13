@@ -1,0 +1,254 @@
+.btn,
+.select-label select {
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--chrome-text);
+  background: var(--chrome-surface);
+  border: 1px solid var(--chrome-border);
+  border-radius: 4px;
+  padding: 0.3rem 0.55rem;
+  cursor: pointer;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Keep chrome controls on one baseline; selects are otherwise taller than icon buttons. */
+.toolbar .btn,
+.ai-option select {
+  min-height: 2rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  background: var(--chrome-field, var(--chrome-bg, var(--chrome-surface)));
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.toolbar .select-label select {
+  min-height: var(--toolbar-control-h);
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+.btn:hover,
+.select-label select:hover {
+  background: var(--chrome-hover);
+}
+
+.btn:focus-visible,
+.select-label select:focus-visible,
+#editor:focus-visible {
+  outline: 2px solid var(--chrome-focus);
+  outline-offset: 1px;
+}
+
+.btn[aria-pressed="true"] {
+  background: var(--chrome-hover);
+  border-color: var(--chrome-pressed-border);
+}
+
+/* Sync scroll / line wrap: solid “on” chip — tinted icon alone is too weak in several themes. */
+#sync-scroll-btn[aria-pressed="true"],
+#line-wrap-btn[aria-pressed="true"] {
+  background: var(--chrome-focus);
+  border-color: var(--chrome-focus);
+  color: var(--chrome-on-focus);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#sync-scroll-btn[aria-pressed="true"]:hover,
+#line-wrap-btn[aria-pressed="true"]:hover {
+  filter: brightness(1.08);
+}
+
+.icon-btn {
+  min-width: 2rem;
+  padding-inline: 0.4rem;
+}
+
+.svg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.4rem;
+}
+
+.svg-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Icons that only appear beside titles in the narrow overflow menu. */
+.menu-icon {
+  display: none;
+}
+
+#save-btn.is-dirty {
+  color: var(--chrome-focus);
+  box-shadow: inset 0 -2px 0 var(--chrome-focus);
+}
+
+.speak-btn .icon-stop {
+  display: none;
+}
+
+.speak-btn[aria-pressed="true"] .icon-speak {
+  display: none;
+}
+
+.speak-btn[aria-pressed="true"] .icon-stop {
+  display: block;
+}
+
+.speak-pause-btn .icon-resume {
+  display: none;
+}
+
+.speak-pause-btn.is-paused .icon-pause {
+  display: none;
+}
+
+.speak-pause-btn.is-paused .icon-resume {
+  display: block;
+}
+
+.speak-pause-btn:disabled,
+.speak-prev-btn:disabled,
+.speak-next-btn:disabled,
+#view-mode-main-btn:disabled,
+#view-mode-menu-btn:disabled,
+#slides-mode-menu-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.speak-prev-btn[hidden],
+.speak-next-btn[hidden],
+.toolbar-actions .speak-prev-btn[hidden],
+.toolbar-actions .speak-next-btn[hidden] {
+  display: none;
+}
+
+.split-btn-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.split-btn-group .btn {
+  border-radius: 0;
+}
+
+.split-btn-group .split-btn-prev {
+  border-radius: 4px 0 0 4px;
+  border-right-width: 0;
+}
+
+.split-btn-group .split-btn-main {
+  border-radius: 0;
+  border-right-width: 0;
+}
+
+/* When prev/next are hidden, restore the compact speak control edges. */
+
+.split-btn-group .split-btn-pause,
+.split-btn-group .split-btn-next {
+  border-right-width: 0;
+}
+
+.split-btn-group .split-btn-toggle {
+  border-radius: 0 4px 4px 0;
+  padding-inline: 0.2rem;
+  min-width: 1.35rem;
+}
+
+.mermaid-zoom-stage svg {
+  display: block;
+  max-width: none;
+  background: var(--mermaid-bg);
+}
+
+.split-btn-group .split-btn-toggle svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.dropdown-menu > div > button.is-selected {
+  background: var(--chrome-hover);
+}
+
+.dropdown-menu > div > button.is-selected .item-title::before {
+  content: "✓ ";
+}
+
+/* Desktop chevron menu keeps Present only; Edit/Slides stay on the split main button. */
+#view-mode-menu .view-mode-overflow-only {
+  display: none;
+}
+
+/* Each button carries all four arrows; exactly one is shown. The axis follows
+   the split (horizontal, or vertical below 800px) and a collapsed pane points
+   the way it reopens. Swapping glyphs rather than rotating one keeps every
+   arrow on the same baseline. */
+.collapse-btn .arrow {
+  display: none;
+}
+
+.collapse-btn .side-collapse,
+.collapse-btn[aria-pressed="true"] .side-expand {
+  display: inline;
+}
+
+.collapse-btn[aria-pressed="true"] .side-collapse {
+  display: none;
+}
+
+.select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--chrome-muted);
+}
+
+.select-caption {
+  white-space: nowrap;
+}
+
+.dropdown {
+  position: relative;
+  z-index: 110;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 1000;
+  min-width: 16rem;
+  max-width: min(22rem, 90vw);
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--chrome-surface);
+  /* biome-ignore lint/suspicious/noDuplicateProperties: solid fallback, then color-mix */
+  background: color-mix(in srgb, var(--chrome-surface) 88%, transparent);
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}

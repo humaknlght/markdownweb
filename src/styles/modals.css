@@ -1,0 +1,198 @@
+.external-modal {
+  width: min(24rem, calc(100% - 2.5rem));
+  margin: auto;
+  padding: 1.35rem 1.4rem 1.25rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 12px;
+  background: var(--chrome-surface);
+  color: var(--chrome-text);
+  box-shadow: var(--chrome-shadow, 0 16px 48px rgba(0, 0, 0, 0.28));
+}
+
+.external-modal::backdrop {
+  background: color-mix(in srgb, #080a0e 72%, transparent);
+}
+
+.external-modal-title {
+  margin: 0 0 0.55rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.external-modal-desc {
+  margin: 0 0 1.15rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--chrome-muted, var(--chrome-text));
+}
+
+.external-modal-actions {
+  display: flex;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.external-modal-reject,
+.external-modal-accept {
+  flex: 1;
+  justify-content: center;
+  min-height: 2.25rem;
+  font-weight: 600;
+}
+
+/* Beat generic/theme .btn rules so Accept stays inverted at rest and on hover.
+   Use --chrome-on-text (opaque), not --chrome-surface — Fancy/Zen surface is
+   translucent and made Generate/Open labels look like a blank white pill. */
+.external-modal .btn.external-modal-accept {
+  background: var(--chrome-text);
+  color: var(--chrome-on-text);
+  border-color: var(--chrome-text);
+  filter: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.external-modal .btn.external-modal-accept:hover,
+.external-modal .btn.external-modal-accept:focus-visible {
+  background: var(--chrome-text);
+  color: var(--chrome-on-text);
+  border-color: var(--chrome-text);
+  filter: brightness(1.08);
+}
+
+.external-preview-placeholder {
+  margin: 1.25rem 1rem;
+  color: var(--preview-muted);
+  font: var(--preview-size) / 1.5 var(--preview-font);
+}
+
+.ai-modal {
+  width: min(36rem, calc(100% - 2.5rem));
+  max-height: min(90vh, 40rem);
+  overflow: auto;
+}
+
+.ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0 0 0.85rem;
+}
+
+.ai-field-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--chrome-muted, var(--chrome-text));
+}
+
+.ai-optional {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.ai-field textarea {
+  width: 100%;
+  min-height: 3.5rem;
+  resize: vertical;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  background: var(--chrome-field, var(--chrome-bg, var(--chrome-surface)));
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.ai-field textarea::placeholder {
+  color: var(--chrome-muted);
+  opacity: 1;
+}
+
+.ai-field textarea:focus-visible {
+  outline: 2px solid var(--chrome-accent, var(--chrome-text));
+  outline-offset: 1px;
+}
+
+.ai-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.ai-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 8rem;
+  flex: 1;
+}
+
+.ai-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  min-height: 1.2em;
+  margin: 0 0 0.65rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--chrome-muted, var(--chrome-text));
+}
+
+.ai-status-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-spinner {
+  flex: 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-top: 0.15em;
+  border: 2px solid
+    color-mix(in srgb, var(--chrome-muted, var(--chrome-text)) 35%, transparent);
+  border-top-color: var(--chrome-accent, var(--chrome-text));
+  border-radius: 50%;
+  animation: ai-spin 0.7s linear infinite;
+}
+
+.ai-spinner[hidden] {
+  display: none;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-modal-actions .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ai-preview {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.8rem;
+  max-height: 12rem;
+  overflow: auto;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  background: var(--chrome-bg, var(--chrome-surface));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    0.875rem / 1.45
+    var(
+      --preview-font,
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Consolas,
+      monospace
+    );
+  color: var(--chrome-text);
+}

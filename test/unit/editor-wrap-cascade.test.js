@@ -1,20 +1,21 @@
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { flattenCssFileSync } from "../../scripts/css-entry.mjs";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
 
+function readMainCss() {
+  return flattenCssFileSync(path.join(root, "src/styles/styles.css"));
+}
+
 describe("styles.css cascade order", () => {
   it("keeps fancy .editor-wrap after .editor-pane > .editor-wrap", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const layout = css.indexOf(".editor-pane > .editor-wrap");
     const fancy = css.indexOf('html[data-theme="fancy"] .editor-wrap');
     assert.ok(layout >= 0, "layout selector missing");
@@ -30,10 +31,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps is-resizing #editor/.preview after base #editor and .preview", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const editor = css.indexOf(
       ".editor-highlight,\n#editor,\n#ai-proof-editor {",
     );
@@ -53,12 +51,9 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps toolbar-actions stacked collapse after base stacked collapse", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
-    const base = css.indexOf(
-      '.collapse-btn .stacked-collapse,\n  .collapse-btn[aria-pressed="true"] .stacked-expand',
+    const css = readMainCss();
+    const base = css.search(
+      /\.collapse-btn \.stacked-collapse,\s*\.collapse-btn\[aria-pressed="true"\] \.stacked-expand/,
     );
     const toolbar = css.indexOf(
       '.toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse',
@@ -72,10 +67,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps fancy .splitter after base .splitter", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(".splitter {\n  transition: visibility 0s;");
     const themed = css.indexOf(
       'html[data-theme="fancy"] .splitter {\n  background: rgba(255, 255, 255, 0.28);',
@@ -86,10 +78,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps salesforce .splitter after base .splitter", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(".splitter {\n  transition: visibility 0s;");
     const themed = css.indexOf('html[data-theme="salesforce"] .splitter {');
     assert.ok(base >= 0, "base .splitter missing");
@@ -102,10 +91,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps base .splitter before collapsed .splitter rules", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(".splitter {\n  transition: visibility 0s;");
     const collapsed = css.indexOf("html .panes.editor-collapsed .splitter");
     assert.ok(base >= 0, "base .splitter missing");
@@ -117,10 +103,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps salesforce splitter hover after base splitter hover", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(".splitter:hover,\n.splitter:focus-visible {");
     const themed = css.indexOf('html[data-theme="salesforce"] .splitter:hover');
     assert.ok(base >= 0, "base splitter hover missing");
@@ -136,10 +119,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps salesforce .preview pre code after .editor-highlight code", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(".editor-highlight code {");
     const themed = css.indexOf(
       'html[data-theme="salesforce"] .preview pre code',
@@ -157,10 +137,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps salesforce .editor-highlight tokens after base .editor-highlight", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(
       ".editor-highlight {\n  /* Not a scroll container:",
     );
@@ -180,10 +157,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps base .editor-highlight before data-line-wrap=off rules", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(
       ".editor-highlight {\n  /* Not a scroll container:",
     );
@@ -197,10 +171,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps fancy #editor::placeholder after base placeholder", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(
       "#editor::placeholder {\n  color: var(--chrome-muted);",
     );
@@ -214,10 +185,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps dedicated #editor before data-line-wrap=off rules", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const editor = css.indexOf("#editor {\n  z-index: 1;\n  resize: none;");
     const wrapOff = css.indexOf('html[data-line-wrap="off"] #editor');
     assert.ok(editor >= 0, "dedicated #editor missing");
@@ -229,10 +197,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("keeps fancy splitter hover after base splitter hover", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const base = css.indexOf(".splitter:hover,\n.splitter:focus-visible {");
     const themed = css.indexOf('html[data-theme="fancy"] .splitter:hover');
     assert.ok(base >= 0, "base splitter hover missing");
@@ -248,10 +213,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("zeros Salesforce preview-pane padding while compare is active", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     const salesforcePad = css.indexOf(
       'html[data-theme="salesforce"] .preview-pane {\n  padding: 1rem;',
     );
@@ -274,10 +236,7 @@ describe("styles.css cascade order", () => {
   });
 
   it("hides view chrome without !important (polyfill is the only styles.css !important)", async () => {
-    const css = await fs.readFile(
-      path.join(root, "src/styles/styles.css"),
-      "utf8",
-    );
+    const css = readMainCss();
     for (const re of [
       /html\[data-view="edit"\] \.reader-only,\s*html\[data-view="slides"\] \.reader-only\s*\{[^}]*display:\s*none;/s,
       /html\[data-view="reader"\] \.authoring-only,\s*html\[data-view="present"\] \.authoring-only\s*\{[^}]*display:\s*none;/s,
