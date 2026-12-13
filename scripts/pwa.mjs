@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectCssGraphSync } from "./css-entry.mjs";
 import { collectDevFirstPartyModuleUrls } from "./dev-module-graph.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -71,7 +72,9 @@ export const DEV_PRECACHE = [
   "./mermaid-sandbox/",
   "./mermaid-sandbox/index.html",
   "./privacy.html",
-  "./styles/styles.css",
+  ...collectCssGraphSync(path.join(srcDir, "styles", "styles.css")).map(
+    (abs) => `./${path.relative(srcDir, abs).split(path.sep).join("/")}`,
+  ),
   "./styles/print.css",
   "./styles/privacy.css",
   ...DEV_FIRST_PARTY_MODULES,
@@ -389,6 +392,7 @@ export function isMutableShellPath(pathname) {
   const file = pathname.endsWith("/")
     ? "index.html"
     : pathname.split("/").pop() || "";
+  if (isContentHashedPath(pathname)) return false;
   return (
     file === "index.html" ||
     file === "google-drive-config.json" ||
@@ -396,10 +400,7 @@ export function isMutableShellPath(pathname) {
     file === "manifest.webmanifest" ||
     file === "sw.js" ||
     file === "GUIDE.md" ||
-    file === "styles.css" ||
-    file === "print.css" ||
-    file === "privacy.css" ||
-    file === "zen.css"
+    file.endsWith(".css")
   );
 }
 
@@ -426,6 +427,7 @@ function isMutableShell(pathname) {
   const file = pathname.endsWith("/")
     ? "index.html"
     : pathname.split("/").pop() || "";
+  if (isContentHashedPath(pathname)) return false;
   return (
     file === "index.html" ||
     file === "google-drive-config.json" ||
@@ -433,10 +435,7 @@ function isMutableShell(pathname) {
     file === "manifest.webmanifest" ||
     file === "sw.js" ||
     file === "GUIDE.md" ||
-    file === "styles.css" ||
-    file === "print.css" ||
-    file === "privacy.css" ||
-    file === "zen.css"
+    file.endsWith(".css")
   );
 }
 

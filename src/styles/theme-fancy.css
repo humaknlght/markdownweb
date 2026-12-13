@@ -1,0 +1,243 @@
+html[data-theme="fancy"],
+html[data-theme="fancy"] body {
+  background-color: #062436;
+  background-image: url("../assets/fancy.avif");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+html[data-theme="fancy"] .toolbar {
+  margin: var(--fancy-margin) var(--fancy-margin) 0;
+  height: auto;
+  min-height: var(--toolbar-h);
+  border: 1px solid var(--fancy-glass-border);
+  border-radius: 14px;
+  background: var(--fancy-glass);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow: var(--chrome-shadow);
+}
+
+html[data-theme="fancy"] .site-intro {
+  margin: 0.45rem var(--fancy-margin) 0;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--fancy-glass-border);
+  border-radius: 12px;
+  background: var(--fancy-glass);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow: var(--chrome-shadow);
+  color: #f4f8fb;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="fancy"] .brand {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="fancy"] .brand:has(+ .current-file:not([hidden])) {
+  color: rgba(244, 248, 251, 0.72);
+  text-shadow: none;
+}
+
+html[data-theme="fancy"] .current-file-name {
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="fancy"] .current-file-source {
+  color: rgba(244, 248, 251, 0.85);
+}
+
+html[data-theme="fancy"] .btn,
+html[data-theme="fancy"] .select-label select {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.5);
+  color: var(--chrome-text);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html[data-theme="fancy"] .dropdown-menu {
+  background: rgba(6, 24, 36, 0.72);
+  border-color: rgba(255, 255, 255, 0.5);
+  color: var(--chrome-text);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="fancy"] .btn:hover,
+html[data-theme="fancy"] .select-label select:hover,
+html[data-theme="fancy"] .dropdown-menu > div > button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+html[data-theme="fancy"] #share-btn {
+  background: var(--chrome-focus);
+  border-color: var(--chrome-focus);
+  color: var(--chrome-on-focus);
+}
+
+html[data-theme="fancy"] #share-btn:hover {
+  background: color-mix(in srgb, var(--chrome-focus) 82%, white);
+  border-color: color-mix(in srgb, var(--chrome-focus) 82%, white);
+  color: var(--chrome-on-focus);
+}
+
+html[data-theme="fancy"] .panes {
+  --splitter-track: 10px;
+  margin: 0.7rem var(--fancy-margin) var(--fancy-margin);
+  min-height: 0;
+  column-gap: var(--fancy-margin);
+}
+
+html[data-theme="fancy"] .panes.editor-collapsed,
+html[data-theme="fancy"] .panes.preview-collapsed {
+  --splitter-track: 0px;
+  column-gap: 0;
+}
+
+html[data-theme="fancy"] .editor-pane,
+html[data-theme="fancy"] .preview-pane {
+  border: 1px solid var(--fancy-glass-border);
+  border-radius: 14px;
+  background: var(--fancy-glass);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: var(--chrome-shadow);
+}
+
+/* The textarea scrolls itself, so the pane only needs to clip to the radius. */
+html[data-theme="fancy"] .editor-pane {
+  overflow: hidden;
+}
+
+html[data-theme="fancy"] .preview-pane {
+  background: var(--fancy-glass);
+  overflow: auto;
+}
+
+html[data-theme="fancy"] .preview {
+  color: var(--preview-fg);
+}
+
+html[data-theme="fancy"] .preview h1::after,
+html[data-theme="fancy"] .preview h2::after {
+  border-bottom-color: rgba(255, 255, 255, 0.2);
+}
+
+html[data-theme="fancy"] .preview blockquote {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 0 10px 10px 0;
+  padding: 0.55rem 0.9rem;
+}
+
+html[data-theme="fancy"] .preview pre {
+  border-radius: 10px;
+}
+
+/* Let diagrams sit on the fancy preview glass — solid --mermaid-bg blocks look heavy. */
+html[data-theme="fancy"] .preview .mermaid,
+html[data-theme="fancy"] .preview .mermaid svg {
+  background: transparent;
+}
+
+html[data-theme="fancy"] .preview .line-num {
+  background: transparent;
+  border-right-color: rgba(255, 255, 255, 0.14);
+  color: rgba(244, 248, 251, 0.5);
+}
+
+html[data-theme="fancy"] .toast {
+  border: 1px solid var(--fancy-glass-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Files drawer uses --chrome-bg (transparent in fancy); frost it like the panes
+   so light tree text stays readable over the photo. */
+html[data-theme="fancy"] .files-drawer {
+  background: var(--fancy-glass);
+  box-shadow: var(--chrome-shadow);
+  border-right-color: transparent;
+}
+
+html[data-theme="fancy"] .files-drawer-header,
+html[data-theme="fancy"] .files-section,
+html[data-theme="fancy"] .outline-header {
+  border-bottom-color: var(--fancy-glass-border);
+}
+
+html[data-theme="fancy"] .files-drawer-actions .btn {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.5);
+  color: var(--chrome-text);
+}
+
+html[data-theme="fancy"] .files-drawer-actions .btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+html[data-theme="fancy"] .files-tree-row:hover,
+html[data-theme="fancy"] .files-tree-row:focus-visible,
+html[data-theme="fancy"] .files-tree-row.is-selected,
+html[data-theme="fancy"] .outline-row:hover,
+html[data-theme="fancy"] .outline-row:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+html[data-theme="fancy"] .files-tree-row.is-active-file,
+html[data-theme="fancy"] .outline-row.is-active {
+  color: #ffe08a;
+}
+
+/* Overflow panel needs denser glass than panes — light labels over the photo. */
+html[data-theme="fancy"] .toolbar-actions {
+  background: rgba(6, 24, 36, 0.94);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  border-color: var(--fancy-glass-border);
+}
+
+.toolbar-menu.is-open .toolbar-actions {
+  display: flex;
+}
+
+/* Fancy chrome-surface / --fancy-glass are too clear for dialog copy over
+   preview text — use the denser --chrome-modal fill (same idea as proof dock). */
+html[data-theme="fancy"] .external-modal {
+  background: var(--chrome-modal);
+  border-color: var(--fancy-glass-border);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+}
+
+/* Modeless proof dock has no ::backdrop — keep a touch more blur/density. */
+html[data-theme="fancy"] .external-modal.ai-proof-dock {
+  background: var(--chrome-modal);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+}
+
+/* Fancy .btn glass rules otherwise reintroduce blur on inverted Accept. */
+html[data-theme="fancy"] .external-modal .btn.external-modal-accept {
+  background: var(--chrome-text);
+  color: var(--chrome-on-text);
+  border-color: var(--chrome-text);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-theme="fancy"] .external-modal .btn.external-modal-accept:hover,
+html[data-theme="fancy"]
+  .external-modal
+  .btn.external-modal-accept:focus-visible {
+  background: #ffffff;
+  color: var(--chrome-on-text);
+  border-color: #ffffff;
+  filter: none;
+}

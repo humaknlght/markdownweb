@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { flattenCssFileSync } from "../../scripts/css-entry.mjs";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -12,7 +13,7 @@ const root = path.resolve(
 /** Main + lazy Zen theme CSS (zen tokens live in src/styles/zen.css). */
 async function readThemeCss() {
   const [styles, zen] = await Promise.all([
-    fs.readFile(path.join(root, "src/styles/styles.css"), "utf8"),
+    flattenCssFileSync(path.join(root, "src/styles/styles.css")),
     fs.readFile(path.join(root, "src/styles/zen.css"), "utf8"),
   ]);
   return `${styles}\n${zen}`;

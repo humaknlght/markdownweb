@@ -1,0 +1,170 @@
+.preview .hljs-comment,
+.preview .hljs-quote,
+.editor-highlight .hljs-comment,
+.editor-highlight .hljs-quote {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.preview .hljs-keyword,
+.preview .hljs-selector-tag,
+.preview .hljs-doctag,
+.editor-highlight .hljs-keyword,
+.editor-highlight .hljs-selector-tag,
+.editor-highlight .hljs-doctag {
+  color: var(--syntax-keyword);
+}
+
+.editor-highlight .md-data-uri {
+  display: inline;
+  padding: 0.05em 0.25em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--chrome-focus, #4c8bf5) 16%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.preview .hljs-string,
+.preview .hljs-regexp,
+.preview .hljs-addition,
+.preview .hljs-attribute,
+.editor-highlight .hljs-string,
+.editor-highlight .hljs-regexp,
+.editor-highlight .hljs-addition,
+.editor-highlight .hljs-attribute {
+  color: var(--syntax-string);
+}
+
+.preview .hljs-number,
+.preview .hljs-literal,
+.preview .hljs-variable,
+.preview .hljs-template-variable,
+.editor-highlight .hljs-number,
+.editor-highlight .hljs-literal,
+.editor-highlight .hljs-variable,
+.editor-highlight .hljs-template-variable {
+  color: var(--syntax-number);
+}
+
+.preview .hljs-built_in,
+.preview .hljs-builtin-name,
+.preview .hljs-symbol,
+.editor-highlight .hljs-built_in,
+.editor-highlight .hljs-builtin-name,
+.editor-highlight .hljs-symbol {
+  color: var(--syntax-built-in);
+}
+
+.preview .hljs-type,
+.preview .hljs-attr,
+.preview .hljs-selector-attr,
+.preview .hljs-selector-class,
+.preview .hljs-selector-id,
+.preview .hljs-name,
+.editor-highlight .hljs-attr,
+.editor-highlight .hljs-selector-attr,
+.editor-highlight .hljs-selector-class,
+.editor-highlight .hljs-selector-id,
+.editor-highlight .hljs-name {
+  color: var(--syntax-attr);
+}
+
+.preview .hljs-title,
+.preview .hljs-section,
+.editor-highlight .hljs-title,
+.editor-highlight .hljs-section,
+.preview .hljs-function .hljs-title,
+.editor-highlight .hljs-function .hljs-title {
+  color: var(--syntax-title);
+}
+
+.preview .hljs-class .hljs-title,
+.preview .hljs-title.class_,
+.editor-highlight .hljs-type,
+.editor-highlight .hljs-class .hljs-title,
+.editor-highlight .hljs-title.class_ {
+  color: var(--syntax-type);
+}
+
+.preview .hljs-meta,
+.preview .hljs-meta .hljs-keyword,
+.preview .hljs-meta .hljs-string,
+.editor-highlight .hljs-meta,
+.editor-highlight .hljs-meta .hljs-keyword,
+.editor-highlight .hljs-meta .hljs-string {
+  color: var(--syntax-meta);
+}
+
+.preview .hljs-deletion,
+.editor-highlight .hljs-deletion {
+  color: var(--syntax-deletion);
+}
+
+.preview .hljs-addition,
+.editor-highlight .hljs-addition {
+  color: var(--syntax-addition);
+}
+
+.preview .hljs-emphasis,
+.editor-highlight .hljs-emphasis {
+  font-style: italic;
+}
+
+.preview .hljs-strong,
+.editor-highlight .hljs-strong {
+  font-weight: 700;
+}
+
+.editor-highlight .hljs-section {
+  color: var(--syntax-title);
+  font-weight: 600;
+}
+
+.editor-highlight .hljs-strong {
+  color: var(--syntax-keyword);
+}
+
+.editor-highlight .hljs-emphasis {
+  color: var(--syntax-built-in);
+}
+
+.editor-highlight .hljs-bullet {
+  color: var(--syntax-literal);
+  font-weight: 700;
+}
+
+/* Front matter: keep keys/values visually distinct (hljs yaml is too flat). */
+.editor-highlight .md-frontmatter .hljs-attr {
+  color: var(--syntax-keyword);
+}
+
+.editor-highlight .md-frontmatter .hljs-punctuation {
+  color: var(--syntax-meta);
+}
+
+.editor-highlight .md-frontmatter .hljs-string {
+  color: var(--syntax-built-in);
+}
+
+.editor-highlight .md-frontmatter .hljs-number,
+.editor-highlight .md-frontmatter .hljs-literal {
+  color: var(--syntax-number);
+}
+
+.editor-highlight .md-frontmatter .hljs-bullet {
+  color: var(--syntax-keyword);
+  font-weight: 700;
+}
+
+.editor-highlight .hljs-code {
+  color: var(--syntax-string);
+}
+
+.editor-highlight .hljs-link,
+.editor-highlight .hljs-symbol {
+  color: var(--syntax-attr);
+}
+
+.editor-highlight .hljs-quote {
+  color: var(--syntax-comment);
+}

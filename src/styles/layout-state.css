@@ -1,0 +1,68 @@
+/* === Transient layout state (after theme/view for cascade order) === */
+
+/* Delay hiding until the track has finished shrinking, so the pane stays
+   visible during the collapse and reappears immediately when expanding. */
+/* Beat theme rules so both columns share a clip and the same origin.
+   Salesforce Cosmos pads .preview-pane (1rem) for the rendered preview card;
+   that padding must not inset the compare editor or wraps/baselines drift. */
+body[data-ai-proof-preview="1"] .preview-pane,
+html[data-theme="fancy"] body[data-ai-proof-preview="1"] .preview-pane,
+html[data-theme="salesforce"] body[data-ai-proof-preview="1"] .preview-pane {
+  overflow: hidden;
+  padding: 0;
+  background: var(--editor-bg);
+}
+
+body[data-ai-proof-preview="1"] .preview-pane > #preview-frame {
+  display: none;
+}
+
+html .panes.editor-collapsed .editor-pane,
+html .panes.editor-collapsed .splitter,
+html .panes.preview-collapsed .preview-pane,
+html .panes.preview-collapsed .splitter {
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+  transition-delay: var(--collapse-duration);
+}
+
+html .panes.is-resizing .splitter {
+  background: var(--chrome-focus);
+  outline: none;
+}
+
+html[data-theme="salesforce"] .splitter:hover,
+html[data-theme="salesforce"] .splitter:focus-visible,
+html[data-theme="salesforce"] .panes.is-resizing .splitter {
+  background: #0176d3;
+}
+
+html[data-theme="fancy"] .splitter:hover,
+html[data-theme="fancy"] .splitter:focus-visible,
+html[data-theme="fancy"] .panes.is-resizing .splitter {
+  background: var(--chrome-focus);
+}
+
+html .panes.is-resizing #editor,
+html .panes.is-resizing .preview {
+  pointer-events: none;
+}
+
+/* Boot collapsed panes (after theme/view) */
+html[data-boot-editor-collapsed="1"] .panes {
+  --editor-track: 0%;
+  --preview-track: 100%;
+  --splitter-track: 0px;
+}
+
+html[data-boot-preview-collapsed="1"] .panes {
+  --editor-track: 100%;
+  --preview-track: 0%;
+  --splitter-track: 0px;
+}
+
+html[data-boot-editor-collapsed="1"][data-boot-preview-collapsed="1"] .panes {
+  --editor-track: 0%;
+  --preview-track: 0%;
+}

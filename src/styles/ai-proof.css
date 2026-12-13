@@ -1,0 +1,220 @@
+/* Compact modeless dock — corrected Markdown is reviewed in a second editor. */
+.ai-modal.ai-proof-dock {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: none;
+  margin: 0;
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 40;
+  box-shadow: var(--chrome-shadow, 0 16px 48px rgba(0, 0, 0, 0.28));
+}
+
+.ai-modal.ai-proof-dock .external-modal-desc {
+  margin-bottom: 0.65rem;
+}
+
+/* Keep pane content clear of the fixed proofread dock. */
+
+.ai-proof-editor-wrap {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+.ai-diff-preview-titlebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  /* Match #format-bar height so left/right editor lines share a baseline. */
+  height: var(--ai-diff-titlebar-height, 2.75rem);
+  min-height: 0;
+  padding: 0 0.55rem 0 0.75rem;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+  box-sizing: border-box;
+}
+
+.ai-diff-preview-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.ai-diff-preview-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--chrome-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ai-diff-preview-subtitle {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--chrome-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-diff-preview-close {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+  box-shadow: var(--chrome-shadow, 0 4px 16px rgba(0, 0, 0, 0.18));
+}
+
+/* Leave room for the compare / writing-tools titlebar. */
+body[data-diff-titlebar="1"] #ai-proof-editor,
+body[data-diff-titlebar="1"] #ai-proof-highlight {
+  top: var(--ai-diff-titlebar-height, 2.75rem);
+}
+
+.preview-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  /* Height is set from content so #preview-pane remains the scroll container. */
+  height: var(--preview-frame-height, 1px);
+  vertical-align: top;
+}
+
+/* Helper iframes — static layout (no element.style; CSP style-src 'self'). */
+.visually-hidden-frame {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  overflow: hidden;
+}
+
+.mermaid-measure-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.print-export-frame {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.line-mirror {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  height: auto;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  top: 0;
+  left: -99999px;
+  z-index: -1;
+}
+
+body[data-ai-proof-preview="1"] .ai-proof-editor-wrap {
+  display: block;
+}
+
+/* Match left/right wrap columns during compare / proofread preview. */
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor,
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #ai-proof-editor {
+  width: min(100%, var(--compare-wrap-width));
+  max-width: 100%;
+  left: 0;
+  right: auto;
+  bottom: 0;
+  /* Same gutter on both columns so clientWidths stay equal across themes. */
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor,
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor-highlight {
+  top: 0;
+}
+
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor-highlight,
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #ai-proof-highlight {
+  /* Width is set from JS to the textarea clientWidth (scrollbar gutter excluded).
+     Do not set width here — it fights that rule and desyncs selection/wrap. */
+  max-width: 100%;
+  left: 0;
+  right: auto;
+}
+
+#ai-proof-editor {
+  z-index: 1;
+  resize: none;
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  overflow: auto;
+  cursor: default;
+}
+
+#ai-proof-editor::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--chrome-focus) 35%, transparent);
+}
+
+.ai-diff {
+  background: color-mix(in srgb, #3fb950 38%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  /* No horizontal padding — it changes measure width and desyncs wrap vs the left editor. */
+  padding: 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+html[data-theme="github-light"] .ai-diff,
+html[data-theme="sepia"] .ai-diff {
+  background: color-mix(in srgb, #1a7f37 28%, transparent);
+}
+
+.ai-modal-actions {
+  flex-wrap: wrap;
+}
+
+.ai-modal-actions .btn[hidden] {
+  display: none;
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+body:has(#ai-proofread-dialog[open]) .workspace {
+  padding-bottom: var(--ai-proof-dock-clearance, 12rem);
+}

@@ -1,0 +1,103 @@
+html .toolbar-actions .split-btn-group .btn,
+html .toolbar-actions .split-btn-group .split-btn-prev,
+html .toolbar-actions .split-btn-group .split-btn-main,
+html .toolbar-actions .split-btn-group .split-btn-pause,
+html .toolbar-actions .split-btn-group .split-btn-next,
+html .toolbar-actions .split-btn-group .split-btn-toggle,
+html[data-theme="salesforce"] .toolbar-actions .split-btn-group .btn,
+html[data-theme="salesforce"] .toolbar-actions .split-btn-group .split-btn-prev,
+html[data-theme="salesforce"] .toolbar-actions .split-btn-group .split-btn-main,
+html[data-theme="salesforce"]
+  .toolbar-actions
+  .split-btn-group
+  .split-btn-toggle {
+  flex: none;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.toolbar-actions .split-btn-group .split-btn-toggle svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.toolbar-actions .select-label select {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar-actions .select-label select,
+html[data-theme="fancy"] .toolbar-actions .select-label select,
+html[data-theme="salesforce"] .toolbar-actions .select-label select {
+  flex: 1;
+  min-width: 0;
+  margin-left: auto;
+  max-width: 58%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: right;
+  text-align-last: right;
+}
+
+/* Restore select captions. Collapse rows use the button title instead. */
+.toolbar-actions .select-caption {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip: unset;
+  clip-path: none;
+  white-space: nowrap;
+}
+
+.toolbar-actions .collapse-btn .btn-label {
+  display: none;
+}
+
+.toolbar-actions .dropdown-menu,
+html[data-theme="fancy"] .toolbar-actions .dropdown-menu,
+html[data-theme="salesforce"] .toolbar-actions .dropdown-menu {
+  position: static;
+  z-index: 1001;
+  min-width: 0;
+  max-width: none;
+  width: auto;
+  margin: 0 0 0.15rem 1.75rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.collapse-btn .side-collapse,
+.collapse-btn[aria-pressed="true"] .side-expand {
+  display: none;
+}
+
+.collapse-btn .stacked-collapse,
+.collapse-btn[aria-pressed="true"] .stacked-expand {
+  display: inline;
+}
+
+.collapse-btn[aria-pressed="true"] .stacked-collapse {
+  display: none;
+}
+
+/* Size only the visible glyph. Matching .stacked-collapse unconditionally would
+     tie specificity with the pressed hide rule above and re-show both arrows. */
+.toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse,
+.toolbar-actions .collapse-btn[aria-pressed="true"] .stacked-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  flex-shrink: 0;
+}

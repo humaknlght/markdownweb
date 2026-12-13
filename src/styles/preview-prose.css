@@ -1,0 +1,112 @@
+.preview h1 {
+  font-size: 1.85em;
+}
+
+.preview h2 {
+  font-size: 1.45em;
+}
+
+/* Full-width rule on a wrapped flex line so padding does not offset the toggle. */
+.preview h1::after,
+.preview h2::after {
+  content: "";
+  flex: 0 0 100%;
+  border-bottom: 1px solid var(--preview-rule);
+}
+
+.preview h1::after {
+  margin-top: 0.3em;
+}
+
+.preview h2::after {
+  margin-top: 0.25em;
+}
+
+.preview h3 {
+  font-size: 1.2em;
+}
+
+.preview p,
+.preview ul,
+.preview ol,
+.preview dl,
+.preview blockquote,
+.preview pre,
+.preview table {
+  margin: 0 0 1em;
+}
+
+.preview a {
+  color: var(--preview-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.preview a:hover {
+  color: var(--preview-link-hover);
+}
+
+.preview code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: var(--preview-code-bg);
+  padding: 0.15em 0.35em;
+  border-radius: 3px;
+}
+
+.preview pre {
+  background: var(--preview-pre-bg);
+  border: 1px solid var(--preview-pre-border);
+  border-radius: 6px;
+  padding: 0.85rem 0;
+  overflow: auto;
+}
+
+.preview pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 0.85em;
+  line-height: 1.5;
+  color: inherit;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  min-width: 100%;
+}
+
+html[data-line-wrap="off"] .preview pre code {
+  grid-template-columns: max-content minmax(min-content, 1fr);
+}
+
+.preview .code-line {
+  display: contents;
+}
+
+.preview .line-num {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 0 1rem 0 0.75rem;
+  border-right: 1px solid var(--preview-pre-border);
+  color: var(--syntax-comment);
+  text-align: right;
+  white-space: nowrap;
+  user-select: none;
+  background: var(--preview-pre-bg);
+}
+
+.preview .line-src {
+  min-width: 0;
+  min-height: 1.5em;
+  padding: 0 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html[data-line-wrap="off"] .preview .line-src {
+  min-width: min-content;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}

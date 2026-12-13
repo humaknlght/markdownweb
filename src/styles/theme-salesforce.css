@@ -1,0 +1,130 @@
+/* View modes: edit (default), reader, present, slides */
+/* === Theme component overrides (after base UI for cascade order) === */
+
+html[data-theme="salesforce"] .brand {
+  color: #0170c8;
+}
+
+html[data-theme="salesforce"] .brand:has(+ .current-file:not([hidden])) {
+  color: var(--chrome-muted);
+}
+
+html[data-theme="salesforce"] .current-file-name {
+  color: #0170c8;
+}
+
+html[data-theme="salesforce"] .current-file-source {
+  color: #0170c8;
+}
+
+html[data-theme="salesforce"] .btn,
+html[data-theme="salesforce"] .select-label select,
+html[data-theme="salesforce"] .dropdown-menu {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 2px rgba(8, 7, 7, 0.06);
+}
+
+html[data-theme="salesforce"] .split-btn-group .btn {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-theme="salesforce"] .split-btn-group .split-btn-prev {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  box-shadow: 0 1px 2px rgba(8, 7, 7, 0.06);
+}
+
+html[data-theme="salesforce"] .split-btn-group .split-btn-main {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.split-btn-group .split-btn-prev[hidden] + .split-btn-main {
+  border-radius: 4px 0 0 4px;
+}
+
+html[data-theme="salesforce"]
+  .split-btn-group
+  .split-btn-prev[hidden]
+  + .split-btn-main,
+html[data-theme="salesforce"]
+  .format-bar
+  .split-btn-group
+  > .split-btn-main:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  box-shadow: 0 1px 2px rgba(8, 7, 7, 0.06);
+}
+
+html[data-theme="salesforce"] .split-btn-group .split-btn-toggle {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  box-shadow: 0 1px 2px rgba(8, 7, 7, 0.06);
+}
+
+html[data-theme="salesforce"] .btn:hover,
+html[data-theme="salesforce"] .select-label select:hover {
+  border-color: #0176d3;
+}
+
+html[data-theme="salesforce"] #share-btn {
+  background: var(--chrome-focus);
+  border-color: var(--chrome-focus);
+  color: var(--chrome-on-focus);
+}
+
+html[data-theme="salesforce"] #share-btn:hover {
+  background: color-mix(in srgb, var(--chrome-focus) 82%, white);
+  border-color: color-mix(in srgb, var(--chrome-focus) 82%, white);
+  color: var(--chrome-on-focus);
+}
+
+html[data-theme="salesforce"] .preview-pane {
+  padding: 1rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+html[data-theme="salesforce"] .preview {
+  background: #ffffff;
+  border-radius: var(--radius-md);
+  margin: 0 auto;
+  padding: 1.5rem 1.75rem 2.5rem;
+  box-shadow: var(--chrome-shadow);
+  max-width: 52rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+html[data-theme="salesforce"] .preview[data-width="full"] {
+  max-width: none;
+}
+
+html[data-theme="salesforce"] .preview h1::after,
+html[data-theme="salesforce"] .preview h2::after {
+  border-bottom-color: #90d0fe;
+}
+
+html[data-theme="salesforce"] .preview blockquote {
+  background: #eaf5fe;
+  border-left-width: 4px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 0.65rem 1rem;
+  color: #032d60;
+}
+
+html[data-theme="salesforce"] .preview pre {
+  border-radius: var(--radius-md);
+  color: #eaf5fe;
+}
+
+html[data-theme="salesforce"] .preview code:not(pre code) {
+  color: #014486;
+  border-radius: 0.5rem;
+}
+
+html[data-theme="salesforce"] .preview a {
+  font-weight: 600;
+}
+
+html[data-theme="salesforce"] .toast {
+  border-radius: var(--radius-sm);
+}

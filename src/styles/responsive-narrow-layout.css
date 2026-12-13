@@ -1,0 +1,107 @@
+.panes {
+  --splitter-track: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, var(--editor-track)) var(--splitter-track) minmax(
+      0,
+      var(--preview-track)
+    );
+  /* Keep full viewport width; the drawer pushes this off-screen instead of shrinking it. */
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+}
+
+.workspace {
+  overflow-x: hidden;
+}
+
+/* Hit-tested descendants (textarea/preview) need this too — touch-action
+     is not inherited, and without it the browser steals the gesture to scroll. */
+body.files-drawer-open .panes,
+body.files-drawer-open .panes * {
+  touch-action: pan-y;
+}
+
+body.files-drawer-dragging .panes,
+body.files-drawer-dragging .panes * {
+  touch-action: none;
+  user-select: none;
+}
+
+/* Parent `.panes *` cannot style inside the sandboxed preview document.
+     Classes are mirrored onto html.md-preview-frame by JS (CSS only — no
+     sandbox/CSP change). */
+html.md-preview-frame.files-drawer-open,
+html.md-preview-frame.files-drawer-open * {
+  touch-action: pan-y;
+}
+
+html.md-preview-frame.files-drawer-dragging,
+html.md-preview-frame.files-drawer-dragging * {
+  touch-action: none;
+  user-select: none;
+}
+
+.files-drawer {
+  position: relative;
+  inset: auto;
+  z-index: 40;
+  width: 0;
+  max-width: none;
+  transform: none;
+  box-shadow: none;
+  border-right-color: transparent;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    width var(--files-drawer-duration) ease,
+    border-color var(--files-drawer-duration) ease,
+    visibility 0s linear var(--files-drawer-duration);
+}
+
+body.files-drawer-open .files-drawer {
+  width: min(var(--files-drawer-w), 86vw);
+  max-width: 20rem;
+  transform: none;
+  border-right-color: var(--chrome-border);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    width var(--files-drawer-duration) ease,
+    border-color var(--files-drawer-duration) ease,
+    visibility 0s linear 0s;
+}
+
+body.files-drawer-dragging .files-drawer {
+  transition: none;
+}
+
+.files-drawer-header,
+.files-drawer-body,
+.files-drawer-section,
+.outline-header,
+.outline-body {
+  min-width: min(var(--files-drawer-w), 86vw);
+  max-width: 20rem;
+  width: min(var(--files-drawer-w), 86vw);
+  box-sizing: border-box;
+}
+
+/* Push layout — no dimmed overlay on top of the editor. */
+.files-backdrop {
+  display: none;
+}
+
+.splitter {
+  cursor: row-resize;
+  min-height: 10px;
+}
+
+.panes.is-resizing {
+  cursor: row-resize;
+}
+
+.editor-pane {
+  border-right: 0;
+  border-bottom: 0;
+}

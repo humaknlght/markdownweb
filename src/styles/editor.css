@@ -1,0 +1,90 @@
+.editor-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--editor-bg);
+}
+
+.editor-pane > .editor-wrap {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+/* After layout rule so fancy does not precede a weaker overlapping selector. */
+html[data-theme="fancy"] .editor-wrap {
+  background: transparent;
+}
+
+.editor-highlight,
+#editor,
+#ai-proof-editor {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  padding: 1rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.editor-highlight {
+  /* Not a scroll container: browser Find must not scroll this layer independently
+     of the textarea (that caused a jump-to-top on the next manual scroll). */
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  color: var(--editor-text);
+  background: transparent;
+  /* Padding lives on `code` so absolute positioning does not eat the inset. */
+  padding: 0;
+}
+
+#editor {
+  z-index: 1;
+  resize: none;
+  color: transparent;
+  caret-color: var(--editor-text);
+  background: transparent;
+  overflow: auto;
+}
+
+#editor::placeholder {
+  color: var(--chrome-muted);
+}
+
+#editor::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--chrome-focus) 35%, transparent);
+}
+
+html[data-line-wrap="off"] .editor-highlight,
+html[data-line-wrap="off"] #editor,
+html[data-line-wrap="off"] #ai-proof-editor {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-wrap: normal;
+}
+
+.editor-highlight code {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: block;
+  font: inherit;
+  color: inherit;
+  background: none;
+  padding: 1rem 1.1rem;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-wrap: inherit;
+  tab-size: inherit;
+  will-change: transform;
+}

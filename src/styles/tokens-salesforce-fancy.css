@@ -1,0 +1,196 @@
+html[data-theme="salesforce"] {
+  --chrome-bg: #eaf5fe;
+  --chrome-surface: #ffffff;
+  --chrome-border: #0176d3;
+  --chrome-text: #032d60;
+  --chrome-muted: #5c5c5c;
+  --chrome-hover: #d8edff;
+  --chrome-focus: #0159e4;
+  --chrome-pressed-border: #014486;
+  --chrome-on-focus: #ffffff;
+  --chrome-on-text: #ffffff;
+  --chrome-danger: #ba0517;
+  --chrome-shadow:
+    0 2px 8px rgba(8, 7, 7, 0.08), 0 8px 24px rgba(1, 118, 211, 0.12);
+  --editor-bg: #ffffff;
+  --editor-text: #080707;
+  --preview-bg: #f4f4f4;
+  --preview-fg: #080707;
+  --preview-muted: #5c5c5c;
+  --preview-link: #0170c8;
+  --preview-link-hover: #0b5cab;
+  --preview-rule: #c9c7c5;
+  --preview-code-bg: #eaf5fe;
+  --preview-pre-bg: #032d60;
+  --preview-pre-border: #014486;
+  --preview-quote: #1a8ff2;
+  --preview-font:
+    "Salesforce Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --preview-size: 1rem;
+  --heading-color: #032d60;
+  --alert-warning: #966400;
+  --toast-bg: #0176d3;
+  --toast-fg: #ffffff;
+  --color-scheme: light;
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --syntax-comment: #90d0fe;
+  --syntax-keyword: #ff9e9e;
+  --syntax-string: #7fd1a0;
+  --syntax-number: #90d0fe;
+  --syntax-literal: #90d0fe;
+  --syntax-built-in: #ffb75d;
+  --syntax-type: #d8b4fe;
+  --syntax-attr: #9cdcfe;
+  --syntax-title: #5ce1ff;
+  --syntax-meta: #a0cfff;
+  --syntax-deletion: #ff8a8a;
+  --syntax-addition: #7fd1a0;
+  --mermaid-bg: #ffffff;
+  --mermaid-fg: #032d60;
+  --mermaid-node-bg: #eaf5fe;
+  --mermaid-node-border: #0176d3;
+  --mermaid-cluster-bg: #d8edff;
+  --mermaid-cluster-border: #014486;
+  --mermaid-line: #032d60;
+  --mermaid-label-bg: #e5e5e5;
+  --mermaid-note-bg: #fff5ad;
+  --mermaid-note-fg: #032d60;
+  --mermaid-series-1: var(--mermaid-node-bg);
+  --mermaid-series-2: var(--mermaid-cluster-bg);
+  --mermaid-series-3: var(--mermaid-label-bg);
+  --mermaid-series-4: var(--mermaid-node-bg);
+  --mermaid-series-fg: var(--mermaid-fg);
+  --mermaid-active-on-node-fg: #ffffff;
+  --mermaid-active-on-cluster-fg: #ffffff;
+  --mermaid-active-on-line-fg: #ffffff;
+  --mermaid-exclude: #eeeeee;
+  --mermaid-gantt-0: #8ec5f0;
+  --mermaid-gantt-1: #f0c878;
+  --mermaid-gantt-2: #b898e8;
+  --mermaid-gantt-3: #78d0a8;
+  --mermaid-gantt-section-opacity: 0.4;
+  --install-fill: var(--chrome-focus);
+  --install-fill-hover: color-mix(in srgb, var(--chrome-focus) 82%, white);
+  --install-fg: var(--chrome-on-focus);
+  --install-grad-a: #ffffff;
+  --install-grad-b: #00c2a8;
+}
+
+html[data-theme="fancy"] {
+  --chrome-bg: transparent;
+  --chrome-surface: rgba(255, 255, 255, 0.14);
+  --chrome-border: rgba(255, 255, 255, 0.5);
+  --chrome-text: #f4f8fb;
+  --chrome-muted: #b7c9d4;
+  --chrome-hover: rgba(255, 255, 255, 0.22);
+  /* Slightly lighter than #f1b965 so focus text stays ≥4.5:1 on --chrome-hover. */
+  --chrome-focus: #f5c882;
+  --chrome-pressed-border: #f1b965;
+  --chrome-on-focus: #1a1208;
+  /* Opaque ink for inverted chrome (Accept/Generate) — not translucent --chrome-surface. */
+  --chrome-on-text: #062436;
+  --chrome-danger: #f85149;
+  /* Dense enough that dialog copy stays readable over preview text. */
+  --chrome-modal: rgba(8, 28, 42, 0.88);
+  --chrome-field: rgba(0, 0, 0, 0.35);
+  --chrome-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  --editor-bg: transparent;
+  --editor-text: #f4f8fb;
+  --preview-bg: rgba(8, 28, 42, 0.42);
+  --preview-fg: #f4f8fb;
+  --preview-muted: #b7c9d4;
+  --preview-link: #7ed0ff;
+  --preview-link-hover: #f1b965;
+  --preview-rule: rgba(255, 255, 255, 0.22);
+  --preview-code-bg: rgba(0, 0, 0, 0.28);
+  --preview-pre-bg: rgba(0, 12, 24, 0.55);
+  --preview-pre-border: rgba(255, 255, 255, 0.18);
+  --preview-quote: #f1b965;
+  --preview-font: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+  --preview-size: 1rem;
+  --heading-color: #ffffff;
+  --alert-note: #7ed0ff;
+  --alert-tip: #9de0b0;
+  --alert-important: #d2b8ff;
+  --alert-warning: #f1b965;
+  --alert-caution: #ff9eb5;
+  --toast-bg: rgba(8, 28, 40, 0.75);
+  --toast-fg: #f4f8fb;
+  --color-scheme: dark;
+  --fancy-glass: rgba(8, 28, 42, 0.42);
+  --fancy-glass-border: rgba(255, 255, 255, 0.45);
+  --fancy-margin: 0.85rem;
+  --syntax-comment: #8fb3c4;
+  --syntax-keyword: #ff9eb5;
+  --syntax-string: #9de0b0;
+  --syntax-number: #f0b45a;
+  --syntax-literal: #7ed0ff;
+  --syntax-built-in: #ffc98a;
+  --syntax-type: #d2b8ff;
+  --syntax-attr: #7ed0ff;
+  --syntax-title: #ffe08a;
+  --syntax-meta: #8fb3c4;
+  --syntax-deletion: #ff8a8a;
+  --syntax-addition: #9de0b0;
+  --mermaid-bg: #062436;
+  --mermaid-fg: #f4f8fb;
+  --mermaid-node-bg: #156a8c;
+  --mermaid-node-border: #7ed0ff;
+  --mermaid-cluster-bg: #5a3d8a;
+  --mermaid-cluster-border: #7ed0ff;
+  --mermaid-line: #b7c9d4;
+  --mermaid-label-bg: #2a6b5a;
+  --mermaid-note-bg: #14384c;
+  --mermaid-note-fg: #f4f8fb;
+  /* Mid-pop categorical fills (pie/quadrant/journey/gantt); dark ink for AA. */
+  --mermaid-series-1: #1588a8;
+  --mermaid-series-2: #9a6fe0;
+  --mermaid-series-3: #d45080;
+  --mermaid-series-4: #d4a040;
+  --mermaid-series-fg: #1a1208;
+  --mermaid-active-on-node-fg: #1a1208;
+  --mermaid-active-on-cluster-fg: #1a1208;
+  --mermaid-active-on-line-fg: #1a1208;
+  --mermaid-exclude: #0c2838;
+  --mermaid-gantt-0: var(--mermaid-series-1);
+  --mermaid-gantt-1: var(--mermaid-series-2);
+  --mermaid-gantt-2: var(--mermaid-series-3);
+  --mermaid-gantt-3: var(--mermaid-series-4);
+  --mermaid-gantt-section-opacity: 0.22;
+  --install-fill: var(--chrome-focus);
+  --install-fill-hover: color-mix(in srgb, var(--chrome-focus) 82%, white);
+  --install-fg: var(--chrome-on-focus);
+  --install-grad-a: #7ed0ff;
+  --install-grad-b: #ff6b9d;
+}
+
+@media (max-width: 800px) {
+  html[data-theme="fancy"] .panes {
+    column-gap: 0;
+    row-gap: var(--fancy-margin);
+    /* Narrow layout sets panes to 100% width for the files drawer slide;
+       subtract side margins so the right inset is not clipped. */
+    flex: 0 0 calc(100% - 2 * var(--fancy-margin));
+    width: calc(100% - 2 * var(--fancy-margin));
+    min-width: calc(100% - 2 * var(--fancy-margin));
+  }
+
+  html[data-theme="fancy"] .panes.editor-collapsed,
+  html[data-theme="fancy"] .panes.preview-collapsed {
+    row-gap: 0;
+  }
+
+  html[data-theme="fancy"] .splitter {
+    margin-block: 0;
+    margin-inline: 0.35rem;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="fancy"] .toolbar-actions {
+    background: #062436;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

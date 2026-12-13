@@ -1,0 +1,211 @@
+.preview blockquote {
+  margin-left: 0;
+  padding: 0.15em 0 0.15em 1em;
+  border-left: 3px solid var(--preview-quote);
+  color: var(--preview-muted);
+}
+
+/* marked wraps quote body in <p>/<ul>/… which keep margin-bottom: 1em;
+   trim ends so padding reads even (same pattern as .markdown-alert). */
+.preview blockquote > :first-child {
+  margin-top: 0;
+}
+
+.preview blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.preview dl {
+  padding: 0;
+}
+
+.preview dt {
+  font-weight: 600;
+  margin-top: 0.75em;
+}
+
+.preview dt:first-child {
+  margin-top: 0;
+}
+
+.preview dd {
+  margin: 0.25em 0 0.5em 1.25em;
+}
+
+.preview dd > :first-child {
+  margin-top: 0;
+}
+
+.preview dd > :last-child {
+  margin-bottom: 0;
+}
+
+.preview .markdown-alert {
+  margin: 1em 0;
+  padding: 0.5em 1em;
+  color: inherit;
+  border-left: 0.25em solid var(--preview-quote);
+}
+
+.preview .markdown-alert > :first-child {
+  margin-top: 0;
+}
+
+.preview .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+.preview .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.25em;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.preview .markdown-alert-title .octicon {
+  margin-right: 0.5rem;
+  fill: currentColor;
+  overflow: visible;
+  vertical-align: text-bottom;
+}
+
+.preview .markdown-alert-note {
+  border-left-color: var(--alert-note);
+}
+
+.preview .markdown-alert-note .markdown-alert-title {
+  color: var(--alert-note);
+}
+
+.preview .markdown-alert-tip {
+  border-left-color: var(--alert-tip);
+}
+
+.preview .markdown-alert-tip .markdown-alert-title {
+  color: var(--alert-tip);
+}
+
+.preview .markdown-alert-important {
+  border-left-color: var(--alert-important);
+}
+
+.preview .markdown-alert-important .markdown-alert-title {
+  color: var(--alert-important);
+}
+
+.preview .markdown-alert-warning {
+  border-left-color: var(--alert-warning);
+}
+
+.preview .markdown-alert-warning .markdown-alert-title {
+  color: var(--alert-warning);
+}
+
+.preview .markdown-alert-caution {
+  border-left-color: var(--alert-caution);
+}
+
+.preview .markdown-alert-caution .markdown-alert-title {
+  color: var(--alert-caution);
+}
+
+.preview hr {
+  border: 0;
+  border-top: 1px solid var(--preview-rule);
+  margin: 1.5em 0;
+}
+
+.preview table {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  overflow: auto;
+}
+
+.preview th,
+.preview td {
+  border: 1px solid var(--preview-rule);
+  padding: 0.4em 0.7em;
+}
+
+.preview th {
+  background: var(--preview-code-bg);
+  font-weight: 600;
+}
+
+.preview table.markdown-frontmatter {
+  display: table;
+  width: 100%;
+  margin: 0 0 1.25em;
+  border-collapse: collapse;
+  font-size: 0.9em;
+  overflow: visible;
+}
+
+.preview .markdown-frontmatter th,
+.preview .markdown-frontmatter td {
+  border: 1px solid var(--preview-rule);
+  padding: 0.35em 0.65em;
+  vertical-align: top;
+  text-align: left;
+}
+
+.preview .markdown-frontmatter th {
+  width: 1%;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--preview-muted);
+  background: var(--preview-code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.preview .markdown-frontmatter td {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  word-break: break-word;
+}
+
+.preview .markdown-frontmatter-nested {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow: visible;
+}
+
+/* Beat theme rules that style `.preview pre` as light-on-dark code blocks
+   (Salesforce Cosmos), so nested FM values stay readable in the table. */
+html[data-theme] .preview pre.markdown-frontmatter-nested,
+.preview .markdown-frontmatter-error pre {
+  color: var(--preview-fg);
+  background: transparent;
+}
+
+html[data-theme] .preview .markdown-frontmatter-error {
+  margin: 0 0 1.25em;
+  padding: 0.65em 0.85em;
+  border: 1px solid var(--preview-rule);
+  border-radius: 6px;
+  background: var(--preview-code-bg);
+}
+
+.preview .markdown-frontmatter-error-label {
+  margin: 0 0 0.5em;
+  font-weight: 600;
+  color: var(--alert-warning, var(--preview-muted));
+}
+
+.preview .markdown-frontmatter-error pre {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+}

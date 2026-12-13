@@ -1,0 +1,241 @@
+.toolbar {
+  height: var(--toolbar-h);
+  min-height: var(--toolbar-h);
+  padding: 0 0.75rem;
+  flex-wrap: nowrap;
+}
+
+/* Same panel as desktop; taller on phones so the relocated bar fits. */
+.toolbar-actions {
+  min-width: min(18rem, calc(100vw - 1.5rem));
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - var(--toolbar-h) - 12px);
+  /* biome-ignore lint/suspicious/noDuplicateProperties: vh fallback, then dvh + safe-area */
+  max-height: calc(
+    100dvh -
+    var(--toolbar-h) -
+    12px -
+    env(safe-area-inset-bottom, 0px)
+  );
+  gap: 0.1rem;
+  padding: 0.35rem;
+}
+
+.toolbar-actions > *,
+.toolbar-cluster {
+  flex-shrink: 0;
+}
+
+.toolbar-actions .toolbar-bar {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 0.1rem;
+}
+
+.toolbar-cluster {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 0.1rem;
+}
+
+.toolbar-actions .toolbar-cluster + .toolbar-cluster {
+  margin-top: 0.2rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--chrome-border);
+}
+
+.toolbar-more-sep {
+  margin: 0.25rem 0.7rem;
+}
+
+.toolbar-actions .toolbar-bar + .toolbar-more-sep,
+.toolbar-actions .btn-text {
+  display: none;
+}
+
+.toolbar-actions .btn,
+.toolbar-actions .select-label,
+.toolbar-actions .dropdown {
+  width: 100%;
+}
+
+.toolbar-actions .btn[aria-pressed="true"],
+html[data-theme="fancy"] .toolbar-actions .btn[aria-pressed="true"],
+html[data-theme="salesforce"] .toolbar-actions .btn[aria-pressed="true"] {
+  background: var(--chrome-hover);
+  border: 0;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.toolbar-actions #sync-scroll-btn[aria-pressed="true"],
+.toolbar-actions #line-wrap-btn[aria-pressed="true"],
+html[data-theme="fancy"] .toolbar-actions #sync-scroll-btn[aria-pressed="true"],
+html[data-theme="fancy"] .toolbar-actions #line-wrap-btn[aria-pressed="true"],
+html[data-theme="salesforce"]
+  .toolbar-actions
+  #sync-scroll-btn[aria-pressed="true"],
+html[data-theme="salesforce"]
+  .toolbar-actions
+  #line-wrap-btn[aria-pressed="true"] {
+  background: var(--chrome-focus);
+  color: var(--chrome-on-focus);
+}
+
+.toolbar-actions #sync-scroll-btn[aria-pressed="true"]:hover,
+.toolbar-actions #line-wrap-btn[aria-pressed="true"]:hover,
+html[data-theme="fancy"]
+  .toolbar-actions
+  #sync-scroll-btn[aria-pressed="true"]:hover,
+html[data-theme="fancy"]
+  .toolbar-actions
+  #line-wrap-btn[aria-pressed="true"]:hover,
+html[data-theme="salesforce"]
+  .toolbar-actions
+  #sync-scroll-btn[aria-pressed="true"]:hover,
+html[data-theme="salesforce"]
+  .toolbar-actions
+  #line-wrap-btn[aria-pressed="true"]:hover {
+  background: var(--chrome-focus);
+  color: var(--chrome-on-focus);
+  filter: brightness(1.08);
+}
+
+.toolbar-actions .svg-btn::after,
+.toolbar-actions .collapse-btn::after {
+  content: attr(aria-label);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar-actions .collapse-btn::after {
+  content: attr(title);
+}
+
+.toolbar-actions .svg-btn > svg,
+.toolbar-actions .menu-icon {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+}
+
+.toolbar-actions .speak-btn .icon-stop,
+.toolbar-actions .speak-pause-btn .icon-resume {
+  display: none;
+}
+
+.toolbar-actions .speak-btn[aria-pressed="true"] .icon-speak {
+  display: none;
+}
+
+.toolbar-actions .speak-btn[aria-pressed="true"] .icon-stop,
+.toolbar-actions .speak-pause-btn.is-paused .icon-resume {
+  display: block;
+}
+
+.toolbar-actions .speak-pause-btn.is-paused .icon-pause {
+  display: none;
+}
+
+.toolbar-actions .view-mode-icon-edit {
+  display: none;
+}
+
+html[data-view="slides"] .toolbar-actions .view-mode-icon-slides {
+  display: none;
+}
+
+html[data-view="slides"] .toolbar-actions .view-mode-icon-edit {
+  display: block;
+}
+
+/* Overflow: one "View modes" row that expands to Edit / Slides / Present. */
+.toolbar-actions #view-mode-main-btn {
+  display: none;
+}
+
+.toolbar-actions #view-mode-menu-btn {
+  border-radius: 6px;
+  min-width: 0;
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.toolbar-actions #view-mode-menu-btn::after {
+  content: "View modes";
+}
+
+.toolbar-actions #view-mode-menu .view-mode-overflow-only {
+  display: list-item;
+}
+
+/* Reader: reuse the same submenu instead of separate Edit / Present rows. */
+.toolbar-actions #edit-view-btn,
+.toolbar-actions #present-view-btn {
+  display: none;
+}
+
+html[data-view="reader"] .toolbar-actions #view-mode-dropdown {
+  display: block;
+}
+
+.toolbar-actions .collapse-btn .arrow {
+  display: none;
+}
+
+.toolbar-actions .split-btn-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 0.1rem;
+}
+
+.toolbar-actions .select-label {
+  color: var(--chrome-text);
+}
+
+/* Menu rows: icon, then title, left aligned. No button chrome. */
+.toolbar-actions .btn,
+.toolbar-actions .select-label,
+html[data-theme="fancy"] .toolbar-actions .btn,
+html[data-theme="fancy"] .toolbar-actions .select-label,
+html[data-theme="salesforce"] .toolbar-actions .btn,
+html[data-theme="salesforce"] .toolbar-actions .select-label,
+html[data-theme="salesforce"] .toolbar-actions #share-btn,
+html[data-theme="fancy"] .toolbar-actions #share-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--chrome-text);
+  text-align: left;
+  font-weight: 450;
+}
+
+.toolbar-actions .btn:hover,
+.toolbar-actions .select-label:hover,
+html[data-theme="fancy"] .toolbar-actions .btn:hover,
+html[data-theme="fancy"] .toolbar-actions .select-label:hover,
+html[data-theme="salesforce"] .toolbar-actions .btn:hover,
+html[data-theme="salesforce"] .toolbar-actions .select-label:hover,
+html[data-theme="salesforce"] .toolbar-actions #share-btn:hover,
+html[data-theme="fancy"] .toolbar-actions #share-btn:hover {
+  background: var(--chrome-hover);
+  border-color: transparent;
+  color: var(--chrome-text);
+  box-shadow: none;
+}

@@ -1,0 +1,104 @@
+/* After base .splitter so themed chrome does not precede a weaker selector. */
+html[data-theme="salesforce"] .splitter {
+  background: #90d0fe;
+}
+
+html[data-theme="fancy"] .splitter {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  align-self: stretch;
+  margin-block: 0.35rem;
+}
+
+/* After base hover so themed hover does not precede a weaker overlapping selector. */
+
+/* After base placeholder so fancy does not precede a weaker overlapping selector. */
+html[data-theme="fancy"] #editor::placeholder {
+  /* ≥4.5:1 vs fancy page base (#062436) when blended */
+  color: rgba(244, 248, 251, 0.72);
+}
+
+/*
+ * Preview fenced code uses a dark Cosmos pre background, but the editor is white.
+ * Scope light-theme syntax tokens to the editor overlay so both surfaces stay AA.
+ * After base .editor-highlight so themed tokens do not precede a weaker selector.
+ */
+html[data-theme="salesforce"] .editor-highlight {
+  --syntax-comment: #6a737d;
+  --syntax-keyword: #cc3745;
+  --syntax-string: #032f62;
+  --syntax-number: #005cc5;
+  --syntax-literal: #005cc5;
+  --syntax-built-in: #bb5107;
+  --syntax-type: #6f42c1;
+  --syntax-attr: #005cc5;
+  --syntax-title: #6f42c1;
+  --syntax-meta: #6a737d;
+  --syntax-deletion: #b31d28;
+  --syntax-addition: #207f37;
+}
+
+/* After .editor-highlight code so themed pre code does not precede a weaker code selector. */
+html[data-theme="salesforce"] .preview pre code {
+  color: #eaf5fe;
+}
+
+html[data-theme="fancy"] .mermaid-zoom-dialog {
+  background: var(--fancy-glass, var(--mermaid-bg));
+  border-color: var(--fancy-glass-border, var(--chrome-border));
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+}
+
+html[data-theme="fancy"] .mermaid-zoom-toolbar {
+  background: color-mix(in srgb, var(--fancy-glass, #fff) 80%, transparent);
+}
+
+html[data-theme="salesforce"] .btn-spin-border,
+html[data-theme="salesforce"] #install-btn:not([hidden]) {
+  border-radius: var(--radius-sm);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="salesforce"] .btn-spin-border:hover,
+html[data-theme="salesforce"] #install-btn:not([hidden]):hover {
+  border-color: transparent;
+}
+
+html[data-theme="fancy"] .btn.btn-spin-border,
+html[data-theme="fancy"] #install-btn:not([hidden]) {
+  border-radius: 8px;
+  border-color: transparent;
+  color: var(--install-fg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background:
+    linear-gradient(var(--install-fill), var(--install-fill)) padding-box,
+    conic-gradient(
+      from var(--install-angle),
+      var(--install-grad-a),
+      var(--install-grad-b),
+      var(--install-grad-a)
+    )
+    border-box;
+}
+
+html[data-theme="fancy"] .btn.btn-spin-border:hover,
+html[data-theme="fancy"] #install-btn:not([hidden]):hover {
+  color: var(--install-fg);
+  background:
+    linear-gradient(var(--install-fill-hover), var(--install-fill-hover))
+    padding-box,
+    conic-gradient(
+      from var(--install-angle),
+      var(--install-grad-a),
+      var(--install-grad-b),
+      var(--install-grad-a)
+    )
+    border-box;
+}
+
+html[data-theme="fancy"] .photo-credit:not([hidden]) {
+  display: block;
+}

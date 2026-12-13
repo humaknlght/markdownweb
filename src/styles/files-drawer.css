@@ -1,0 +1,297 @@
+.files-drawer {
+  --files-drawer-duration: 0.28s;
+  display: flex;
+  flex-direction: column;
+  width: 0;
+  flex-shrink: 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid transparent;
+  background: var(--chrome-bg);
+  color: var(--chrome-text);
+  z-index: 40;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    width var(--files-drawer-duration) ease,
+    border-color var(--files-drawer-duration) ease,
+    visibility 0s linear var(--files-drawer-duration);
+}
+
+body.files-drawer-open .files-drawer {
+  width: var(--files-drawer-w);
+  border-right-color: var(--chrome-border);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    width var(--files-drawer-duration) ease,
+    border-color var(--files-drawer-duration) ease,
+    visibility 0s linear 0s;
+}
+
+.files-drawer[hidden] {
+  display: none;
+}
+
+.files-drawer-header,
+.files-drawer-body,
+.outline-header,
+.outline-body {
+  min-width: var(--files-drawer-w);
+  box-sizing: border-box;
+}
+
+.files-drawer-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: var(--files-drawer-w);
+}
+
+.files-section {
+  flex: 1.35 1 0;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.outline-section {
+  flex: 1 1 0;
+}
+
+/* Without File System Access or Drive, folder browsing is unavailable — keep the
+   files section for Open file / New, but give outline more room when neither source exists. */
+.files-drawer:not(.has-fs):not(.has-drive):not(.has-gist) .outline-section {
+  flex: 1.6 1 0;
+}
+
+.files-backdrop {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--files-drawer-duration, 0.28s) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .files-drawer,
+  body.files-drawer-open .files-drawer,
+  .files-backdrop {
+    --files-drawer-duration: 0s;
+    transition: none;
+  }
+}
+
+html.is-booting .files-drawer,
+html.is-booting .files-backdrop {
+  --files-drawer-duration: 0s;
+  transition: none;
+}
+
+.files-drawer-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid var(--chrome-border);
+  flex-shrink: 0;
+}
+
+.files-drawer-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.files-drawer-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-source-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  border: 1px solid var(--chrome-border, #30363d);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.files-source-toggle .files-source-btn {
+  font-size: 0.65rem;
+  padding: 0.15rem 0.4rem;
+  min-height: 1.35rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--chrome-muted, #8b949e);
+}
+
+.files-source-toggle .files-source-btn.is-active {
+  background: var(--chrome-hover, #21262d);
+  /* Use --chrome-text (not a missing --chrome-fg fallback) so light themes stay ≥4.5:1. */
+  color: var(--chrome-text);
+}
+
+body.files-source-drive .local-only,
+body.files-source-gist .local-only {
+  display: none;
+}
+
+/* Hide Drive/Gist *panel* chrome for the inactive cloud source — not the
+   source toggle buttons (those keep drive-only/gist-only for feature gating). */
+body.files-source-gist .drive-only:not(.cloud-only):not(.files-source-btn) {
+  display: none;
+}
+
+body.files-source-drive .gist-only:not(.cloud-only):not(.files-source-btn) {
+  display: none;
+}
+
+.open-url-modal {
+  width: min(56rem, calc(100% - 2.5rem));
+  max-height: min(90vh, 44rem);
+  overflow: auto;
+}
+
+.open-url-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.open-url-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(0, 0.95fr);
+  align-items: stretch;
+}
+
+.open-url-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 0;
+}
+
+.open-url-section:first-child {
+  padding-left: 0;
+}
+
+.open-url-section:last-child {
+  padding-right: 0;
+}
+
+.open-url-section + .open-url-section {
+  border-left: 1px solid var(--chrome-border);
+}
+
+.open-url-section-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--chrome-muted);
+}
+
+.open-url-note {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--chrome-muted);
+}
+
+.open-url-file-pick {
+  align-self: flex-start;
+  min-height: 2.25rem;
+  padding-inline: 0.85rem;
+}
+
+@media (max-width: 800px) {
+  .open-url-sections {
+    grid-template-columns: 1fr;
+  }
+
+  .open-url-section {
+    padding: 0.85rem 0 0;
+  }
+
+  .open-url-section:first-child {
+    padding-top: 0;
+  }
+
+  .open-url-section + .open-url-section {
+    border-left: 0;
+    border-top: 1px solid var(--chrome-border);
+    margin-top: 0.85rem;
+  }
+}
+
+.open-url-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--chrome-danger);
+}
+
+.open-url-status {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--chrome-muted);
+}
+
+.open-url-need-auth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.open-url-hosts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.open-url-host-row {
+  display: flex;
+  gap: 0.45rem;
+}
+
+#open-url-add-host-btn,
+.open-url-host-remove,
+.open-url-host-action {
+  box-sizing: border-box;
+  flex: 0 0 3.75rem;
+  height: 2rem;
+  min-height: 2rem;
+  padding-inline: 0.35rem;
+  justify-content: center;
+}
+
+.open-url-hosts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 6.5rem;
+  overflow: auto;
+}
+
+.open-url-host-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.open-url-actions {
+  flex-wrap: wrap;
+}

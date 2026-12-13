@@ -1,0 +1,224 @@
+.preview-pane {
+  position: relative;
+  overflow: auto;
+  /* Tall Mermaid/images growing in the iframe must not scroll-anchor the
+     pane away from the editor-driven sync position. */
+  overflow-anchor: none;
+  background: var(--preview-bg, #fff);
+}
+
+/* app.js reveals .is-visible after RENDER_LOADING_DELAY_MS (700ms). The overlay
+   stays opacity 0 until then so fast renders never flash. */
+.render-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--preview-bg, #fff) 78%, transparent);
+  opacity: 0;
+}
+
+.render-loading.is-visible {
+  opacity: 1;
+}
+
+/* Busy cursor for the whole page while the preview spinner is up.
+   A cursor change does not paint until the window load event. The first
+   render waits until the task after load before blocking, so this layer is
+   still the hit target when that paint happens. Removing the layer (not a
+   cursor tweak on the element underneath) releases the cursor afterward. */
+.preview-loading-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  cursor: progress;
+}
+
+.render-loading[hidden] {
+  display: none;
+}
+
+.render-loading-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid
+    color-mix(in srgb, var(--preview-muted, #656d76) 35%, transparent);
+  border-top-color: var(--preview-link, #0969da);
+  border-radius: 50%;
+  animation: render-spin 0.7s linear infinite;
+}
+
+@keyframes render-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .render-loading-spinner {
+    animation: none;
+    border-color: var(--preview-link, #0969da);
+  }
+}
+
+.preview {
+  padding: 1.25rem 1.5rem 2.5rem;
+  max-width: 52rem;
+  width: 100%;
+  margin: 0 auto;
+  color: var(--preview-fg);
+  font-family: var(--preview-font);
+  font-size: var(--preview-size);
+  line-height: 1.65;
+  word-wrap: break-word;
+}
+html[data-boot-width="full"] .preview {
+  max-width: none;
+}
+
+::highlight(speech-word) {
+  background-color: color-mix(in srgb, var(--chrome-focus) 55%, transparent);
+  color: inherit;
+}
+
+mark.speech-word {
+  background-color: color-mix(in srgb, var(--chrome-focus) 55%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0.05em 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--chrome-focus) 35%, transparent);
+}
+
+.preview[data-width="full"] {
+  max-width: none;
+}
+
+.preview > :first-child {
+  margin-top: 0;
+}
+
+.preview h1,
+.preview h2,
+.preview h3,
+.preview h4,
+.preview h5,
+.preview h6 {
+  display: flex;
+  flex-wrap: wrap;
+  /* Top-align so a multi-line title does not vertically center the twistie
+     across every line; the toggle height below centers it on line 1. */
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 1.4em 0 0.55em;
+  line-height: 1.25;
+  font-weight: 650;
+  color: var(--heading-color);
+}
+
+.preview .md-section-label {
+  /* Basis 0% so long titles wrap inside the label instead of forcing the
+     twistie onto its own flex line. */
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.preview .md-section-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  /* Match one heading line box (line-height 1.25 / font-size 0.55). */
+  height: calc(1.25em / 0.55);
+  margin: 0;
+  padding: 0.15em 0.2em;
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--preview-muted);
+  font: inherit;
+  font-size: 0.55em;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.preview .md-section-toggle:focus-visible {
+  outline: 2px solid var(--chrome-focus, Highlight);
+  outline-offset: 1px;
+}
+
+.preview .md-section-twistie {
+  display: block;
+  /* Scale with the heading (button font-size is 0.55em of the heading). */
+  width: 1.15em;
+  height: 1.15em;
+  line-height: 0;
+  transform: rotate(0deg);
+  transform-origin: center;
+  transition: transform 0.18s ease;
+}
+
+.preview .md-section-twistie svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.preview h1.is-collapsed .md-section-twistie,
+.preview h2.is-collapsed .md-section-twistie,
+.preview h3.is-collapsed .md-section-twistie,
+.preview h4.is-collapsed .md-section-twistie,
+.preview h5.is-collapsed .md-section-twistie,
+.preview h6.is-collapsed .md-section-twistie {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview .md-section-twistie {
+    transition: none;
+  }
+
+  .preview .md-section-anim {
+    transition: none;
+  }
+}
+
+.preview .md-section-anim {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.22s ease;
+  /* Collapsing tall sections must not scroll-anchor sibling titles away. */
+  overflow-anchor: none;
+}
+
+/* After .md-section-anim so display:none wins if both classes ever coexist. */
+.preview .md-section-folded {
+  display: none;
+  overflow-anchor: none;
+}
+
+.preview .md-section-anim.is-collapsed {
+  grid-template-rows: 0fr;
+}
+
+.preview .md-section-anim.is-expanded {
+  grid-template-rows: 1fr;
+}
+
+.preview .md-section-anim-inner {
+  overflow: hidden;
+  min-height: 0;
+  overflow-anchor: none;
+}
+
+html[data-view="present"] .preview .md-section-toggle,
+html[data-view="slides"] .preview .md-section-toggle {
+  display: none;
+}
