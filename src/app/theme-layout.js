@@ -47,7 +47,12 @@ export function setTheme(theme, { persist = true } = {}) {
   }
   hooks.syncPreviewFrameChrome?.();
   hooks.schedulePreviewFrameHeight?.();
-  syncZenTheme(next === "zen");
+  // Compare layout depends on theme chrome (preview padding, pane borders).
+  hooks.syncCompareWrapWidth?.();
+  // Zen CSS is lazy; re-measure after it lands so compare gutters stay aligned.
+  void syncZenTheme(next === "zen").then(() => {
+    hooks.syncCompareWrapWidth?.();
+  });
   if (persist) {
     try {
       localStorage.setItem(STORAGE_KEYS.theme, next);

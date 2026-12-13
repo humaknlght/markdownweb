@@ -4,8 +4,6 @@ import {
   loadChromeAiModule,
 } from "../lazy-modules.js";
 import {
-  aiProofEditor,
-  aiProofHighlight,
   aiProofreadDialog,
   aiProofreadMenuBtn,
   aiRewriteDialog,
@@ -74,16 +72,6 @@ export async function setupChromeAi() {
       s.rememberEditorSelection();
     }
   });
-
-  aiProofEditor?.addEventListener("scroll", s.onProofEditorScroll);
-  aiProofHighlight?.addEventListener(
-    "scroll",
-    () => {
-      if (aiProofHighlight.scrollTop) aiProofHighlight.scrollTop = 0;
-      if (aiProofHighlight.scrollLeft) aiProofHighlight.scrollLeft = 0;
-    },
-    { passive: true },
-  );
 
   aiWriteMenuBtn?.addEventListener("click", () => s.openWriteDialog());
   aiRewriteMenuBtn?.addEventListener("click", () => s.openRewriteDialog());

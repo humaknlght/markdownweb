@@ -97,6 +97,9 @@ export function installAiActions(s, api) {
     abortAi();
     s.aiAbort = new AbortController();
     s.pendingResult = "";
+    const original = s.pendingRange
+      ? editor.value.slice(s.pendingRange.start, s.pendingRange.end)
+      : "";
     s.setBusy(
       {
         runBtn: generateBtn,
@@ -110,7 +113,7 @@ export function installAiActions(s, api) {
       true,
     );
     if (insertBtn) insertBtn.hidden = true;
-    s.showPreview(preview, "");
+    s.showDiffPreview(preview, original, "");
     s.setStatus(status, "Starting…");
 
     try {
@@ -135,7 +138,7 @@ export function installAiActions(s, api) {
         signal: s.aiAbort.signal,
         onChunk: (text) => {
           s.pendingResult = text;
-          s.showPreview(preview, text);
+          s.showDiffPreview(preview, original, text);
         },
       };
       const result =
@@ -147,7 +150,7 @@ export function installAiActions(s, api) {
             })
           : await runWrite(session, prompt, writeOpts);
       s.pendingResult = result;
-      s.showPreview(preview, result);
+      s.showDiffPreview(preview, original, result);
       s.setStatus(status, result.trim() ? "Ready to insert." : "No output.");
       if (generateBtn) generateBtn.hidden = true;
       if (insertBtn) {
@@ -216,7 +219,7 @@ export function installAiActions(s, api) {
       true,
     );
     if (applyBtn) applyBtn.hidden = true;
-    s.showPreview(preview, "");
+    s.showDiffPreview(preview, source, "");
     s.setStatus(status, "Starting…");
 
     try {
@@ -242,7 +245,7 @@ export function installAiActions(s, api) {
         signal: s.aiAbort.signal,
         onChunk: (text) => {
           s.pendingResult = text;
-          s.showPreview(preview, text);
+          s.showDiffPreview(preview, source, text);
         },
       };
       const result =
@@ -254,7 +257,7 @@ export function installAiActions(s, api) {
             })
           : await runRewrite(session, source, rewriteOpts);
       s.pendingResult = result;
-      s.showPreview(preview, result);
+      s.showDiffPreview(preview, source, result);
       s.setStatus(status, result.trim() ? "Ready to apply." : "No output.");
       if (runBtn) runBtn.hidden = true;
       if (applyBtn) {

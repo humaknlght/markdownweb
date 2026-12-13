@@ -41,6 +41,7 @@ export function setupBootCoreListeners() {
   // Non-critical UI — after first paint (next frame), so speak/history work ASAP.
   requestAnimationFrame(() => {
     hooks.setupSpeech();
+    hooks.setupDiffPreview();
     void hooks.setupChromeAi();
     hooks.renderHistoryMenu();
   });

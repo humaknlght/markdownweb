@@ -54,6 +54,7 @@ export function applySplit(percent, { persist = true } = {}) {
     String(Math.round(state.splitPercent)),
   );
   hooks.invalidateScrollAnchors();
+  hooks.syncCompareWrapWidth?.();
   if (persist) {
     try {
       localStorage.setItem(STORAGE_KEYS.split, String(state.splitPercent));

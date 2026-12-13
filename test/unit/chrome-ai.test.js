@@ -3,8 +3,10 @@ import { describe, it } from "node:test";
 import {
   acceptProofreadResult,
   accumulateStream,
+  applyDiffMarksToHighlightHtml,
   availabilityLabel,
   BR_PLACEHOLDER,
+  correctedInsertRanges,
   diffWords,
   escapeAiHtml,
   finalizeProofreadSlice,
@@ -35,6 +37,7 @@ import {
   stripOuterMarkdownFence,
   tokenizeForDiff,
   wrapPromptSessionAsProofreader,
+  wrapTextRangesInHtml,
   writingBackendFor,
 } from "../../src/lib/chrome-ai.js";
 
@@ -282,9 +285,69 @@ describe("chrome-ai helpers", () => {
     assert.ok(!html.startsWith('<mark class="ai-diff">line 0'));
   });
 
+  it("diffWords still isolates edits in multi-hundred-line docs", () => {
+    // Line-token pairs used to exceed the old 250k cap (~250 lines) and
+    // fall through to paint-all, highlighting every line as changed.
+    const line = (i) => `paragraph ${i} stays put for the comparison`;
+    const lines = Array.from({ length: 400 }, (_, i) => line(i));
+    const before = lines.join("\n");
+    const after = lines
+      .map((l, i) => (i === 200 ? "paragraph 200 was edited here" : l))
+      .join("\n");
+    const lineTokens = before.match(/[^\n]+|\n/g) || [];
+    assert.ok(lineTokens.length * lineTokens.length > 250_000);
+    const html = renderCorrectedDiffHtml(before, after);
+    assert.match(html, /<mark class="ai-diff">/);
+    assert.ok(!html.startsWith('<mark class="ai-diff">paragraph 0'));
+    assert.match(html, /^paragraph 0 stays put/);
+  });
+
+  it("diffWords prefix/suffix fallback avoids paint-all on huge docs", () => {
+    const line = (i) => `row-${i}-aaaaaaaa`;
+    // Far beyond DIFF_LINE_CELL_LIMIT for line-token LCS.
+    const lines = Array.from({ length: 3000 }, (_, i) => line(i));
+    const before = lines.join("\n");
+    const after = lines
+      .map((l, i) => (i === 1500 ? "row-1500-CHANGED" : l))
+      .join("\n");
+    const html = renderCorrectedDiffHtml(before, after);
+    assert.match(html, /<mark class="ai-diff">row-1500-CHANGED<\/mark>/);
+    assert.ok(!html.startsWith('<mark class="ai-diff">row-0'));
+    assert.match(html, /^row-0-aaaaaaaa/);
+  });
+
   it("renderCorrectedDiffHtml highlights replacements in the corrected text", () => {
     const html = renderCorrectedDiffHtml("I seen him", "I saw him");
     assert.equal(html, 'I <mark class="ai-diff">saw</mark> him');
+  });
+
+  it("correctedInsertRanges maps inserts onto the corrected string", () => {
+    assert.deepEqual(correctedInsertRanges("I seen him", "I saw him"), [
+      { start: 2, end: 5 },
+    ]);
+  });
+
+  it("wrapTextRangesInHtml keeps marks valid across highlight spans", () => {
+    const highlighted =
+      '<span class="hljs-section"># Hello</span>\n\nbody text';
+    const html = wrapTextRangesInHtml(highlighted, [{ start: 2, end: 10 }]);
+    assert.match(html, /<mark class="ai-diff">/);
+    assert.match(html, /<\/mark>/);
+    // Mark must not wrap a raw tag.
+    assert.equal(html.includes('<mark class="ai-diff"><span'), false);
+    assert.match(html, /<span class="hljs-section"># <mark class="ai-diff">/);
+  });
+
+  it("applyDiffMarksToHighlightHtml preserves syntax spans and marks edits", () => {
+    const highlighted =
+      '<span class="hljs-section"># Title</span>\n\nhello world';
+    const html = applyDiffMarksToHighlightHtml(
+      highlighted,
+      "# Title\n\nhello there",
+      "# Title\n\nhello world",
+    );
+    assert.match(html, /hljs-section/);
+    assert.match(html, /<mark class="ai-diff">world<\/mark>/);
   });
 
   it("splitProofreadChunks preserves the full text when joined", () => {

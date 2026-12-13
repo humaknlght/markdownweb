@@ -1,4 +1,4 @@
-import { setRule } from "../lib/dynamic-style.js";
+import { clearRule, setRule } from "../lib/dynamic-style.js";
 import { trustedSanitizedHtml } from "../lib/trusted-html.js";
 import { EDITOR_HIGHLIGHT_MAX } from "./constants.js";
 import { hooks } from "./hooks.js";
@@ -98,12 +98,38 @@ export function syncEditorHighlightScroll({ insets = false } = {}) {
     // occupies space (non-overlay scrollbars on Windows/Linux).
     const dx = editor.offsetWidth - editor.clientWidth;
     const dy = editor.offsetHeight - editor.clientHeight;
-    if (dx !== state.highlightInsetX || dy !== state.highlightInsetY) {
+    const compareWrap = document.body.dataset.compareWrap === "1";
+    if (
+      compareWrap ||
+      dx !== state.highlightInsetX ||
+      dy !== state.highlightInsetY
+    ) {
       state.highlightInsetX = dx;
       state.highlightInsetY = dy;
-      setRule("#editor-highlight", {
-        inset: `0 ${dx}px ${dy}px 0`,
-      });
+      // In compare mode use a fully-qualified selector that matches the
+      // specificity of the static CSS compare-wrap rules
+      // (body[attr1][attr2] #id = 1,2,1) so the JS-computed clientWidth wins
+      // over the stylesheet's `width: min(100%, var(--compare-wrap-width))`.
+      // Without this, the textarea's scrollbar-gutter shrinks its content area
+      // but the highlight stays wider, causing text to wrap at different widths
+      // and selection rectangles to appear above the visible glyphs.
+      const compareHighlightSel =
+        "body[data-ai-proof-preview='1'][data-compare-wrap='1'] #editor-highlight";
+      if (compareWrap) {
+        setRule(compareHighlightSel, {
+          width: `${editor.clientWidth}px`,
+          left: "0",
+          right: "auto",
+          top: "0",
+          bottom: `${dy}px`,
+        });
+        clearRule("#editor-highlight");
+      } else {
+        clearRule(compareHighlightSel);
+        setRule("#editor-highlight", {
+          inset: `0 ${dx}px ${dy}px 0`,
+        });
+      }
     }
   }
   const left = editor.scrollLeft;

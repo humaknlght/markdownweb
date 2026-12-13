@@ -247,6 +247,32 @@ describe("styles.css cascade order", () => {
     );
   });
 
+  it("zeros Salesforce preview-pane padding while compare is active", async () => {
+    const css = await fs.readFile(
+      path.join(root, "src/styles/styles.css"),
+      "utf8",
+    );
+    const salesforcePad = css.indexOf(
+      'html[data-theme="salesforce"] .preview-pane {\n  padding: 1rem;',
+    );
+    const comparePad = css.indexOf(
+      'html[data-theme="salesforce"] body[data-ai-proof-preview="1"] .preview-pane',
+    );
+    assert.ok(salesforcePad >= 0, "salesforce .preview-pane padding missing");
+    assert.ok(
+      comparePad >= 0,
+      "salesforce compare .preview-pane override missing",
+    );
+    assert.ok(
+      comparePad > salesforcePad,
+      "compare padding:0 must follow salesforce preview-pane padding",
+    );
+    assert.match(
+      css.slice(comparePad),
+      /html\[data-theme="salesforce"\] body\[data-ai-proof-preview="1"\] \.preview-pane\s*\{[^}]*padding:\s*0;/s,
+    );
+  });
+
   it("hides view chrome without !important (polyfill is the only styles.css !important)", async () => {
     const css = await fs.readFile(
       path.join(root, "src/styles/styles.css"),

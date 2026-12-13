@@ -1024,6 +1024,21 @@
           allow=""
         ></iframe>
         <div class="editor-wrap ai-proof-editor-wrap" id="ai-proof-editor-wrap" hidden>
+          <div class="ai-diff-preview-titlebar" id="ai-diff-preview-titlebar" hidden>
+            <div class="ai-diff-preview-heading">
+              <div class="ai-diff-preview-title" id="ai-diff-preview-title"></div>
+              <div class="ai-diff-preview-subtitle" id="ai-diff-preview-subtitle" hidden></div>
+            </div>
+            <button
+              type="button"
+              class="btn ai-diff-preview-close"
+              id="ai-diff-preview-close"
+              title="Close comparison"
+              aria-label="Close comparison"
+            >
+              Close
+            </button>
+          </div>
           <pre class="editor-highlight" id="ai-proof-highlight" aria-hidden="true" inert><code></code></pre>
           <textarea
             id="ai-proof-editor"
