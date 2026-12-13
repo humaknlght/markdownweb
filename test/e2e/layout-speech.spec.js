@@ -31,6 +31,20 @@ test.describe("layout / speech / print", () => {
     expect(box?.height || 999).toBeLessThan(80);
   });
 
+  test("narrow viewport keeps toolbar-bar inside overflow panel", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 720 });
+    await openFreshApp(page);
+
+    const bar = page.locator("#toolbar-actions > #toolbar-bar");
+    await expect(bar).toBeAttached();
+    // Closed overflow: bar must not paint in the header row.
+    await expect(bar).toBeHidden();
+    await page.locator("#overflow-btn").click();
+    await expect(bar).toBeVisible();
+  });
+
   test("speak button toggles with stubbed speechSynthesis", async ({
     page,
   }) => {

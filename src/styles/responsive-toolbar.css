@@ -5,6 +5,11 @@
   flex-wrap: nowrap;
 }
 
+/* Hide until JS moves #toolbar-bar into #toolbar-actions (avoids load FOUC). */
+.toolbar-menu > .toolbar-bar {
+  display: none;
+}
+
 /* Same panel as desktop; taller on phones so the relocated bar fits. */
 .toolbar-actions {
   min-width: min(18rem, calc(100vw - 1.5rem));
