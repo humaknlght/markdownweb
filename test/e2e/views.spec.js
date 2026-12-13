@@ -72,4 +72,19 @@ test.describe("views / slides / present", () => {
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("#present-progress")).toContainText("1 /");
   });
+
+  test("arrow keys advance slides after entering via the toolbar button", async ({
+    page,
+  }) => {
+    await page.locator("#view-mode-main-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("data-view", "slides");
+    await expect(page.locator("#present-progress")).toContainText("1 /");
+    // Focus stays on the toolbar control — arrows must still work without
+    // first clicking the preview iframe.
+    await expect(page.locator("#view-mode-main-btn")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#present-progress")).toContainText("2 /");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("#present-progress")).toContainText("1 /");
+  });
 });

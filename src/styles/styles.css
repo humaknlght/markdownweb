@@ -957,7 +957,10 @@ a.btn {
 
 .speak-pause-btn:disabled,
 .speak-prev-btn:disabled,
-.speak-next-btn:disabled {
+.speak-next-btn:disabled,
+#view-mode-main-btn:disabled,
+#view-mode-menu-btn:disabled,
+#slides-mode-menu-btn:disabled {
   opacity: 0.45;
   cursor: default;
 }

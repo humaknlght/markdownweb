@@ -154,23 +154,40 @@ export function isSlideNavView() {
 }
 
 /**
- * True when slide nav keys (Space/arrows/etc.) should leave the focused control alone.
+ * True when slide nav keys should leave the focused control alone.
  * Escape still exits present/slides regardless.
+ *
+ * Plain buttons/links keep Space (activate) but not arrows — otherwise entering
+ * slides via the toolbar leaves focus on that button and ←/→ appear broken
+ * until the preview is clicked.
+ *
+ * @param {Element | null} el
+ * @param {string} [key] KeyboardEvent.key when known
  */
-export function isSlideNavTypingOrControl(el) {
+export function isSlideNavTypingOrControl(el, key) {
   if (!el || el === document.body) return false;
   if (el === editor) return true;
   const tag = el.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   if (el.isContentEditable) return true;
-  return Boolean(
+
+  // Widgets that use arrow keys for their own navigation / value changes.
+  if (
     el.closest(
-      "button, a[href], select, input, textarea, summary, " +
-        "[role='button'], [role='menuitem'], [role='option'], " +
-        "[role='treeitem'], [role='slider'], [role='combobox'], " +
-        "[role='listbox'], [role='textbox'], .splitter",
-    ),
-  );
+      "[role='menuitem'], [role='option'], [role='treeitem'], " +
+        "[role='slider'], [role='combobox'], [role='listbox'], " +
+        "[role='textbox'], .splitter",
+    )
+  ) {
+    return true;
+  }
+
+  const activatable = el.closest("button, a[href], summary, [role='button']");
+  if (!activatable) return false;
+  // Without a key (legacy callers), treat as a control. Space activates;
+  // arrows on a lone focused button do nothing useful → allow slide nav.
+  if (key == null) return true;
+  return key === " " || key === "Spacebar";
 }
 
 export function isAuthoringView() {
@@ -190,6 +207,36 @@ export function updateViewModeMainBtn() {
     viewModeMainBtn.title = "Slides preview";
   }
   updateViewModeMenuSelection();
+  syncViewModeDiffAvailability();
+}
+
+/** Slides/present need the rendered preview — block while a file/history/AI diff owns that pane. */
+export function syncViewModeDiffAvailability() {
+  const blocked = hooks.isDiffPreviewActive?.() === true;
+  if (viewModeMainBtn) {
+    // Keep "Edit" available if somehow still in slides; only block entering slides.
+    const enteringSlides = state.currentView !== "slides";
+    viewModeMainBtn.disabled = blocked && enteringSlides;
+    if (viewModeMainBtn.disabled) {
+      viewModeMainBtn.title = "Slides unavailable while comparing";
+    } else if (state.currentView === "slides") {
+      viewModeMainBtn.title = "Back to full preview";
+    } else {
+      viewModeMainBtn.title = "Slides preview";
+    }
+  }
+  if (viewModeMenuBtn) {
+    viewModeMenuBtn.disabled = blocked;
+    viewModeMenuBtn.title = blocked
+      ? "View modes unavailable while comparing"
+      : "View modes";
+    if (blocked) closeViewModeMenu();
+  }
+  const slidesMenuBtn = document.getElementById("slides-mode-menu-btn");
+  if (slidesMenuBtn) {
+    slidesMenuBtn.disabled = blocked;
+    slidesMenuBtn.setAttribute("aria-disabled", blocked ? "true" : "false");
+  }
 }
 
 export function updateViewModeMenuSelection() {
@@ -211,13 +258,18 @@ export function onViewModeMenuClick(e) {
     (item.id === "present-menu-btn" ? "present" : null);
   if (!view) return;
   closeViewModeMenu();
-  if (view === "present") hooks.enterPresentMode();
-  else if (view === "slides") hooks.enterSlidesMode();
-  else if (view === "edit") setView("edit");
+  if (view === "present") {
+    if (hooks.isDiffPreviewActive?.()) return;
+    hooks.enterPresentMode();
+  } else if (view === "slides") {
+    if (hooks.isDiffPreviewActive?.()) return;
+    hooks.enterSlidesMode();
+  } else if (view === "edit") setView("edit");
 }
 
 export function openViewModeMenu() {
   if (!viewModeMenu || !viewModeMenuBtn) return;
+  if (hooks.isDiffPreviewActive?.()) return;
   viewModeMenu.hidden = false;
   viewModeMenuBtn.setAttribute("aria-expanded", "true");
 }
@@ -247,7 +299,7 @@ export function toggleViewModeMenu() {
 
 export function onViewModeMainClick() {
   if (state.currentView === "slides") setView("edit");
-  else hooks.enterSlidesMode();
+  else if (!hooks.isDiffPreviewActive?.()) hooks.enterSlidesMode();
 }
 
 export function setView(view, { syncUrl = true } = {}) {
@@ -316,6 +368,7 @@ hooks.isSlideNavView = isSlideNavView;
 hooks.isSlideNavTypingOrControl = isSlideNavTypingOrControl;
 hooks.isAuthoringView = isAuthoringView;
 hooks.updateViewModeMainBtn = updateViewModeMainBtn;
+hooks.syncViewModeDiffAvailability = syncViewModeDiffAvailability;
 hooks.updateViewModeMenuSelection = updateViewModeMenuSelection;
 hooks.onViewModeMenuClick = onViewModeMenuClick;
 hooks.openViewModeMenu = openViewModeMenu;

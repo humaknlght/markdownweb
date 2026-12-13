@@ -119,6 +119,7 @@ export function onPresentFullscreenChange() {
 }
 
 export function enterPresentMode() {
+  if (hooks.isDiffPreviewActive?.()) return;
   if (state.currentView !== "present") {
     state.viewBeforePresent = state.currentView;
   }
@@ -127,6 +128,7 @@ export function enterPresentMode() {
 }
 
 export function enterSlidesMode() {
+  if (hooks.isDiffPreviewActive?.()) return;
   hooks.setView("slides");
 }
 

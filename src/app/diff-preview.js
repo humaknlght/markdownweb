@@ -56,11 +56,14 @@ export function showDiffPreviewPane(original, corrected, opts = {}) {
     opts.mode === "proofread"
       ? opts.mode
       : "proofread";
+  // Diff replaces the rendered preview; leave slides/present first.
+  if (hooks.isSlideNavView?.()) hooks.setView("edit");
   document.body.dataset.aiProofPreview = "1";
   document.body.dataset.diffPreview = mode;
   if (previewFrame) previewFrame.hidden = true;
   aiProofEditorWrap.hidden = false;
   updateDiffPreviewTitlebar(mode, opts);
+  hooks.syncViewModeDiffAvailability?.();
   if (previewPane) {
     previewPane.setAttribute(
       "aria-label",
@@ -132,6 +135,7 @@ export function clearDiffPreviewPane({ restoreMarkdown = true } = {}) {
   if (previewPane) {
     previewPane.setAttribute("aria-label", "Rendered preview");
   }
+  hooks.syncViewModeDiffAvailability?.();
   if (restoreMarkdown) hooks.renderMarkdown(hooks.getMarkdownSource());
 }
 
