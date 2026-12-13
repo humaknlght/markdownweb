@@ -4,6 +4,21 @@
  * Proofread flows. Feature-detect only — callers hide UI when none are present.
  */
 
+export {
+  applyDiffMarksToHighlightHtml,
+  correctedInsertRanges,
+  DIFF_LINE_CELL_LIMIT,
+  DIFF_TOKEN_CELL_LIMIT,
+  diffWords,
+  escapeAiHtml,
+  renderCorrectedDiffHtml,
+  tokenizeForDiff,
+  tokenizeLinesForDiff,
+  wrapTextRangesInHtml,
+} from "./text-diff.js";
+
+import { escapeAiHtml } from "./text-diff.js";
+
 /** @typedef {"Writer"|"Rewriter"|"Proofreader"} AiKind */
 /** @typedef {"dedicated"|"prompt"} WritingBackend */
 
@@ -595,20 +610,6 @@ export async function accumulateStream(stream, opts = {}) {
 }
 
 /**
- * Escape text for safe HTML insertion (mirrors markdown-utils escapeHtml).
- * @param {unknown} text
- * @returns {string}
- */
-export function escapeAiHtml(text) {
-  return String(text ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/**
  * Build HTML that highlights correction spans in the original input.
  * Corrections use startIndex/endIndex into `input`.
  * @param {string} input
@@ -639,182 +640,6 @@ export function renderProofreadMarkup(input, corrections = []) {
     html += escapeAiHtml(text.slice(cursor));
   }
   return html || escapeAiHtml(text);
-}
-
-/** Soft cap on O(n·m) word-diff DP cells before falling back to line-oriented diff. */
-export const DIFF_TOKEN_CELL_LIMIT = 250_000;
-
-/**
- * Split text into words and whitespace runs for diffing.
- * @param {string} text
- * @returns {string[]}
- */
-export function tokenizeForDiff(text) {
-  return String(text ?? "").match(/\s+|[^\s]+/g) || [];
-}
-
-/**
- * Split into line bodies and newline tokens so large docs can LCS cheaply.
- * @param {string} text
- * @returns {string[]}
- */
-export function tokenizeLinesForDiff(text) {
-  return String(text ?? "").match(/[^\n]+|\n/g) || [];
-}
-
-/**
- * Myers/LCS ops over pre-tokenized sequences.
- * @param {string[]} a
- * @param {string[]} b
- * @returns {Array<{ type: "equal"|"insert"|"delete", value: string }>}
- */
-function lcsTokenOps(a, b) {
-  const n = a.length;
-  const m = b.length;
-  /** @type {Uint16Array[]} */
-  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] =
-        a[i] === b[j]
-          ? dp[i + 1][j + 1] + 1
-          : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-
-  /** @type {Array<{ type: "equal"|"insert"|"delete", value: string }>} */
-  const ops = [];
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      ops.push({ type: "equal", value: a[i] });
-      i += 1;
-      j += 1;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      ops.push({ type: "delete", value: a[i] });
-      i += 1;
-    } else {
-      ops.push({ type: "insert", value: b[j] });
-      j += 1;
-    }
-  }
-  while (i < n) {
-    ops.push({ type: "delete", value: a[i] });
-    i += 1;
-  }
-  while (j < m) {
-    ops.push({ type: "insert", value: b[j] });
-    j += 1;
-  }
-  return ops;
-}
-
-/**
- * Expand line-level ops: word-diff each delete/insert hunk so only real edits highlight.
- * @param {Array<{ type: "equal"|"insert"|"delete", value: string }>} lineOps
- * @returns {Array<{ type: "equal"|"insert"|"delete", value: string }>}
- */
-function expandLineOpsToWordOps(lineOps) {
-  /** @type {Array<{ type: "equal"|"insert"|"delete", value: string }>} */
-  const out = [];
-  let i = 0;
-  while (i < lineOps.length) {
-    if (lineOps[i].type === "equal") {
-      out.push(lineOps[i]);
-      i += 1;
-      continue;
-    }
-    /** @type {string[]} */
-    const deleted = [];
-    /** @type {string[]} */
-    const inserted = [];
-    while (i < lineOps.length && lineOps[i].type !== "equal") {
-      if (lineOps[i].type === "delete") deleted.push(lineOps[i].value);
-      else inserted.push(lineOps[i].value);
-      i += 1;
-    }
-    const delText = deleted.join("");
-    const insText = inserted.join("");
-    if (delText === insText) {
-      if (insText) out.push({ type: "equal", value: insText });
-      continue;
-    }
-    const da = tokenizeForDiff(delText);
-    const db = tokenizeForDiff(insText);
-    if (da.length * db.length <= DIFF_TOKEN_CELL_LIMIT) {
-      out.push(...lcsTokenOps(da, db));
-    } else {
-      if (delText) out.push({ type: "delete", value: delText });
-      if (insText) out.push({ type: "insert", value: insText });
-    }
-  }
-  return out;
-}
-
-/**
- * Word-level Myers/LCS ops from `before` → `after`.
- * Large inputs use a line-oriented pass first so a tiny edit does not
- * paint the entire document as changed.
- * @param {string} before
- * @param {string} after
- * @returns {Array<{ type: "equal"|"insert"|"delete", value: string }>}
- */
-export function diffWords(before, after) {
-  const left = String(before ?? "");
-  const right = String(after ?? "");
-  if (left === right) {
-    return right ? [{ type: "equal", value: right }] : [];
-  }
-
-  const a = tokenizeForDiff(left);
-  const b = tokenizeForDiff(right);
-  if (a.length * b.length <= DIFF_TOKEN_CELL_LIMIT) {
-    return lcsTokenOps(a, b);
-  }
-
-  const aLines = tokenizeLinesForDiff(left);
-  const bLines = tokenizeLinesForDiff(right);
-  // Line counts stay small even for long docs; fall back only if pathological.
-  if (aLines.length * bLines.length <= DIFF_TOKEN_CELL_LIMIT) {
-    return expandLineOpsToWordOps(lcsTokenOps(aLines, bLines));
-  }
-
-  return [
-    ...(left ? [{ type: "delete", value: left }] : []),
-    ...(right ? [{ type: "insert", value: right }] : []),
-  ];
-}
-
-/**
- * HTML for the corrected text with inserted/replaced spans highlighted.
- * Deleted original tokens are omitted (they are not in the corrected editor).
- * @param {string} original
- * @param {string} corrected
- * @returns {string}
- */
-export function renderCorrectedDiffHtml(original, corrected) {
-  const ops = diffWords(original, corrected);
-  let html = "";
-  let pendingInsert = "";
-
-  const flushInsert = () => {
-    if (!pendingInsert) return;
-    html += `<mark class="ai-diff">${escapeAiHtml(pendingInsert)}</mark>`;
-    pendingInsert = "";
-  };
-
-  for (const op of ops) {
-    if (op.type === "equal") {
-      flushInsert();
-      html += escapeAiHtml(op.value);
-    } else if (op.type === "insert") {
-      pendingInsert += op.value;
-    }
-    // deletes: skip in corrected view
-  }
-  flushInsert();
-  return html || escapeAiHtml(corrected);
 }
 
 /**

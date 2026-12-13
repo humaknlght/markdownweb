@@ -84,6 +84,10 @@ export function dismissOpenOverlay() {
     hooks.closeHistory();
     return true;
   }
+  if (hooks.isHistoryDiffPreviewActive?.()) {
+    hooks.clearDiffPreviewPane();
+    return true;
+  }
   if (voiceMenu && !voiceMenu.hidden) {
     hooks.closeVoiceMenu();
     return true;

@@ -1215,6 +1215,54 @@ a.btn {
   color: var(--chrome-muted);
 }
 
+#history-menu .history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 4px;
+}
+
+#history-menu .history-item:hover,
+#history-menu .history-item:focus-within {
+  background: var(--chrome-hover);
+}
+
+#history-menu .history-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+#history-menu .history-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+#history-menu .history-item-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 4px;
+  background: var(--chrome-surface, var(--chrome-bg));
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--chrome-text);
+  cursor: pointer;
+}
+
+#history-menu .history-item-actions > button:hover,
+#history-menu .history-item-actions > button:focus-visible {
+  background: var(--chrome-hover);
+  outline: none;
+}
+
 .external-modal {
   width: min(24rem, calc(100% - 2.5rem));
   margin: auto;
@@ -1439,6 +1487,65 @@ a.btn {
   inset: 0;
 }
 
+.ai-diff-preview-titlebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  /* Match #format-bar height so left/right editor lines share a baseline. */
+  height: var(--ai-diff-titlebar-height, 2.75rem);
+  min-height: 0;
+  padding: 0 0.55rem 0 0.75rem;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+  box-sizing: border-box;
+}
+
+.ai-diff-preview-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.ai-diff-preview-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--chrome-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ai-diff-preview-subtitle {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--chrome-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-diff-preview-close {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+  box-shadow: var(--chrome-shadow, 0 4px 16px rgba(0, 0, 0, 0.18));
+}
+
+/* Leave room for the compare / writing-tools titlebar. */
+body[data-diff-titlebar="1"] #ai-proof-editor,
+body[data-diff-titlebar="1"] #ai-proof-highlight {
+  top: var(--ai-diff-titlebar-height, 2.75rem);
+}
+
 .preview-frame {
   display: block;
   width: 100%;
@@ -1500,6 +1607,33 @@ body[data-ai-proof-preview="1"] .ai-proof-editor-wrap {
   display: block;
 }
 
+/* Match left/right wrap columns during compare / proofread preview. */
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor,
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #ai-proof-editor {
+  width: min(100%, var(--compare-wrap-width));
+  max-width: 100%;
+  left: 0;
+  right: auto;
+  bottom: 0;
+  /* Same gutter on both columns so clientWidths stay equal across themes. */
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor,
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor-highlight {
+  top: 0;
+}
+
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #editor-highlight,
+body[data-ai-proof-preview="1"][data-compare-wrap="1"] #ai-proof-highlight {
+  /* Width is set from JS to the textarea clientWidth (scrollbar gutter excluded).
+     Do not set width here — it fights that rule and desyncs selection/wrap. */
+  max-width: 100%;
+  left: 0;
+  right: auto;
+}
+
 #ai-proof-editor {
   z-index: 1;
   resize: none;
@@ -1519,7 +1653,10 @@ body[data-ai-proof-preview="1"] .ai-proof-editor-wrap {
   background: color-mix(in srgb, #3fb950 38%, transparent);
   color: inherit;
   border-radius: 2px;
-  padding: 0 0.05em;
+  /* No horizontal padding — it changes measure width and desyncs wrap vs the left editor. */
+  padding: 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 html[data-theme="github-light"] .ai-diff,
@@ -5026,8 +5163,14 @@ html[data-wco][data-theme="fancy"] .toolbar {
 
 /* Delay hiding until the track has finished shrinking, so the pane stays
    visible during the collapse and reappears immediately when expanding. */
-body[data-ai-proof-preview="1"] .preview-pane {
+/* Beat theme rules so both columns share a clip and the same origin.
+   Salesforce Cosmos pads .preview-pane (1rem) for the rendered preview card;
+   that padding must not inset the compare editor or wraps/baselines drift. */
+body[data-ai-proof-preview="1"] .preview-pane,
+html[data-theme="fancy"] body[data-ai-proof-preview="1"] .preview-pane,
+html[data-theme="salesforce"] body[data-ai-proof-preview="1"] .preview-pane {
   overflow: hidden;
+  padding: 0;
   background: var(--editor-bg);
 }
 

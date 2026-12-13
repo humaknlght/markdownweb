@@ -16,9 +16,7 @@ export function renderHistoryMenu() {
 
   entries.forEach((entry, index) => {
     const li = document.createElement("div");
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.setAttribute("role", "option");
+    li.className = "history-item";
 
     const title = document.createElement("span");
     title.className = "item-title";
@@ -28,12 +26,35 @@ export function renderHistoryMenu() {
     meta.className = "item-meta";
     meta.textContent = formatRelativeTime(entry.savedAt);
 
-    btn.append(title, meta);
-    btn.addEventListener("click", () => {
+    const info = document.createElement("div");
+    info.className = "history-item-info";
+    info.append(title, meta);
+
+    const actions = document.createElement("div");
+    actions.className = "history-item-actions";
+
+    const restoreBtn = document.createElement("button");
+    restoreBtn.type = "button";
+    restoreBtn.className = "history-item-restore";
+    restoreBtn.setAttribute("role", "option");
+    restoreBtn.textContent = "Restore";
+    restoreBtn.title = `Restore “${entry.title || "Untitled"}”`;
+    restoreBtn.addEventListener("click", () => {
       void restoreHistoryEntry(index);
     });
 
-    li.appendChild(btn);
+    const compareBtn = document.createElement("button");
+    compareBtn.type = "button";
+    compareBtn.className = "history-item-compare";
+    compareBtn.setAttribute("role", "option");
+    compareBtn.textContent = "Compare";
+    compareBtn.title = `Compare “${entry.title || "Untitled"}” with the current document`;
+    compareBtn.addEventListener("click", () => {
+      void compareHistoryEntry(index);
+    });
+
+    actions.append(restoreBtn, compareBtn);
+    li.append(info, actions);
     historyMenu.appendChild(li);
   });
 }
@@ -45,6 +66,7 @@ export async function restoreHistoryEntry(index) {
     hooks.showToast("Could not restore history item");
     return;
   }
+  hooks.clearDiffPreviewPane?.({ restoreMarkdown: false });
   hooks.setEditorValue(content);
   state.lastHistoryContent = content;
   await hooks.persistDraft(content);
@@ -55,6 +77,27 @@ export async function restoreHistoryEntry(index) {
   hooks.setContentExternal(false);
   closeHistory();
   hooks.showToast("Restored from history");
+}
+
+export async function compareHistoryEntry(index) {
+  const entries = hooks.loadHistoryIndexEntries();
+  const entry = entries[index];
+  const content = await hooks.materializeHistoryEntry(index);
+  if (content == null) {
+    hooks.showToast("Could not compare history item");
+    return;
+  }
+  const current = hooks.getMarkdownSource();
+  const title = entry?.title || "Untitled";
+  const subtitle = entry?.savedAt ? formatRelativeTime(entry.savedAt) : "";
+  hooks.showDiffPreviewPane(current, content, {
+    ariaLabel: `History comparison: ${title}`,
+    mode: "history",
+    title,
+    subtitle,
+  });
+  closeHistory();
+  hooks.showToast(`Comparing “${title}”`);
 }
 
 export function openHistory() {
@@ -75,6 +118,7 @@ export function toggleHistory() {
 
 hooks.renderHistoryMenu = renderHistoryMenu;
 hooks.restoreHistoryEntry = restoreHistoryEntry;
+hooks.compareHistoryEntry = compareHistoryEntry;
 hooks.openHistory = openHistory;
 hooks.closeHistory = closeHistory;
 hooks.toggleHistory = toggleHistory;

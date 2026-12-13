@@ -30,6 +30,7 @@ import "./render-markdown.js";
 import "./preview-frame.js";
 import "./history-commit.js";
 import "./history-push.js";
+import "./diff-preview.js";
 import "./history-ui.js";
 import "./toolbar-menus.js";
 import "./theme-layout.js";

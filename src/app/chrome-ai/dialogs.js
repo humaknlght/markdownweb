@@ -1,21 +1,12 @@
-import { setRootVars, setRule } from "../../lib/dynamic-style.js";
-import {
-  trustedSanitizedHtml,
-  trustedStaticHtml,
-} from "../../lib/trusted-html.js";
+import { setRootVars } from "../../lib/dynamic-style.js";
+import { trustedSanitizedHtml } from "../../lib/trusted-html.js";
 import { hooks } from "../hooks.js";
 import {
   aiProofEditor,
-  aiProofEditorWrap,
-  aiProofHighlight,
-  aiProofHighlightCode,
   aiProofreadDialog,
   aiRewriteDialog,
   aiWriteDialog,
   editor,
-  previewFrame,
-  previewPane,
-  state,
   writingToolsMenu,
 } from "../state.js";
 
@@ -130,6 +121,13 @@ export function installAiDialogs(s, api) {
         trustedSanitizedHtml(text)
       );
     } else el.textContent = text;
+  }
+
+  /** Highlight insertions/replacements vs the original slice (Write / Rewrite). */
+  function showDiffPreview(el, original, corrected) {
+    showPreview(el, renderCorrectedDiffHtml(original ?? "", corrected ?? ""), {
+      html: true,
+    });
   }
 
   function openWriteDialog() {
@@ -258,69 +256,29 @@ export function installAiDialogs(s, api) {
   }
 
   function showProofreadPreview(originalSlice, correctedSlice) {
-    if (!aiProofEditorWrap || !aiProofEditor || !aiProofHighlightCode) return;
-    document.body.dataset.aiProofPreview = "1";
-    if (previewFrame) previewFrame.hidden = true;
-    aiProofEditorWrap.hidden = false;
-    if (previewPane) {
-      previewPane.setAttribute("aria-label", "Proofread result");
-    }
-    aiProofEditor.value = correctedSlice;
-    aiProofHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
-      trustedSanitizedHtml(
-        `${renderCorrectedDiffHtml(originalSlice, correctedSlice)}\n`,
-      )
-    );
-    syncProofEditorHighlightMetrics();
-    if (state.syncScrollEnabled) {
-      hooks.syncPreviewFromEditor();
-    } else {
-      aiProofEditor.scrollTop = 0;
-      hooks.syncProofEditorHighlightScroll();
-    }
+    const wholeDoc =
+      s.pendingRange &&
+      s.pendingRange.start <= 0 &&
+      s.pendingRange.end >= editor.value.length;
+    hooks.showDiffPreviewPane(originalSlice, correctedSlice, {
+      ariaLabel: "Proofread result",
+      mode: "proofread",
+      title: "Proofread",
+      subtitle: wholeDoc ? "Whole document" : "Current selection",
+    });
     scheduleRestoreHeldEditorSelection();
   }
 
-  function clearProofreadPreview({ restoreMarkdown = true } = {}) {
-    const active =
-      document.body.dataset.aiProofPreview === "1" ||
-      (aiProofEditorWrap && !aiProofEditorWrap.hidden);
-    if (!active) {
-      // Recover a blank right pane if Apply left the preview frame hidden.
-      if (previewFrame?.hidden) previewFrame.hidden = false;
-      return;
-    }
-    delete document.body.dataset.aiProofPreview;
-    if (aiProofEditorWrap) aiProofEditorWrap.hidden = true;
-    if (aiProofEditor) aiProofEditor.value = "";
-    if (aiProofHighlightCode) {
-      aiProofHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
-        trustedStaticHtml("")
-      );
-    }
-    if (previewFrame) previewFrame.hidden = false;
-    if (previewPane) {
-      previewPane.setAttribute("aria-label", "Rendered preview");
-    }
-    if (restoreMarkdown) hooks.renderMarkdown(hooks.getMarkdownSource());
+  function clearProofreadPreview(opts) {
+    hooks.clearDiffPreviewPane(opts);
   }
 
   function syncProofEditorHighlightMetrics() {
-    if (!aiProofEditor || !aiProofHighlight) return;
-    const dx = aiProofEditor.offsetWidth - aiProofEditor.clientWidth;
-    const dy = aiProofEditor.offsetHeight - aiProofEditor.clientHeight;
-    setRule("#ai-proof-highlight", {
-      inset: `0 ${dx}px ${dy}px 0`,
-    });
-    hooks.syncProofEditorHighlightScroll();
+    hooks.syncDiffPreviewHighlightMetrics();
   }
 
   function onProofEditorScroll() {
-    hooks.syncProofEditorHighlightScroll();
-    // Right-pane scroll drives the left editor when Sync scroll is on.
-    if (state.syncScrollDriver !== "editor")
-      state.outlineScrollSource = "preview";
-    hooks.syncEditorFromPreview();
+    hooks.onDiffPreviewScroll();
   }
 
   function applyPendingResult(dialog) {
@@ -363,6 +321,7 @@ export function installAiDialogs(s, api) {
   s.setAiWaiting = setAiWaiting;
   s.setBusy = setBusy;
   s.showPreview = showPreview;
+  s.showDiffPreview = showDiffPreview;
   s.openWriteDialog = openWriteDialog;
   s.openRewriteDialog = openRewriteDialog;
   s.openProofreadDialog = openProofreadDialog;
