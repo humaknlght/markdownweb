@@ -108,8 +108,9 @@ export function handleAppKeydown(e) {
       e.preventDefault();
       return;
     }
-    // Don't steal Space/arrows from buttons, menus, selects, tree, splitter, etc.
-    if (hooks.isSlideNavTypingOrControl(document.activeElement)) return;
+    // Don't steal Space from buttons, or arrows from menus/tree/splitter/etc.
+    // Toolbar buttons keep focus after entering slides — arrows still navigate.
+    if (hooks.isSlideNavTypingOrControl(document.activeElement, e.key)) return;
     if (
       e.key === "ArrowRight" ||
       e.key === "ArrowDown" ||

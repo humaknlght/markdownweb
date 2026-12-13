@@ -119,9 +119,13 @@ test.describe("history", () => {
     await expect(page.locator("#editor")).toHaveValue(
       /History Two|Second version/,
     );
+    await expect(page.locator("#view-mode-main-btn")).toBeDisabled();
+    await expect(page.locator("#view-mode-menu-btn")).toBeDisabled();
 
     await page.locator("#ai-diff-preview-close").click();
     await expect(page.locator("#ai-proof-editor-wrap")).toBeHidden();
+    await expect(page.locator("#view-mode-main-btn")).toBeEnabled();
+    await expect(page.locator("#view-mode-menu-btn")).toBeEnabled();
   });
 
   test("compare wrap width matches across themes", async ({ page }) => {
