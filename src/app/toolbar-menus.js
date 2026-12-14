@@ -124,3 +124,6 @@ hooks.closeOverflowMenu = closeOverflowMenu;
 hooks.toggleOverflowMenu = toggleOverflowMenu;
 hooks.syncToolbarBarPlacement = syncToolbarBarPlacement;
 hooks.dismissOpenOverlay = dismissOpenOverlay;
+
+// Relocate as soon as this module loads (boot listeners also call on resize).
+syncToolbarBarPlacement();
