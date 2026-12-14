@@ -1269,7 +1269,15 @@ test.describe("editor + render", () => {
     await shortDiagram.locator(".mermaid-zoom-btn").click();
     const zoomDialog = page.locator("#mermaid-zoom-dialog");
     await expect(zoomDialog).toBeVisible();
-    await expect.poll(async () => (await measureZoomDialog()).ready).toBe(true);
+    // Dialog opens at CSS 95vh, then JS sizes to the diagram. `ready` alone
+    // races that sync (dialogH can still be ~vh95 while needed is short).
+    await expect
+      .poll(async () => {
+        const m = await measureZoomDialog();
+        if (!m.ready || !(m.needed < m.vh95 - 20)) return false;
+        return Math.abs(m.dialogH - m.needed) < 12;
+      })
+      .toBe(true);
 
     const short = await measureZoomDialog();
     expect(short.needed).toBeLessThan(short.vh95);
@@ -1295,7 +1303,8 @@ test.describe("editor + render", () => {
     await expect
       .poll(async () => {
         const m = await measureZoomDialog();
-        return m.needed > m.rem52 && m.needed > m.vh95 + 20;
+        if (!(m.needed > m.rem52 && m.needed > m.vh95 + 20)) return false;
+        return Math.abs(m.dialogH - m.vh95) < 8;
       })
       .toBe(true);
 
