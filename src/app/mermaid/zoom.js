@@ -222,6 +222,9 @@ export function openMermaidZoom(host) {
 
   applyMermaidZoom();
   mermaidZoomDialog.showModal();
+  // showModal is required before sync (it no-ops while closed). Shrink off the
+  // CSS 95vh fallback ASAP; rAF below re-measures after layout/fit.
+  syncMermaidZoomDialogHeight();
 
   // Keys/wheel over the SVG stay inside the iframe — listen there.
   // Focus is moved to the stage after open, so Escape would not reach the
