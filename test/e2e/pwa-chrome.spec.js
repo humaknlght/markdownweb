@@ -1,5 +1,11 @@
 import { expect, test } from "./fixtures.js";
-import { clearAppStorage, preparePage, waitForAppReady } from "./helpers.js";
+import {
+  clearAppStorage,
+  fillEditor,
+  preparePage,
+  previewLocator,
+  waitForAppReady,
+} from "./helpers.js";
 
 /**
  * Simulate an installed PWA before app modules read display-mode / WCO.
@@ -141,5 +147,58 @@ test.describe("PWA toolbar chrome", () => {
     // Transparent border (layout width may remain 1px) — not a visible chrome edge.
     expect(style.borderTopColor).toMatch(/rgba?\(\s*0,\s*0,\s*0,\s*0\s*\)/);
     expect(style.backgroundColor).toMatch(/rgba?\(\s*0,\s*0,\s*0,\s*0\s*\)/);
+  });
+
+  test("mermaid zoom dialog clears the Window Controls Overlay titlebar", async ({
+    page,
+  }) => {
+    await mockInstalledPwa(page, { standalone: true, wcoVisible: true });
+    await preparePage(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+    await clearAppStorage(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+    await page.evaluate(() => {
+      localStorage.setItem(
+        "md-editor:draft",
+        JSON.stringify({ v: 1, docKey: "untitled", content: "" }),
+      );
+    });
+    await page.goto("/");
+    await waitForAppReady(page);
+
+    await fillEditor(page, "```mermaid\nflowchart LR\n  A-->B\n```\n");
+    const diagram = previewLocator(page, ".mermaid").first();
+    await expect(diagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
+    await diagram.locator(".mermaid-zoom-btn").click();
+
+    const zoomDialog = page.locator("#mermaid-zoom-dialog");
+    await expect(zoomDialog).toBeVisible();
+
+    const layout = await zoomDialog.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const toolbarH = Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          "--toolbar-h",
+        ),
+      );
+      return {
+        top: rect.top,
+        left: rect.left,
+        right: rect.right,
+        bottom: rect.bottom,
+        toolbarH,
+        viewportW: window.innerWidth,
+        viewportH: window.innerHeight,
+      };
+    });
+
+    // Fully inside the viewport with rounded corners clear of the titlebar.
+    expect(layout.toolbarH).toBeGreaterThan(0);
+    expect(layout.top).toBeGreaterThanOrEqual(layout.toolbarH);
+    expect(layout.left).toBeGreaterThanOrEqual(0);
+    expect(layout.right).toBeLessThanOrEqual(layout.viewportW);
+    expect(layout.bottom).toBeLessThanOrEqual(layout.viewportH);
   });
 });

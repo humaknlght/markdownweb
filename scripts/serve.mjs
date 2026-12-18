@@ -314,7 +314,8 @@ async function tryServeGuide(logicalPath, res) {
 
 /**
  * Prefer a mkcert-issued cert (locally trusted → SW + HTTP cache work).
- * Fall back to an OpenSSL self-signed cert when mkcert is unavailable.
+ * Fall back to an OpenSSL self-signed cert when mkcert is unavailable
+ * (missing, wrong CPU arch without Rosetta, or generation failure).
  */
 async function ensureLocalTls() {
   const dir = path.join(os.tmpdir(), "markdown-editor-certs");
@@ -326,38 +327,48 @@ async function ensureLocalTls() {
 
   const mkcertBin = await resolveMkcert();
   if (mkcertBin) {
-    const issuer = await readTextIfExists(mkcertMarker);
-    const needMkcert =
-      issuer !== "mkcert" ||
-      !(await exists(mkcertKey)) ||
-      !(await exists(mkcertCert));
+    try {
+      const issuer = await readTextIfExists(mkcertMarker);
+      const needMkcert =
+        issuer !== "mkcert" ||
+        !(await exists(mkcertKey)) ||
+        !(await exists(mkcertCert));
 
-    if (needMkcert) {
-      // Idempotent when the local CA is already installed.
+      // Idempotent when the local CA is already trusted. Needs an interactive
+      // sudo prompt the first time; non-interactive runs leave the CA untrusted.
+      let caTrusted = false;
       try {
         await execFileAsync(mkcertBin, ["-install"]);
+        caTrusted = true;
       } catch (err) {
         console.warn(
-          `mkcert -install failed (${err.message || err}); cert may still work if the CA was installed earlier`,
+          `mkcert -install failed (${err.message || err}); run \`mkcert -install\` in a terminal (password required) for a browser-trusted cert`,
         );
       }
-      await execFileAsync(mkcertBin, [
-        "-key-file",
-        mkcertKey,
-        "-cert-file",
-        mkcertCert,
-        "localhost",
-        "127.0.0.1",
-        "::1",
-      ]);
-      await fs.writeFile(mkcertMarker, "mkcert\n");
-    }
 
-    return {
-      key: await fs.readFile(mkcertKey),
-      cert: await fs.readFile(mkcertCert),
-      trusted: true,
-    };
+      if (needMkcert) {
+        await execFileAsync(mkcertBin, [
+          "-key-file",
+          mkcertKey,
+          "-cert-file",
+          mkcertCert,
+          "localhost",
+          "127.0.0.1",
+          "::1",
+        ]);
+        await fs.writeFile(mkcertMarker, "mkcert\n");
+      }
+
+      return {
+        key: await fs.readFile(mkcertKey),
+        cert: await fs.readFile(mkcertCert),
+        trusted: caTrusted,
+      };
+    } catch (err) {
+      console.warn(
+        `mkcert cert generation failed (${err.message || err}); falling back to OpenSSL self-signed cert`,
+      );
+    }
   }
 
   // Legacy OpenSSL fallback (browsers will warn; SW registration / HTTP cache suffer).
@@ -391,14 +402,43 @@ async function ensureLocalTls() {
   };
 }
 
+/**
+ * Return a runnable mkcert binary, or null.
+ * `which` alone is not enough: an Intel Homebrew leftover on Apple Silicon
+ * without Rosetta fails at spawn with errno -86 (Bad CPU type). Prefer the
+ * first PATH entry that actually executes.
+ */
 async function resolveMkcert() {
+  let candidates = [];
   try {
-    const { stdout } = await execFileAsync("which", ["mkcert"]);
-    const bin = stdout.trim();
-    return bin || null;
+    const { stdout } = await execFileAsync("which", ["-a", "mkcert"]);
+    candidates = stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
   } catch {
     return null;
   }
+
+  const spawnFailures = [];
+  for (const bin of candidates) {
+    try {
+      await execFileAsync(bin, ["-version"]);
+      return bin;
+    } catch (err) {
+      // Non-zero exit still means the binary executed; only spawn failures
+      // (wrong arch, missing interpreter, etc.) mean this candidate is unusable.
+      if (typeof err.code === "number") return bin;
+      spawnFailures.push(`${bin} (${err.message || err})`);
+    }
+  }
+
+  if (spawnFailures.length) {
+    console.warn(
+      `mkcert found but cannot run: ${spawnFailures.join("; ")}; using OpenSSL fallback`,
+    );
+  }
+  return null;
 }
 
 async function readTextIfExists(filePath) {

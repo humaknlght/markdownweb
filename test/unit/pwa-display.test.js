@@ -95,6 +95,22 @@ describe("PWA toolbar border CSS", () => {
     );
     assert.doesNotMatch(toolbarBlock[0], /border-top:/);
   });
+
+  it("insets the mermaid zoom dialog below the WCO titlebar", async () => {
+    const css = flattenCssFileSync(path.join(root, "src/styles/styles.css"));
+    const block = css.match(
+      /html\[data-wco\]\s*\.mermaid-zoom-dialog\s*\{[^}]+\}/,
+    );
+    assert.ok(block, "expected html[data-wco] .mermaid-zoom-dialog rule");
+    assert.match(
+      block[0],
+      /max-height:\s*calc\(100%\s*-\s*var\(--toolbar-h\)\s*-\s*1\.5rem\)/,
+    );
+    assert.match(
+      block[0],
+      /margin:\s*calc\(var\(--toolbar-h\)\s*\+\s*0\.75rem\)\s+auto\s+0\.75rem/,
+    );
+  });
 });
 
 describe("PWA manifest + theme-color", () => {
