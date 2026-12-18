@@ -162,6 +162,18 @@ html[data-mermaid-look="handDrawn"] {
   overflow: hidden;
 }
 
+/*
+ * WCO: the modal is centered in the full viewport, which includes the
+ * titlebar overlay. Shrink + offset so rounded corners stay fully visible
+ * below env(titlebar-area-height) (via --toolbar-h).
+ */
+html[data-wco] .mermaid-zoom-dialog {
+  width: min(96vw, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+  max-height: calc(100% - var(--toolbar-h) - 1.5rem);
+  margin: calc(var(--toolbar-h) + 0.75rem) auto 0.75rem;
+}
+
 .mermaid-zoom-dialog::backdrop {
   background: color-mix(in srgb, #080a0e 72%, transparent);
 }
