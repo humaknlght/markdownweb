@@ -236,12 +236,25 @@ export function syncCompareWrapWidth() {
   }
   document.body.dataset.compareWrap = "1";
   setRootVars({ "--compare-wrap-width": `${width}px` });
-  // Let width apply before measuring scrollbar gutters.
+  // Flush the wrap width so clientWidth includes the reserved scrollbar gutter,
+  // then size both highlight layers to the textareas in this turn. The left
+  // overlay already resizes from the editor ResizeObserver; waiting a frame
+  // for the right overlay leaves it stale while wrap/theme layout is still
+  // moving (Linux classic scrollbars make that a ~15px gutter miss).
+  void editor.offsetWidth;
+  if (aiProofEditor) void aiProofEditor.offsetWidth;
+  syncCompareHighlightMetrics();
+  // Gutters and theme chrome can still settle on the next frame.
   requestAnimationFrame(() => {
     if (!isDiffPreviewActive()) return;
-    syncDiffPreviewHighlightMetrics();
-    hooks.syncEditorHighlightScroll?.({ insets: true });
+    syncCompareHighlightMetrics();
   });
+}
+
+/** Size both compare highlight layers to the current textarea content boxes. */
+function syncCompareHighlightMetrics() {
+  syncDiffPreviewHighlightMetrics();
+  hooks.syncEditorHighlightScroll?.({ insets: true });
 }
 
 export function clearCompareWrapWidth() {

@@ -33,7 +33,7 @@
     "husky": "^9.1.7",
     "jsdom": "^31.3.0",
     "marked": "^18.4.1",
-    "playwright": "~1.65.2",
+    "playwright": "~1.66.0",
     "sharp": "^0.35.6"
   },
   "dependencies": {

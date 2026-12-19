@@ -164,6 +164,18 @@ test.describe("history", () => {
       document.documentElement.style.setProperty("--split", "32%");
       window.dispatchEvent(new Event("resize"));
     });
+    await expect
+      .poll(async () =>
+        page.evaluate(async () => {
+          const editorEl = document.getElementById("editor");
+          const first = editorEl?.clientWidth ?? 0;
+          await new Promise((r) => requestAnimationFrame(() => r()));
+          await new Promise((r) => requestAnimationFrame(() => r()));
+          const second = editorEl?.clientWidth ?? 0;
+          return first > 0 && first === second;
+        }),
+      )
+      .toBe(true);
 
     const themes = [
       "github-light",
@@ -196,10 +208,13 @@ test.describe("history", () => {
         await page.evaluate(() => window.dispatchEvent(new Event("resize")));
       }
 
+      // Capture alignment in the same sample the poll accepts. A later read
+      // can land after wrap width moves again and the overlay is mid-sync.
+      let align = null;
       await expect
         .poll(
-          async () =>
-            page.evaluate(() => {
+          async () => {
+            align = await page.evaluate(() => {
               const left = document.getElementById("editor");
               const right = document.getElementById("ai-proof-editor");
               const formatBar = document.getElementById("format-bar");
@@ -221,7 +236,7 @@ test.describe("history", () => {
               if (Math.abs(left.clientWidth - right.clientWidth) > 1) {
                 return null;
               }
-              // Wait until overlay gutters catch up (set in rAF after theme/resize).
+              // Wait until overlay gutters catch up after theme/resize.
               if (
                 Math.abs(left.clientWidth - leftHl.clientWidth) > 1 ||
                 Math.abs(right.clientWidth - rightHl.clientWidth) > 1
@@ -253,7 +268,18 @@ test.describe("history", () => {
                 leftHlDelta: Math.abs(left.clientWidth - leftHl.clientWidth),
                 rightHlDelta: Math.abs(right.clientWidth - rightHl.clientWidth),
               };
-            }),
+            });
+            if (
+              !align ||
+              align.barTitleDelta > 1 ||
+              align.editorTopDelta > 1 ||
+              align.leftHlDelta > 1 ||
+              align.rightHlDelta > 1
+            ) {
+              return null;
+            }
+            return align;
+          },
           { timeout: 8_000 },
         )
         .toEqual(
@@ -265,26 +291,6 @@ test.describe("history", () => {
           }),
         );
 
-      const align = await page.evaluate(() => {
-        const left = document.getElementById("editor");
-        const right = document.getElementById("ai-proof-editor");
-        const leftHl = document.getElementById("editor-highlight");
-        const rightHl = document.getElementById("ai-proof-highlight");
-        const formatBar = document.getElementById("format-bar");
-        const titlebar = document.getElementById("ai-diff-preview-titlebar");
-        return {
-          barTitleDelta: Math.abs(
-            (formatBar?.getBoundingClientRect().height ?? 0) -
-              (titlebar?.getBoundingClientRect().height ?? 0),
-          ),
-          editorTopDelta: Math.abs(
-            left.getBoundingClientRect().top -
-              right.getBoundingClientRect().top,
-          ),
-          leftHlDelta: Math.abs(left.clientWidth - leftHl.clientWidth),
-          rightHlDelta: Math.abs(right.clientWidth - rightHl.clientWidth),
-        };
-      });
       expect(
         align.barTitleDelta,
         `${theme}: titlebar height vs format-bar`,
