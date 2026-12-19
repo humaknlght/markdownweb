@@ -1,4 +1,5 @@
 import { clearRule, setRule } from "../lib/dynamic-style.js";
+import { applyDiffMarksToHighlightHtml } from "../lib/text-diff.js";
 import { trustedSanitizedHtml } from "../lib/trusted-html.js";
 import { EDITOR_HIGHLIGHT_MAX } from "./constants.js";
 import { hooks } from "./hooks.js";
@@ -24,12 +25,15 @@ import {
 let highlightedValue = null;
 let highlightedExternal = false;
 let highlightedLangCount = -1;
+/** @type {string | null} */
+let highlightedHistoryBaseline = null;
 
 export function updateEditorHighlight() {
   const value = editor.value;
   highlightedValue = value;
   highlightedExternal = state.contentIsExternal;
   highlightedLangCount = hljs.listLanguages().length;
+  highlightedHistoryBaseline = state.historyCompareBaseline;
   let html = "";
   if (value) {
     // Untrusted external content: plain escaped text only — no highlighter.
@@ -43,26 +47,39 @@ export function updateEditorHighlight() {
       }
     }
   }
-  // Trailing newline keeps the highlight layer height aligned with the textarea.
-  // Sanitize before innerHTML so textarea value cannot be reinterpreted as markup
-  // (CodeQL js/xss-through-dom). Highlight output is span/class only.
+  // History compare treats the live editor as the "after" text, so insert
+  // marks belong on this overlay. Apply after embed decoration so offsets
+  // match the visible source.
+  let decorated = decorateEmbedTokens(html);
+  const historyCompare =
+    document.body.dataset.diffPreview === "history" &&
+    state.historyCompareBaseline != null;
+  if (historyCompare) {
+    decorated = applyDiffMarksToHighlightHtml(
+      decorated,
+      state.historyCompareBaseline,
+      value,
+    );
+  }
   editorHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
     trustedSanitizedHtml(
-      DOMPurify.sanitize(`${decorateEmbedTokens(html)}\n`, {
-        ALLOWED_TAGS: ["span"],
+      DOMPurify.sanitize(`${decorated}\n`, {
+        ALLOWED_TAGS: historyCompare ? ["span", "mark"] : ["span"],
         ALLOWED_ATTR: ["class"],
       }),
     )
   );
+  if (historyCompare) hooks.refreshHistoryComparePreview?.();
   syncEditorHighlightScroll({ insets: true });
 }
 
-/** Re-highlight only when the text, trust mode, or loaded grammars changed. */
+/** Re-highlight only when the text, trust mode, loaded grammars, or history baseline changed. */
 export function refreshEditorHighlight() {
   if (
     editor.value === highlightedValue &&
     state.contentIsExternal === highlightedExternal &&
-    hljs.listLanguages().length === highlightedLangCount
+    hljs.listLanguages().length === highlightedLangCount &&
+    state.historyCompareBaseline === highlightedHistoryBaseline
   ) {
     return;
   }
@@ -146,6 +163,11 @@ export function syncEditorHighlightScroll({ insets = false } = {}) {
 }
 
 export function setEditorValue(text) {
+  // A wholesale replace (open, new, restore) leaves the history snapshot stale.
+  // Callers render the new text themselves, after any trust-mode change.
+  if (hooks.isHistoryDiffPreviewActive?.()) {
+    hooks.clearDiffPreviewPane({ restoreMarkdown: false });
+  }
   editor.value = collapseDataUris(text ?? "");
   collapsedSections.clear();
   hooks.invalidateCaretLineCache?.();

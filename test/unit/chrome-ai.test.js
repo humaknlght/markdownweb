@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   acceptProofreadResult,
   accumulateStream,
+  applyBeforeDiffMarksToHighlightHtml,
   applyDiffMarksToHighlightHtml,
   availabilityLabel,
   BR_PLACEHOLDER,
@@ -19,6 +20,7 @@ import {
   isLightProofreadEdit,
   mapWithConcurrency,
   markdownFenceStructureIntact,
+  originalDeleteRanges,
   preserveEdgeWhitespace,
   promptSystemFor,
   proofreadReplaceSpans,
@@ -327,6 +329,12 @@ describe("chrome-ai helpers", () => {
     ]);
   });
 
+  it("originalDeleteRanges maps deletes onto the original string", () => {
+    assert.deepEqual(originalDeleteRanges("I seen him", "I saw him"), [
+      { start: 2, end: 6 },
+    ]);
+  });
+
   it("wrapTextRangesInHtml keeps marks valid across highlight spans", () => {
     const highlighted =
       '<span class="hljs-section"># Hello</span>\n\nbody text';
@@ -348,6 +356,18 @@ describe("chrome-ai helpers", () => {
     );
     assert.match(html, /hljs-section/);
     assert.match(html, /<mark class="ai-diff">world<\/mark>/);
+  });
+
+  it("applyBeforeDiffMarksToHighlightHtml marks deleted spans in the original", () => {
+    const highlighted =
+      '<span class="hljs-section"># Title</span>\n\nhello there';
+    const html = applyBeforeDiffMarksToHighlightHtml(
+      highlighted,
+      "# Title\n\nhello there",
+      "# Title\n\nhello world",
+    );
+    assert.match(html, /hljs-section/);
+    assert.match(html, /<mark class="ai-diff-del">there<\/mark>/);
   });
 
   it("splitProofreadChunks preserves the full text when joined", () => {

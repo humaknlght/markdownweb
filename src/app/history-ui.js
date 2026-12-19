@@ -90,7 +90,8 @@ export async function compareHistoryEntry(index) {
   const current = hooks.getMarkdownSource();
   const title = entry?.title || "Untitled";
   const subtitle = entry?.savedAt ? formatRelativeTime(entry.savedAt) : "";
-  hooks.showDiffPreviewPane(current, content, {
+  // Older snapshot is the before text; the live document is the after text.
+  hooks.showDiffPreviewPane(content, current, {
     ariaLabel: `History comparison: ${title}`,
     mode: "history",
     title,
