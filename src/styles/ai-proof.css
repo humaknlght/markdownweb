@@ -185,8 +185,8 @@ body[data-ai-proof-preview="1"][data-compare-wrap="1"] #ai-proof-highlight {
   background: color-mix(in srgb, var(--chrome-focus) 35%, transparent);
 }
 
-.ai-diff {
-  background: color-mix(in srgb, #3fb950 38%, transparent);
+.ai-diff,
+.ai-diff-del {
   color: inherit;
   border-radius: 2px;
   /* No horizontal padding — it changes measure width and desyncs wrap vs the left editor. */
@@ -195,9 +195,22 @@ body[data-ai-proof-preview="1"][data-compare-wrap="1"] #ai-proof-highlight {
   -webkit-box-decoration-break: clone;
 }
 
+.ai-diff {
+  background: color-mix(in srgb, #3fb950 38%, transparent);
+}
+
+.ai-diff-del {
+  background: color-mix(in srgb, #f85149 38%, transparent);
+}
+
 html[data-theme="github-light"] .ai-diff,
 html[data-theme="sepia"] .ai-diff {
   background: color-mix(in srgb, #1a7f37 28%, transparent);
+}
+
+html[data-theme="github-light"] .ai-diff-del,
+html[data-theme="sepia"] .ai-diff-del {
+  background: color-mix(in srgb, #cf222e 28%, transparent);
 }
 
 .ai-modal-actions {

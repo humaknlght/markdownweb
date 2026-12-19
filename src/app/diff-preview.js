@@ -1,5 +1,8 @@
 import { clearRule, setRootVars, setRule } from "../lib/dynamic-style.js";
-import { applyDiffMarksToHighlightHtml } from "../lib/text-diff.js";
+import {
+  applyBeforeDiffMarksToHighlightHtml,
+  applyDiffMarksToHighlightHtml,
+} from "../lib/text-diff.js";
 import {
   trustedSanitizedHtml,
   trustedStaticHtml,
@@ -18,6 +21,7 @@ import {
   state,
 } from "./state.js";
 import {
+  collapseDataUris,
   DOMPurify,
   escapeHtml,
   highlightEditorMarkdown,
@@ -37,7 +41,14 @@ export const aiDiffPreviewSubtitle = document.getElementById(
   "ai-diff-preview-subtitle",
 );
 
+/** Cached syntax highlight for the history snapshot on the right pane. */
+let historyCompareRightHtml = "";
+let historyCompareRightText = "";
+
 /**
+ * AI modes show `corrected` on the right and mark inserts against `original`.
+ * History mode shows the older snapshot (`original`) on the right with delete
+ * marks, and marks inserts on the live editor (`corrected`).
  * @param {string} original
  * @param {string} corrected
  * @param {{
@@ -71,8 +82,20 @@ export function showDiffPreviewPane(original, corrected, opts = {}) {
         (mode === "history" ? "History comparison" : "Proofread result"),
     );
   }
-  const text = String(corrected ?? "");
+  // AI compare: left editor is the original, right pane is the suggestion.
+  // History compare: right pane is the older snapshot, left editor is current.
+  const historyCompare = mode === "history";
+  // Snapshots store expanded data-URI images; the editor holds collapsed
+  // `…#id` tokens. Collapse the snapshot so both sides diff the same form.
+  const text = historyCompare
+    ? collapseDataUris(original ?? "")
+    : String(corrected ?? "");
+  const current = historyCompare
+    ? String(editor?.value ?? corrected ?? "")
+    : String(corrected ?? "");
   aiProofEditor.value = text;
+  historyCompareRightHtml = "";
+  historyCompareRightText = "";
   let highlighted = "";
   if (text) {
     if (text.length > EDITOR_HIGHLIGHT_MAX) {
@@ -84,20 +107,25 @@ export function showDiffPreviewPane(original, corrected, opts = {}) {
         highlighted = escapeHtml(text);
       }
     }
-    highlighted = applyDiffMarksToHighlightHtml(
-      highlighted,
-      original ?? "",
-      text,
-    );
+    if (historyCompare) {
+      historyCompareRightHtml = highlighted;
+      historyCompareRightText = text;
+      highlighted = applyBeforeDiffMarksToHighlightHtml(
+        highlighted,
+        text,
+        current,
+      );
+    } else {
+      highlighted = applyDiffMarksToHighlightHtml(
+        highlighted,
+        original ?? "",
+        text,
+      );
+    }
   }
-  aiProofHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
-    trustedSanitizedHtml(
-      DOMPurify.sanitize(`${highlighted}\n`, {
-        ALLOWED_TAGS: ["span", "mark"],
-        ALLOWED_ATTR: ["class"],
-      }),
-    )
-  );
+  state.historyCompareBaseline = historyCompare ? text : null;
+  hooks.updateEditorHighlight?.();
+  setDiffPreviewHighlightHtml(highlighted);
   syncCompareWrapWidth();
   if (state.syncScrollEnabled) {
     hooks.syncPreviewFromEditor();
@@ -122,6 +150,10 @@ export function clearDiffPreviewPane({ restoreMarkdown = true } = {}) {
   }
   delete document.body.dataset.aiProofPreview;
   delete document.body.dataset.diffPreview;
+  state.historyCompareBaseline = null;
+  historyCompareRightHtml = "";
+  historyCompareRightText = "";
+  hooks.updateEditorHighlight?.();
   clearCompareWrapWidth();
   if (aiProofEditorWrap) aiProofEditorWrap.hidden = true;
   hideDiffPreviewTitlebar();
@@ -148,6 +180,41 @@ export function isDiffPreviewActive() {
 
 export function isHistoryDiffPreviewActive() {
   return document.body.dataset.diffPreview === "history";
+}
+
+/**
+ * @param {string} highlighted
+ */
+function setDiffPreviewHighlightHtml(highlighted) {
+  if (!aiProofHighlightCode) return;
+  aiProofHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(
+      DOMPurify.sanitize(`${highlighted}\n`, {
+        ALLOWED_TAGS: ["span", "mark"],
+        ALLOWED_ATTR: ["class"],
+      }),
+    )
+  );
+}
+
+/**
+ * Recompute history delete marks against the live editor text.
+ * The snapshot body stays put; only the red ranges follow left-side edits.
+ */
+export function refreshHistoryComparePreview() {
+  if (!isHistoryDiffPreviewActive() || state.historyCompareBaseline == null) {
+    return;
+  }
+  const current = String(editor?.value ?? "");
+  const highlighted = historyCompareRightHtml
+    ? applyBeforeDiffMarksToHighlightHtml(
+        historyCompareRightHtml,
+        historyCompareRightText,
+        current,
+      )
+    : "";
+  setDiffPreviewHighlightHtml(highlighted);
+  hooks.syncDiffPreviewHighlightMetrics?.();
 }
 
 /**
@@ -368,6 +435,7 @@ hooks.showDiffPreviewPane = showDiffPreviewPane;
 hooks.clearDiffPreviewPane = clearDiffPreviewPane;
 hooks.isDiffPreviewActive = isDiffPreviewActive;
 hooks.isHistoryDiffPreviewActive = isHistoryDiffPreviewActive;
+hooks.refreshHistoryComparePreview = refreshHistoryComparePreview;
 hooks.syncCompareWrapWidth = syncCompareWrapWidth;
 hooks.clearCompareWrapWidth = clearCompareWrapWidth;
 hooks.syncDiffPreviewHighlightMetrics = syncDiffPreviewHighlightMetrics;

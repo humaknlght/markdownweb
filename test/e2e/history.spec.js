@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.js";
-import { openFreshApp } from "./helpers.js";
+import { fillEditor, openFreshApp } from "./helpers.js";
 
 /** History restore prompts when the untitled draft is dirty — always accept. */
 function acceptDiscardDialogs(page) {
@@ -104,8 +104,17 @@ test.describe("history", () => {
     await expect(page.locator("#ai-diff-preview-subtitle")).toBeVisible();
     await expect(page.locator("#ai-diff-preview-close")).toBeVisible();
     await expect(
-      page.locator("#ai-proof-highlight .ai-diff").first(),
+      page.locator("#editor-highlight .ai-diff").first(),
     ).toBeVisible();
+    await expect(
+      page.locator("#editor-highlight .ai-diff").first(),
+    ).toContainText(/Two|Second/);
+    await expect(
+      page.locator("#ai-proof-highlight .ai-diff-del").first(),
+    ).toBeVisible();
+    await expect(
+      page.locator("#ai-proof-highlight .ai-diff-del").first(),
+    ).toContainText(/One|First/);
     await expect(
       page
         .locator(
@@ -126,6 +135,116 @@ test.describe("history", () => {
     await expect(page.locator("#ai-proof-editor-wrap")).toBeHidden();
     await expect(page.locator("#view-mode-main-btn")).toBeEnabled();
     await expect(page.locator("#view-mode-menu-btn")).toBeEnabled();
+  });
+
+  test("history compare updates both sides after a left-side edit", async ({
+    page,
+  }) => {
+    acceptDiscardDialogs(page);
+    await page.clock.install();
+    await openFreshApp(page);
+
+    await fillEditor(page, "# Compare Live\n\nkeep alpha keep\n");
+    await pushHistoryNow(page, /Compare Live/);
+    await fillEditor(page, "# Compare Live\n\nkeep alpha keep\nextra tip\n");
+    await pushHistoryNow(page, /Compare Live/);
+    await page.clock.resume();
+
+    await compareHistoryAt(page, 1);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeVisible();
+    await expect(
+      page
+        .locator("#editor-highlight .ai-diff")
+        .filter({ hasText: "extra tip" }),
+    ).toBeVisible();
+
+    await fillEditor(page, "# Compare Live\n\nkeep beta keep\nextra tip\n");
+    await expect(
+      page.locator("#editor-highlight .ai-diff").filter({ hasText: "beta" }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator("#ai-proof-highlight .ai-diff-del")
+        .filter({ hasText: "alpha" }),
+    ).toBeVisible();
+    await expect(
+      page.locator("#editor-highlight .ai-diff").filter({ hasText: /^keep$/ }),
+    ).toHaveCount(0);
+
+    await fillEditor(page, "# Compare Live\n\nkeep alpha keep\n");
+    await expect(page.locator("#editor-highlight .ai-diff")).toHaveCount(0);
+    await expect(page.locator("#ai-proof-highlight .ai-diff-del")).toHaveCount(
+      0,
+    );
+  });
+
+  test("opening another document closes history compare", async ({ page }) => {
+    acceptDiscardDialogs(page);
+    await page.clock.install();
+    await openFreshApp(page);
+
+    await fillEditor(page, "# Doc A\n\nfirst\n");
+    await pushHistoryNow(page, /Doc A/);
+    await fillEditor(page, "# Doc A\n\nfirst\nsecond\n");
+    await pushHistoryNow(page, /Doc A/);
+    await page.clock.resume();
+
+    await compareHistoryAt(page, 1);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeVisible();
+
+    await page.locator("#file-input").setInputFiles({
+      name: "other.md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from("# Other Doc\n\nunrelated\n"),
+    });
+    await expect(page.locator("#editor")).toHaveValue(/Other Doc/);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeHidden();
+    await expect(page.locator("#editor-highlight .ai-diff")).toHaveCount(0);
+  });
+
+  test("history compare leaves an unchanged embedded image unmarked", async ({
+    page,
+  }) => {
+    acceptDiscardDialogs(page);
+    await page.clock.install();
+    await openFreshApp(page);
+
+    const png =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const base = `# Embed Compare\n\n![dot](${png})\n\nbody\n`;
+    // Input collapses the data URI, so fillEditor's exact-value check cannot pass.
+    await page.locator("#editor").evaluate((el, value) => {
+      el.focus();
+      el.value = value;
+      el.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertFromPaste",
+          data: value,
+        }),
+      );
+    }, base);
+    await expect(page.locator("#editor")).toHaveValue(/…#\d+\)/);
+    await pushHistoryNow(page, /Embed Compare/);
+    await fillEditor(
+      page,
+      (await page.locator("#editor").inputValue()).replace(
+        "body\n",
+        "body\nadded line\n",
+      ),
+    );
+    await pushHistoryNow(page, /Embed Compare/);
+    await page.clock.resume();
+
+    await compareHistoryAt(page, 1);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeVisible();
+    await expect(page.locator("#editor-highlight .ai-diff")).toHaveText([
+      "added line\n",
+    ]);
+    await expect(page.locator("#ai-proof-highlight .ai-diff-del")).toHaveCount(
+      0,
+    );
+    await expect(page.locator("#ai-proof-editor")).toHaveValue(/…#\d+\)/);
   });
 
   test("compare wrap width matches across themes", async ({ page }) => {
@@ -243,9 +362,7 @@ test.describe("history", () => {
               ) {
                 return null;
               }
-              const mark = document.querySelector(
-                "#ai-proof-highlight .ai-diff",
-              );
+              const mark = document.querySelector("#editor-highlight .ai-diff");
               const barH = formatBar?.getBoundingClientRect().height ?? 0;
               const titleH = titlebar?.getBoundingClientRect().height ?? 0;
               const topDelta = Math.abs(

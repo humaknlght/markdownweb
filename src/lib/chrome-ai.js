@@ -5,12 +5,14 @@
  */
 
 export {
+  applyBeforeDiffMarksToHighlightHtml,
   applyDiffMarksToHighlightHtml,
   correctedInsertRanges,
   DIFF_LINE_CELL_LIMIT,
   DIFF_TOKEN_CELL_LIMIT,
   diffWords,
   escapeAiHtml,
+  originalDeleteRanges,
   renderCorrectedDiffHtml,
   tokenizeForDiff,
   tokenizeLinesForDiff,

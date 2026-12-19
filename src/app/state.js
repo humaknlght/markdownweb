@@ -313,6 +313,12 @@ export const state = {
   toastTimer: 0,
   lastHistoryContent: "",
   historyIdbReady: false,
+  /**
+   * Older snapshot used as the history-compare "before" text.
+   * Null when history compare is inactive.
+   * @type {string | null}
+   */
+  historyCompareBaseline: null,
   persistRequested: false,
   /** @type {BroadcastChannel | null} */
   storageChannel: null,
