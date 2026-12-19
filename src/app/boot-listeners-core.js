@@ -295,6 +295,11 @@ export function setupBootCoreListeners() {
   if (typeof ResizeObserver === "function") {
     const ro = new ResizeObserver(() => {
       hooks.syncEditorHighlightScroll({ insets: true });
+      // Proof overlay width is JS-locked to the textarea content box. Resize
+      // must restyle it in the same turn or compare wrap drifts by the gutter.
+      if (hooks.isDiffPreviewActive?.()) {
+        hooks.syncDiffPreviewHighlightMetrics?.();
+      }
       hooks.invalidateScrollAnchors();
       hooks.scheduleMermaidScale();
       if (state.syncScrollEnabled) {
