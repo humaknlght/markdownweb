@@ -125,7 +125,6 @@ export const SHARE_URL_WARN_CHARS = 16_384;
 export const HISTORY_DEBOUNCE_MS = 15_000;
 export const EDITOR_HIGHLIGHT_MAX = 100_000;
 export const NARROW_MQ = "(max-width: 800px)";
-export const TEXT_FILE_RE = /\.(md|markdown|mdown|mkd|txt|html|htm)$/i;
 export const IMAGE_MIME_RE = /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/i;
 /** Raw clipboard image size cap before base64 (keeps drafts / history workable). */
 export const IMAGE_PASTE_MAX_BYTES = 2 * 1024 * 1024;

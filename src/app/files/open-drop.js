@@ -1,7 +1,26 @@
-import { TEXT_FILE_RE } from "../constants.js";
 import { hooks } from "../hooks.js";
 import { dropOverlay, fileInput, previewFrame, state } from "../state.js";
-import { openWithPicker, readTextFileMeta } from "../vendor-deps.js";
+import {
+  isEditableFileName,
+  openWithPicker,
+  readTextFileMeta,
+} from "../vendor-deps.js";
+
+const UNSUPPORTED_OPEN_FILE =
+  "Only Markdown, text, HTML, or JSON files are supported";
+
+/**
+ * Fallback `<input type="file">` / drop File: allow drawer extensions, plus
+ * unnamed text/* and application/json MIME types the OS may report.
+ * @param {File} file
+ * @returns {boolean}
+ */
+function isOpenableLocalFile(file) {
+  if (!file) return false;
+  if (isEditableFileName(file.name || "")) return true;
+  const type = String(file.type || "");
+  return type.startsWith("text/") || type.startsWith("application/json");
+}
 
 export function loadExternalLocalFile({
   text,
@@ -32,12 +51,8 @@ export function loadExternalLocalFile({
  */
 export function handleFile(file) {
   if (!file) return;
-  if (
-    !TEXT_FILE_RE.test(file.name) &&
-    !file.type.startsWith("text/") &&
-    file.type !== "text/html"
-  ) {
-    hooks.showToast("Only Markdown, text, or HTML files are supported");
+  if (!isOpenableLocalFile(file)) {
+    hooks.showToast(UNSUPPORTED_OPEN_FILE);
     return;
   }
   if (!hooks.confirmDiscardIfDirty()) return;
@@ -69,8 +84,8 @@ export async function openLocalFileChooser(options = {}) {
       const picked = await openWithPicker(pickerWindow);
       if (!picked) return;
       const name = picked.handle.name || "";
-      if (!TEXT_FILE_RE.test(name)) {
-        hooks.showToast("Only Markdown, text, or HTML files are supported");
+      if (!isEditableFileName(name)) {
+        hooks.showToast(UNSUPPORTED_OPEN_FILE);
         return;
       }
       if (!hooks.confirmDiscardIfDirty()) return;
@@ -98,8 +113,8 @@ export async function openLocalFileChooser(options = {}) {
 export async function openLaunchedFile(fileHandle) {
   if (fileHandle?.kind !== "file") return;
   const name = fileHandle.name || "";
-  if (!TEXT_FILE_RE.test(name)) {
-    hooks.showToast("Only Markdown, text, or HTML files are supported");
+  if (!isEditableFileName(name)) {
+    hooks.showToast(UNSUPPORTED_OPEN_FILE);
     return;
   }
   if (!hooks.confirmDiscardIfDirty()) return;

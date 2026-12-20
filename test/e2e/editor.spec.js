@@ -163,6 +163,54 @@ test.describe("editor + render", () => {
     await expect(page.locator("#save-btn")).not.toHaveClass(/is-dirty/);
   });
 
+  test("open file via picker accepts JSON", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      window.showOpenFilePicker = async () => {
+        const handle = {
+          kind: "file",
+          name: "data.json",
+          queryPermission: async () => "granted",
+          requestPermission: async () => "granted",
+          getFile: async () => {
+            const blob = new Blob(['{\n  "ok": true\n}\n'], {
+              type: "application/json",
+            });
+            return new File([blob], "data.json", {
+              type: "application/json",
+              lastModified: 1_700_000_000_000,
+            });
+          },
+        };
+        return [handle];
+      };
+    });
+
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await openFreshApp(page);
+    await page.locator("#files-toggle-btn").click();
+    await page.locator("#files-open-file-btn").click();
+    await expect(page.locator("#open-url-dialog")).toBeVisible();
+    await page.locator("#open-url-pick-file-btn").click();
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await expect(page.locator("#editor")).toHaveValue(/"ok": true/);
+    await expect(page.locator("#toast")).not.toHaveText(/supported/);
+  });
+
+  test("file input accepts JSON", async ({ page }) => {
+    page.on("dialog", (dialog) => dialog.accept());
+    await openFreshApp(page);
+    await page.locator("#file-input").setInputFiles({
+      name: "data.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{\n  "from": "input"\n}\n'),
+    });
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await expect(page.locator("#editor")).toHaveValue(/"from": "input"/);
+    await expect(page.locator("#toast")).not.toHaveText(/supported/);
+  });
+
   test("Cmd/Ctrl+O opens a file even when the preview iframe is focused", async ({
     page,
   }) => {

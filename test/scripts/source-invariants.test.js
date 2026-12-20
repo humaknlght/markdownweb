@@ -251,6 +251,17 @@ describe("static source invariants", () => {
     }
   });
 
+  it("opens JSON through the same editable-name check as the Files drawer", async () => {
+    const openDrop = await fs.readFile(
+      path.join(srcDir, "app/files/open-drop.js"),
+      "utf8",
+    );
+    assert.match(openDrop, /isEditableFileName/);
+    assert.doesNotMatch(openDrop, /TEXT_FILE_RE/);
+    const html = await fs.readFile(path.join(srcDir, "index.html"), "utf8");
+    assert.match(html, /id="file-input"[\s\S]*?accept="[^"]*\.json/);
+  });
+
   it("keeps main stylesheet feature files at most 300 lines", async () => {
     const entry = path.join(srcDir, "styles", "styles.css");
     const files = collectCssGraphSync(entry).filter(
