@@ -184,7 +184,14 @@ export function rejectExternalContent() {
     state.currentFilePath = snapshot.filePath;
     state.contentSource = snapshot.contentSource ?? null;
     state.savedSnapshot = snapshot.savedSnapshot;
-    state.currentFileRevision = snapshot.fileRevision ?? null;
+    if (snapshot.fileRevision?.source && snapshot.fileRevision.value) {
+      hooks.setCurrentFileRevision(
+        snapshot.fileRevision.source,
+        snapshot.fileRevision.value,
+      );
+    } else {
+      hooks.clearCurrentFileRevision();
+    }
     hooks.updateDocumentTitle();
     hooks.updateSaveButton();
     hooks.highlightActiveFileInTree();

@@ -404,7 +404,7 @@ export async function regrantFolderPermission() {
         state.currentFilePath,
       );
       if (resolved) {
-        hooks.bindCurrentFile(
+        await hooks.bindRestoredLocalFile(
           resolved,
           resolved.name || state.currentFileName,
           state.currentFilePath,

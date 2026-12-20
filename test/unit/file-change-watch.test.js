@@ -40,4 +40,34 @@ describe("file change watch", () => {
     const app = await fs.readFile(path.join(root, "src/app/app.js"), "utf8");
     assert.match(app, /file-change-watch\.js/);
   });
+
+  it("restores the disk revision so a reloaded last file still watches", async () => {
+    const constants = await fs.readFile(
+      path.join(root, "src/app/constants.js"),
+      "utf8",
+    );
+    assert.match(constants, /currentFileRevision:/);
+
+    const model = await fs.readFile(
+      path.join(root, "src/app/document-model.js"),
+      "utf8",
+    );
+    assert.match(model, /persistCurrentFileRevision/);
+    assert.match(model, /export function readPersistedCurrentFileRevision/);
+
+    const bootstrap = await fs.readFile(
+      path.join(root, "src/app/files/bootstrap.js"),
+      "utf8",
+    );
+    assert.match(bootstrap, /export async function bindRestoredLocalFile/);
+    assert.match(bootstrap, /readPersistedCurrentFileRevision/);
+    assert.match(bootstrap, /checkOpenFileChanged/);
+    assert.match(bootstrap, /await bindRestoredLocalFile\(/);
+
+    const tree = await fs.readFile(
+      path.join(root, "src/app/files/local-tree.js"),
+      "utf8",
+    );
+    assert.match(tree, /bindRestoredLocalFile/);
+  });
 });
