@@ -35,7 +35,6 @@ import {
   inlineScriptHashes,
 } from "./csp.mjs";
 import { injectDevLocalModulepreloads } from "./dev-module-graph.mjs";
-import { handleLocalFsRequest } from "./local-fs.mjs";
 import {
   MERMAID_SANDBOX_DIR,
   renderMermaidSandboxHtml,
@@ -489,8 +488,6 @@ async function tryServeDevHashedMermaidSandbox(logicalPath, res) {
 
 async function handleRequest(req, res) {
   try {
-    if (await handleLocalFsRequest(req, res)) return;
-
     let logicalPath = safeResolve(req.url || "/");
     if (!logicalPath) {
       res.writeHead(403, { "Cross-Origin-Resource-Policy": CORP });

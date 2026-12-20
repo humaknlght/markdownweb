@@ -244,9 +244,6 @@ export function openFilesContextMenu(x, y, target) {
   const deleteItem = filesContextMenu.querySelector(
     '[data-fs-action="delete"]',
   );
-  const revealItem = filesContextMenu.querySelector(
-    '[data-fs-action="reveal-os"]',
-  );
   const copyPathItem = filesContextMenu.querySelector(
     '[data-fs-action="copy-path"]',
   );
@@ -256,16 +253,15 @@ export function openFilesContextMenu(x, y, target) {
   const showNewFolder = showCreate && !gistMode;
   const canMutate = Boolean(id);
   const canRename = canMutate && !gistMode;
-  const canOsPath = canMutate && !hooks.isCloudFilesSource();
+  const canCopyPath = canMutate && !hooks.isCloudFilesSource();
   if (newFileItem?.parentElement)
     newFileItem.parentElement.hidden = !showCreate;
   if (newFolderItem?.parentElement)
     newFolderItem.parentElement.hidden = !showNewFolder;
   if (renameItem?.parentElement) renameItem.parentElement.hidden = !canRename;
   if (deleteItem?.parentElement) deleteItem.parentElement.hidden = !canMutate;
-  if (revealItem?.parentElement) revealItem.parentElement.hidden = !canOsPath;
   if (copyPathItem?.parentElement)
-    copyPathItem.parentElement.hidden = !canOsPath;
+    copyPathItem.parentElement.hidden = !canCopyPath;
 
   filesContextMenu.hidden = false;
   const rect = filesContextMenu.getBoundingClientRect();
