@@ -175,10 +175,48 @@ export function markDirtyBaseline() {
 export function setCurrentFileRevision(source, value) {
   const v = value == null ? "" : String(value);
   state.currentFileRevision = v ? { source, value: v } : null;
+  persistCurrentFileRevision();
 }
 
 export function clearCurrentFileRevision() {
   state.currentFileRevision = null;
+  persistCurrentFileRevision();
+}
+
+function persistCurrentFileRevision() {
+  try {
+    if (state.currentFileRevision?.source && state.currentFileRevision.value) {
+      localStorage.setItem(
+        STORAGE_KEYS.currentFileRevision,
+        JSON.stringify(state.currentFileRevision),
+      );
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.currentFileRevision);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Last open/save revision stamp, kept across reloads so file watching can
+ * resume on the restored document.
+ * @returns {{ source: "fs"|"drive"|"gist", value: string } | null}
+ */
+export function readPersistedCurrentFileRevision() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.currentFileRevision);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const source = parsed?.source;
+    const value = parsed?.value == null ? "" : String(parsed.value);
+    if ((source === "fs" || source === "drive" || source === "gist") && value) {
+      return { source, value };
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
 }
 
 /**
@@ -357,6 +395,7 @@ hooks.markCleanFromEditor = markCleanFromEditor;
 hooks.markDirtyBaseline = markDirtyBaseline;
 hooks.setCurrentFileRevision = setCurrentFileRevision;
 hooks.clearCurrentFileRevision = clearCurrentFileRevision;
+hooks.readPersistedCurrentFileRevision = readPersistedCurrentFileRevision;
 hooks.confirmOverwriteIfRemoteChanged = confirmOverwriteIfRemoteChanged;
 hooks.pathForHandle = pathForHandle;
 hooks.persistCurrentFileBinding = persistCurrentFileBinding;

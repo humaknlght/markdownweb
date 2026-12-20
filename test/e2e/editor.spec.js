@@ -11,6 +11,7 @@ import {
   openSettings,
   preparePage,
   previewLocator,
+  waitForAppReady,
 } from "./helpers.js";
 
 const mermaidFixture = readFileSync(
@@ -333,6 +334,181 @@ test.describe("editor + render", () => {
     await page.locator("#file-changed-reload-btn").click();
     await expect(page.locator("#file-changed-toast")).toBeHidden();
     await expect(page.locator("#editor")).toHaveValue(/Changed outside/);
+  });
+
+  test("restored last file still offers Reload after an external disk change", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      const DISK_KEY = "__mdRestoreWatchDisk";
+      const readDisk = () => {
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem(DISK_KEY) || "null");
+          if (parsed && typeof parsed.text === "string") return parsed;
+        } catch {
+          /* ignore */
+        }
+        return { text: "# Watched\n\nBase.", lastModified: 1_700_000_000_000 };
+      };
+      const writeDisk = (disk) => {
+        sessionStorage.setItem(DISK_KEY, JSON.stringify(disk));
+      };
+      if (!sessionStorage.getItem(DISK_KEY)) writeDisk(readDisk());
+
+      const attachFileMethods = (handle) => {
+        if (handle?.kind !== "file") return handle;
+        handle.queryPermission = async () => "granted";
+        handle.requestPermission = async () => "granted";
+        handle.getFile = async () => {
+          const disk = readDisk();
+          return new File([disk.text], handle.name || "restore-watch.md", {
+            type: "text/markdown",
+            lastModified: disk.lastModified,
+          });
+        };
+        return handle;
+      };
+
+      window.__mdSetDiskText = (text) => {
+        const disk = readDisk();
+        disk.text = String(text);
+        disk.lastModified += 1;
+        writeDisk(disk);
+      };
+
+      window.showOpenFilePicker = async () => [
+        attachFileMethods({
+          kind: "file",
+          name: "restore-watch.md",
+        }),
+      ];
+
+      // Mock handles carry methods, which IndexedDB cannot clone. Store a
+      // serializable stub and put getFile back when the app restores it.
+      const origPut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function put(value, key) {
+        if (
+          this.name === "handles" &&
+          value &&
+          typeof value === "object" &&
+          value.kind === "file"
+        ) {
+          value = { kind: "file", name: value.name };
+        }
+        return origPut.call(this, value, key);
+      };
+
+      const resultDesc = Object.getOwnPropertyDescriptor(
+        IDBRequest.prototype,
+        "result",
+      );
+      if (resultDesc?.get) {
+        Object.defineProperty(IDBRequest.prototype, "result", {
+          configurable: true,
+          enumerable: resultDesc.enumerable,
+          get() {
+            const value = resultDesc.get.call(this);
+            if (
+              value &&
+              typeof value === "object" &&
+              value.kind === "file" &&
+              typeof value.getFile !== "function"
+            ) {
+              return attachFileMethods(value);
+            }
+            return value;
+          },
+        });
+      }
+    });
+
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await openFreshApp(page);
+    await page.evaluate(() => {
+      sessionStorage.setItem(
+        "__mdRestoreWatchDisk",
+        JSON.stringify({
+          text: "# Watched\n\nBase.",
+          lastModified: 1_700_000_000_000,
+        }),
+      );
+    });
+    await page.locator("#files-toggle-btn").click();
+    await page.locator("#files-open-file-btn").click();
+    await expect(page.locator("#open-url-dialog")).toBeVisible();
+    await page.locator("#open-url-pick-file-btn").click();
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await page.locator("#external-modal .external-modal-accept").click();
+    await expect(page.locator("#external-modal")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Base/);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          localStorage.getItem("md-editor:currentFileRevision"),
+        ),
+      )
+      .toBeTruthy();
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open("md-editor-fs");
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = db.transaction("handles", "readonly");
+              const req = tx.objectStore("handles").get("currentFile");
+              req.onsuccess = () => resolve(Boolean(req.result));
+              req.onerror = () => reject(req.error);
+            });
+          } finally {
+            db.close();
+          }
+        }),
+      )
+      .toBe(true);
+
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(page.locator("#current-file-name")).toHaveText(
+      "restore-watch.md",
+    );
+    await expect(page.locator("#reload-file-btn")).toBeVisible();
+    await expect(page.locator("#file-changed-toast")).toBeHidden();
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged after reload.");
+    });
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          return page.locator("#file-changed-toast").isVisible();
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(true);
+    await expect(page.locator("#file-changed-toast-copy")).toContainText(
+      /changed on disk/i,
+    );
+
+    await page.locator("#file-changed-reload-btn").click();
+    await expect(page.locator("#file-changed-toast")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Changed after reload/);
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged while closed.");
+    });
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(page.locator("#file-changed-toast")).toBeVisible();
+    await expect(page.locator("#file-changed-toast-copy")).toContainText(
+      /changed on disk/i,
+    );
   });
 
   test("Save prompts when the on-disk file changed and cancel skips write", async ({

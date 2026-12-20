@@ -55,7 +55,7 @@ Drafts and “unsaved” snapshots are scoped per open file (and a shared **unti
 
 **Reload from file** (toolbar, next to Save) re-reads the bound local, Drive, or Gist file into the editor. Use it when another app—such as an AI agent—updated the file while it was open. If you have unsaved edits, you are asked to discard them first. The Files drawer **Refresh** only reloads the folder tree, not the open document.
 
-For **local** files opened or saved with a File System Access handle, the app also watches the file (Chrome’s `FileSystemObserver` when available, otherwise a short poll while the tab is focused). When the on-disk copy changes, a toast like the app-update banner offers **Reload** or **Dismiss**. Your own Saves do not trigger it.
+For **local** files opened or saved with a File System Access handle, the app also watches the file (Chrome’s `FileSystemObserver` when available, otherwise a short poll while the tab is focused). Watching continues after a refresh or relaunch of the last viewed document. When the on-disk copy changes, a toast like the app-update banner offers **Reload** or **Dismiss**. Your own Saves do not trigger it.
 
 | Action                      | What it does                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |

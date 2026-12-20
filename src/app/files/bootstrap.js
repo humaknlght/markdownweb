@@ -299,6 +299,31 @@ export async function restoreFilesDirectoryOnLoad() {
 }
 
 /**
+ * Re-bind a local file after reload / regrant and resume disk-change watching.
+ * `bindCurrentFile` clears the in-memory revision, so restore the persisted
+ * stamp (or the current lastModified) before the watcher compares disk.
+ * @param {FileSystemFileHandle} handle
+ * @param {string} name
+ * @param {string} [path]
+ */
+export async function bindRestoredLocalFile(handle, name, path = "") {
+  const persisted = hooks.readPersistedCurrentFileRevision?.() ?? null;
+  hooks.bindCurrentFile(handle, name, path);
+  if (persisted?.source === "fs" && persisted.value) {
+    hooks.setCurrentFileRevision("fs", persisted.value);
+  } else {
+    try {
+      const file = await handle.getFile();
+      hooks.setCurrentFileRevision("fs", file.lastModified);
+    } catch {
+      /* permission or a stale handle — watching waits until a later stamp */
+    }
+  }
+  await hooks.syncFileChangeWatch?.();
+  void hooks.checkOpenFileChanged?.();
+}
+
+/**
  * Restore the previously open file name / handle after a reload.
  * Keeps the draft in the editor; only re-binds identity for title + Save.
  */
@@ -326,7 +351,11 @@ export async function restoreCurrentFileBindingOnLoad() {
       await hooks.refreshFilesTree();
       const resolved = await resolveFilePath(state.rootDirHandle, savedPath);
       if (resolved) {
-        hooks.bindCurrentFile(resolved, resolved.name || savedName, savedPath);
+        await bindRestoredLocalFile(
+          resolved,
+          resolved.name || savedName,
+          savedPath,
+        );
         hooks.selectFsPath(savedPath);
         return;
       }
@@ -339,7 +368,11 @@ export async function restoreCurrentFileBindingOnLoad() {
     try {
       const handle = await loadStoredCurrentFileHandle();
       if (handle) {
-        hooks.bindCurrentFile(handle, handle.name || savedName, savedPath);
+        await bindRestoredLocalFile(
+          handle,
+          handle.name || savedName,
+          savedPath,
+        );
         return;
       }
     } catch (err) {
@@ -360,4 +393,5 @@ export async function restoreCurrentFileBindingOnLoad() {
 
 hooks.setupFilesDrawer = setupFilesDrawer;
 hooks.restoreFilesDirectoryOnLoad = restoreFilesDirectoryOnLoad;
+hooks.bindRestoredLocalFile = bindRestoredLocalFile;
 hooks.restoreCurrentFileBindingOnLoad = restoreCurrentFileBindingOnLoad;
