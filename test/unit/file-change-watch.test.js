@@ -33,6 +33,13 @@ describe("file change watch", () => {
     assert.match(src, /OWN_WRITE_SUPPRESS_MS/);
     assert.match(src, /fileChangedReloadDiffBtn/);
     assert.match(src, /showDiffPreviewPane/);
+    assert.match(src, /new Notification/);
+    assert.match(src, /Notification\.requestPermission/);
+    assert.match(src, /FILE_CHANGED_NOTIFICATION_TAG/);
+    assert.match(src, /osNotificationOffered/);
+    assert.match(src, /showNotification/);
+    assert.match(src, /document\.hasFocus/);
+    assert.match(src, /isAppInFocus/);
 
     const save = await fs.readFile(
       path.join(root, "src/app/files/save.js"),

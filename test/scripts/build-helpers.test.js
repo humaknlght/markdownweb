@@ -406,6 +406,8 @@ describe("pwa.mjs", () => {
     assert.match(sw, /if \(isMermaidSandboxNavigation\(url\.pathname\)\)/);
     assert.match(sw, /respondMermaidNavigation\(\s*request,\s*CACHE,/);
     assert.match(sw, /self\.skipWaiting\(\)/);
+    assert.match(sw, /notificationclick/);
+    assert.match(sw, /client\.focus\(\)/);
     assert.match(sw, /caches\.match\("\/md-offline"\)/);
     assert.match(sw, /onLine: false/);
     assert.match(sw, /!url\.startsWith\("https:\/\/"\)/);
