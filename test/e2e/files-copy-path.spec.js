@@ -27,7 +27,10 @@ async function copyLocalFilePath(page, context, appPath = "/") {
       return dir;
     };
   });
+  /** @type {string[]} */
+  const prompts = [];
   page.on("dialog", (dialog) => {
+    prompts.push(dialog.message());
     void dialog.accept("/tmp/e2e-notes");
   });
 
@@ -48,6 +51,27 @@ async function copyLocalFilePath(page, context, appPath = "/") {
   await expect
     .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
     .toBe("/tmp/e2e-notes/hello.md");
+  expect(prompts).toHaveLength(1);
+
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await row.click({ button: "right" });
+  await menu.locator('[data-fs-action="copy-path"]').click();
+  await expect(page.locator("#toast")).toHaveText("Path copied");
+  await expect
+    .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("/tmp/e2e-notes/hello.md");
+  expect(prompts).toHaveLength(1);
+
+  await page.locator("#files-open-folder-btn").click();
+  await expect(row).toBeVisible();
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await row.click({ button: "right" });
+  await menu.locator('[data-fs-action="copy-path"]').click();
+  await expect(page.locator("#toast")).toHaveText("Path copied");
+  await expect
+    .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("/tmp/e2e-notes/hello.md");
+  expect(prompts).toHaveLength(2);
 }
 
 test.describe("local file copy path", () => {

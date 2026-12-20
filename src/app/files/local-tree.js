@@ -24,6 +24,7 @@ import {
   readTextFileMeta,
   resolveFilePath,
 } from "../vendor-deps.js";
+import { clearStoredOsRootPaths } from "./local-os.js";
 
 /** Blank the previous preview and show the spinner while a drawer file loads. */
 function armDocumentOpenLoading() {
@@ -367,6 +368,7 @@ export async function pickOpenFolder() {
   if (!fsAccessSupported) return;
   try {
     const handle = await openDirectory();
+    clearStoredOsRootPaths();
     await setRootDirectory(handle, { permissionOk: true });
     hooks.showToast(`Opened ${handle.name}`);
   } catch (err) {
