@@ -244,18 +244,24 @@ export function openFilesContextMenu(x, y, target) {
   const deleteItem = filesContextMenu.querySelector(
     '[data-fs-action="delete"]',
   );
+  const copyPathItem = filesContextMenu.querySelector(
+    '[data-fs-action="copy-path"]',
+  );
   const gistMode = hooks.isGistFilesSource();
   // Gists are flat: empty-area creates a new private gist; no folders/rename.
   const showCreate = gistMode ? !id : target.kind === "directory";
   const showNewFolder = showCreate && !gistMode;
   const canMutate = Boolean(id);
   const canRename = canMutate && !gistMode;
+  const canCopyPath = canMutate && !hooks.isCloudFilesSource();
   if (newFileItem?.parentElement)
     newFileItem.parentElement.hidden = !showCreate;
   if (newFolderItem?.parentElement)
     newFolderItem.parentElement.hidden = !showNewFolder;
   if (renameItem?.parentElement) renameItem.parentElement.hidden = !canRename;
   if (deleteItem?.parentElement) deleteItem.parentElement.hidden = !canMutate;
+  if (copyPathItem?.parentElement)
+    copyPathItem.parentElement.hidden = !canCopyPath;
 
   filesContextMenu.hidden = false;
   const rect = filesContextMenu.getBoundingClientRect();

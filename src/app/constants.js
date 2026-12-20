@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   currentFile: "md-editor:currentFile",
   currentFilePath: "md-editor:currentFilePath",
   currentFileRevision: "md-editor:currentFileRevision",
+  osRootPaths: "md-editor:osRootPaths",
   savedSnapshot: "md-editor:savedSnapshot",
   /** After first visit, early boot hides `.site-intro` before paint. */
   siteIntroSeen: "md-editor:site-intro-seen",

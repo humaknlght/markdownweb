@@ -243,6 +243,8 @@ export function setupFilesDrawer() {
         void hooks.promptRenameEntry(target.id);
       else if (action === "delete" && target.id)
         void hooks.promptDeleteEntry(target.id);
+      else if (action === "copy-path" && target.id)
+        void hooks.copyLocalEntryPath(target);
     });
   }
 

@@ -70,7 +70,7 @@ For **local** files opened or saved with a File System Access handle, the app al
 | **Reload from file**        | Re-read the open local, Drive, or Gist file (for example after an external AI edit)                               |
 | **Outline**                 | Heading list for the open document; click to jump in editor and preview                                           |
 
-Right-click (or long-press) a file or folder for a context menu: **New file**, **New folder**, **Rename**, **Delete** (Local and Drive). Gist supports **New file** and **Delete** (deletes the whole gist). Drive deletes move items to Google Drive trash.
+Right-click (or long-press) a file or folder for a context menu: **New file**, **New folder**, **Rename**, **Delete** (Local and Drive). Local files and folders also offer **Copy path**, which copies the fully qualified filesystem path. The browser cannot read the opened folder’s OS location, so the first copy asks for that folder’s full path and remembers it in this browser. Gist supports **New file** and **Delete** (deletes the whole gist). Drive deletes move items to Google Drive trash.
 
 If permission to the saved folder was revoked, the drawer shows **Allow access** or **Choose folder** so you can re-grant it.
 
