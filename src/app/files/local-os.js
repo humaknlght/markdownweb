@@ -50,6 +50,18 @@ function writeStoredOsRoot(rootName, rootPath) {
 }
 
 /**
+ * Forget remembered folder paths. Called when the user opens a folder so a
+ * wrong path can be replaced by opening that folder again.
+ */
+export function clearStoredOsRootPaths() {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.osRootPaths);
+  } catch {
+    /* quota / private mode */
+  }
+}
+
+/**
  * Browsers hide the OS folder path. Ask once, then reuse it on this origin.
  * @returns {string}
  */
