@@ -385,6 +385,141 @@ test.describe("editor + render", () => {
     await expect(page.locator("#editor")).toHaveValue(/Changed outside/);
   });
 
+  test("external disk change shows one OS notification until the document is refreshed", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      let diskText = "# Watched\n\nBase.";
+      let lastModified = 1_700_000_000_000;
+      window.__mdSetDiskText = (text) => {
+        diskText = String(text);
+        lastModified += 1;
+      };
+      window.__mdNotifications = [];
+      function FakeNotification(title, options) {
+        this.title = title;
+        this.options = options || {};
+        this.close = () => {
+          this.closed = true;
+        };
+        window.__mdNotifications.push({
+          title,
+          body: this.options.body || "",
+          tag: this.options.tag || "",
+        });
+      }
+      FakeNotification.permission = "granted";
+      FakeNotification.requestPermission = async () => "granted";
+      Object.defineProperty(window, "Notification", {
+        configurable: true,
+        writable: true,
+        value: FakeNotification,
+      });
+      window.__mdAppFocused = true;
+      document.hasFocus = () => window.__mdAppFocused;
+      window.showOpenFilePicker = async () => {
+        const handle = {
+          kind: "file",
+          name: "notify-watch.md",
+          queryPermission: async () => "granted",
+          requestPermission: async () => "granted",
+          getFile: async () => {
+            const blob = new Blob([diskText], { type: "text/markdown" });
+            return new File([blob], "notify-watch.md", {
+              type: "text/markdown",
+              lastModified,
+            });
+          },
+        };
+        return [handle];
+      };
+    });
+
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await openFreshApp(page);
+    await page.locator("#files-toggle-btn").click();
+    await page.locator("#files-open-file-btn").click();
+    await expect(page.locator("#open-url-dialog")).toBeVisible();
+    await page.locator("#open-url-pick-file-btn").click();
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await page.locator("#external-modal .external-modal-accept").click();
+    await expect(page.locator("#external-modal")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Base/);
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged outside.");
+    });
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          return page.locator("#file-changed-toast").isVisible();
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(true);
+    await expect
+      .poll(async () => page.evaluate(() => window.__mdNotifications.length))
+      .toBe(0);
+
+    await page.evaluate(() => {
+      window.__mdAppFocused = false;
+      window.dispatchEvent(new Event("blur"));
+    });
+    await expect
+      .poll(async () => page.evaluate(() => window.__mdNotifications.length), {
+        timeout: 8_000,
+      })
+      .toBe(1);
+    const first = await page.evaluate(() => window.__mdNotifications[0]);
+    expect(first.title).toMatch(/changed on disk/i);
+    expect(first.body).toMatch(/notify-watch\.md/);
+    expect(first.tag).toBe("md-open-file-changed");
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged again.");
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await page.waitForTimeout(2500);
+    await expect
+      .poll(async () => page.evaluate(() => window.__mdNotifications.length))
+      .toBe(1);
+
+    await page.evaluate(() => {
+      window.__mdAppFocused = true;
+    });
+    await page.locator("#file-changed-reload-btn").click();
+    await expect(page.locator("#editor")).toHaveValue(/Changed again/);
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged after refresh.");
+    });
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          return page.locator("#file-changed-toast").isVisible();
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(true);
+    await expect
+      .poll(async () => page.evaluate(() => window.__mdNotifications.length))
+      .toBe(1);
+
+    await page.evaluate(() => {
+      window.__mdAppFocused = false;
+      window.dispatchEvent(new Event("blur"));
+    });
+    await expect
+      .poll(async () => page.evaluate(() => window.__mdNotifications.length), {
+        timeout: 8_000,
+      })
+      .toBe(2);
+  });
+
   test("external disk change Reload and Diff reloads then compares previous content", async ({
     page,
   }) => {
