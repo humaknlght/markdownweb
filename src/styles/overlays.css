@@ -62,6 +62,13 @@
   display: none;
 }
 
+/* Filename + Reload / Reload and Diff / Dismiss can exceed a narrow viewport. */
+#file-changed-toast {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 2rem);
+}
+
 .update-toast .btn {
   background: var(--chrome-surface);
   color: var(--chrome-text);
