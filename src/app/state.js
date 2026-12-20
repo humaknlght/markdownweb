@@ -147,6 +147,9 @@ export const fileChangedToastCopy = document.getElementById(
 export const fileChangedReloadBtn = document.getElementById(
   "file-changed-reload-btn",
 );
+export const fileChangedReloadDiffBtn = document.getElementById(
+  "file-changed-reload-diff-btn",
+);
 export const fileChangedDismissBtn = document.getElementById(
   "file-changed-dismiss-btn",
 );

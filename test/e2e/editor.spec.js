@@ -379,9 +379,94 @@ test.describe("editor + render", () => {
     await expect(page.locator("#file-changed-toast-copy")).toContainText(
       /changed on disk/i,
     );
+    await expect(page.locator("#file-changed-reload-diff-btn")).toBeVisible();
     await page.locator("#file-changed-reload-btn").click();
     await expect(page.locator("#file-changed-toast")).toBeHidden();
     await expect(page.locator("#editor")).toHaveValue(/Changed outside/);
+  });
+
+  test("external disk change Reload and Diff reloads then compares previous content", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      let diskText = "# Watched\n\nBase.";
+      let lastModified = 1_700_000_000_000;
+      window.__mdSetDiskText = (text) => {
+        diskText = String(text);
+        lastModified += 1;
+      };
+      window.showOpenFilePicker = async () => {
+        const handle = {
+          kind: "file",
+          name: "watched-diff.md",
+          queryPermission: async () => "granted",
+          requestPermission: async () => "granted",
+          getFile: async () => {
+            const blob = new Blob([diskText], { type: "text/markdown" });
+            return new File([blob], "watched-diff.md", {
+              type: "text/markdown",
+              lastModified,
+            });
+          },
+        };
+        return [handle];
+      };
+    });
+
+    page.on("dialog", (dialog) => dialog.accept());
+
+    await openFreshApp(page);
+    await page.locator("#files-toggle-btn").click();
+    await page.locator("#files-open-file-btn").click();
+    await expect(page.locator("#open-url-dialog")).toBeVisible();
+    await page.locator("#open-url-pick-file-btn").click();
+    await expect(page.locator("#external-modal")).toBeVisible();
+    await page.locator("#external-modal .external-modal-accept").click();
+    await expect(page.locator("#external-modal")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Base/);
+    await expect(page.locator("#file-changed-toast")).toBeHidden();
+
+    await page.evaluate(() => {
+      window.__mdSetDiskText("# Watched\n\nChanged outside.");
+    });
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          return page.locator("#file-changed-toast").isVisible();
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(true);
+
+    await page.locator("#file-changed-reload-diff-btn").click();
+    await expect(page.locator("#file-changed-toast")).toBeHidden();
+    await expect(page.locator("#editor")).toHaveValue(/Changed outside/);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeVisible();
+    await expect(page.locator("#ai-diff-preview-titlebar")).toBeVisible();
+    await expect(page.locator("#ai-diff-preview-title")).toHaveText(
+      "watched-diff.md",
+    );
+    await expect(page.locator("#ai-diff-preview-subtitle")).toHaveText(
+      "Previous content",
+    );
+    await expect(page.locator("#ai-proof-editor")).toHaveValue(/Base/);
+    await expect(
+      page.locator("#editor-highlight .ai-diff").first(),
+    ).toBeVisible();
+    await expect(
+      page.locator("#editor-highlight .ai-diff").first(),
+    ).toContainText(/Changed outside/);
+    await expect(
+      page.locator("#ai-proof-highlight .ai-diff-del").first(),
+    ).toBeVisible();
+    await expect(
+      page.locator("#ai-proof-highlight .ai-diff-del").first(),
+    ).toContainText(/Base/);
+
+    await page.locator("#ai-diff-preview-close").click();
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeHidden();
   });
 
   test("restored last file still offers Reload after an external disk change", async ({

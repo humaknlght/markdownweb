@@ -2,6 +2,7 @@ import { hooks } from "../hooks.js";
 import {
   fileChangedDismissBtn,
   fileChangedReloadBtn,
+  fileChangedReloadDiffBtn,
   fileChangedToast,
   fileChangedToastCopy,
   state,
@@ -180,6 +181,24 @@ export async function syncFileChangeWatch() {
   startPoll();
 }
 
+/**
+ * Reload the open local file, then compare the pre-reload editor text with
+ * the updated disk content in the history-style diff pane.
+ */
+async function reloadOpenFileAndDiff() {
+  const previous = hooks.getMarkdownSource?.() ?? "";
+  const name = state.currentFileName || "File";
+  hideFileChangedToast();
+  const reloaded = await hooks.reloadCurrentDocument();
+  if (!reloaded) return;
+  hooks.showDiffPreviewPane?.(previous, hooks.getMarkdownSource?.() ?? "", {
+    ariaLabel: `Disk comparison: ${name}`,
+    mode: "history",
+    title: name,
+    subtitle: "Previous content",
+  });
+}
+
 export function setupFileChangeWatch() {
   if (listenersBound) return;
   listenersBound = true;
@@ -189,6 +208,9 @@ export function setupFileChangeWatch() {
       hideFileChangedToast();
       await hooks.reloadCurrentDocument();
     })();
+  });
+  fileChangedReloadDiffBtn?.addEventListener("click", () => {
+    void reloadOpenFileAndDiff();
   });
   fileChangedDismissBtn?.addEventListener("click", () => {
     dismissFileChangedToast();

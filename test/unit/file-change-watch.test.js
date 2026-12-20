@@ -14,6 +14,7 @@ describe("file change watch", () => {
     const html = await fs.readFile(path.join(root, "src/index.html"), "utf8");
     assert.match(html, /id="file-changed-toast"/);
     assert.match(html, /id="file-changed-reload-btn"/);
+    assert.match(html, /id="file-changed-reload-diff-btn"/);
     assert.match(html, /id="file-changed-dismiss-btn"/);
     const updateAt = html.indexOf('id="update-toast"');
     const changedAt = html.indexOf('id="file-changed-toast"');
@@ -30,6 +31,8 @@ describe("file change watch", () => {
     assert.match(src, /export async function checkOpenFileChanged/);
     assert.match(src, /POLL_INTERVAL_MS/);
     assert.match(src, /OWN_WRITE_SUPPRESS_MS/);
+    assert.match(src, /fileChangedReloadDiffBtn/);
+    assert.match(src, /showDiffPreviewPane/);
 
     const save = await fs.readFile(
       path.join(root, "src/app/files/save.js"),
