@@ -30,6 +30,23 @@ test.describe("editor + render", () => {
     await expect(previewLocator(page, "li")).toHaveCount(2);
   });
 
+  test("editor gutter numbers follow the source lines", async ({ page }) => {
+    await openFreshApp(page);
+    await fillEditor(page, "alpha\nbeta\ngamma");
+    await expect(page.locator("#editor-gutter .editor-gutter-num")).toHaveText([
+      "1",
+      "2",
+      "3",
+    ]);
+    await fillEditor(page, "alpha\nbeta\ngamma\ndelta");
+    await expect(page.locator("#editor-gutter .editor-gutter-num")).toHaveText([
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
+  });
+
   test("format bar bold wraps the selection", async ({ page }) => {
     await openFreshApp(page);
     const editor = page.locator("#editor");

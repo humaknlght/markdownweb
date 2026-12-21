@@ -50,7 +50,7 @@ export function tokenizeLinesForDiff(text) {
  * @param {string[]} b
  * @returns {Array<{ type: "equal"|"insert"|"delete", value: string }>}
  */
-function lcsTokenOps(a, b) {
+export function lcsTokenOps(a, b) {
   const n = a.length;
   const m = b.length;
   /** @type {Uint32Array[]} */
@@ -99,7 +99,7 @@ function lcsTokenOps(a, b) {
  * @param {string[]} b
  * @returns {Array<{ type: "equal"|"insert"|"delete", value: string }>}
  */
-function prefixSuffixTokenOps(a, b) {
+export function prefixSuffixTokenOps(a, b) {
   const n = a.length;
   const m = b.length;
   let start = 0;

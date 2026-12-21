@@ -1,7 +1,17 @@
+import { unpadCompareText } from "../lib/compare-align.js";
 import { clearRule, setRule } from "../lib/dynamic-style.js";
 import { applyDiffMarksToHighlightHtml } from "../lib/text-diff.js";
 import { trustedSanitizedHtml } from "../lib/trusted-html.js";
+import {
+  getEditorDocument,
+  isCompareAlignActive,
+  padCompareHighlightHtml,
+} from "./compare-align.js";
 import { EDITOR_HIGHLIGHT_MAX } from "./constants.js";
+import {
+  refreshEditorGutters,
+  syncEditorGutterScroll,
+} from "./editor-gutter.js";
 import { hooks } from "./hooks.js";
 import {
   collapsedSections,
@@ -29,8 +39,8 @@ let highlightedLangCount = -1;
 let highlightedHistoryBaseline = null;
 
 export function updateEditorHighlight() {
-  const value = editor.value;
-  highlightedValue = value;
+  const value = getEditorDocument();
+  highlightedValue = editor.value;
   highlightedExternal = state.contentIsExternal;
   highlightedLangCount = hljs.listLanguages().length;
   highlightedHistoryBaseline = state.historyCompareBaseline;
@@ -61,6 +71,9 @@ export function updateEditorHighlight() {
       value,
     );
   }
+  if (isCompareAlignActive()) {
+    decorated = padCompareHighlightHtml(decorated, "left");
+  }
   editorHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
     trustedSanitizedHtml(
       DOMPurify.sanitize(`${decorated}\n`, {
@@ -71,6 +84,7 @@ export function updateEditorHighlight() {
   );
   if (historyCompare) hooks.refreshHistoryComparePreview?.();
   syncEditorHighlightScroll({ insets: true });
+  refreshEditorGutters();
 }
 
 /** Re-highlight only when the text, trust mode, loaded grammars, or history baseline changed. */
@@ -151,8 +165,10 @@ export function syncEditorHighlightScroll({ insets = false } = {}) {
   }
   const left = editor.scrollLeft;
   const top = editor.scrollTop;
-  if (left === state.highlightSyncLeft && top === state.highlightSyncTop)
+  if (left === state.highlightSyncLeft && top === state.highlightSyncTop) {
+    syncEditorGutterScroll();
     return;
+  }
   state.highlightSyncLeft = left;
   state.highlightSyncTop = top;
   // Translate the highlight content instead of scrolling the layer — keeps
@@ -160,6 +176,7 @@ export function syncEditorHighlightScroll({ insets = false } = {}) {
   setRule("#editor-highlight code", {
     transform: `translate(${-left}px, ${-top}px)`,
   });
+  syncEditorGutterScroll();
 }
 
 export function setEditorValue(text) {
@@ -172,11 +189,12 @@ export function setEditorValue(text) {
   collapsedSections.clear();
   hooks.invalidateCaretLineCache?.();
   scheduleEditorHighlight();
+  refreshEditorGutters();
 }
 
 /** Full Markdown with data-URI images expanded (for preview, draft, share, copy). */
 export function getMarkdownSource() {
-  return expandEmbeds(editor.value);
+  return expandEmbeds(getEditorDocument());
 }
 
 export function syncCollapsedDataUris() {
@@ -209,7 +227,9 @@ export function onEditorCopyOrCut(e) {
   }
 
   const selected = editor.value.slice(start, end);
-  const expanded = expandEmbeds(selected);
+  const expanded = expandEmbeds(
+    isCompareAlignActive() ? unpadCompareText(selected) : selected,
+  );
   const rangeChanged =
     start !== editor.selectionStart || end !== editor.selectionEnd;
   if (expanded === selected && !rangeChanged) return;

@@ -78,7 +78,8 @@
 
 /* Leave room for the compare / writing-tools titlebar. */
 body[data-diff-titlebar="1"] #ai-proof-editor,
-body[data-diff-titlebar="1"] #ai-proof-highlight {
+body[data-diff-titlebar="1"] #ai-proof-highlight,
+body[data-diff-titlebar="1"] #ai-proof-gutter {
   top: var(--ai-diff-titlebar-height, 2.75rem);
 }
 

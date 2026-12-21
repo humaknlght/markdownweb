@@ -130,11 +130,103 @@ test.describe("history", () => {
     );
     await expect(page.locator("#view-mode-main-btn")).toBeDisabled();
     await expect(page.locator("#view-mode-menu-btn")).toBeDisabled();
+    await expect(
+      page.locator("#editor-gutter .editor-gutter-num").first(),
+    ).toHaveText("1");
+    await expect(
+      page.locator("#ai-proof-gutter .editor-gutter-num").first(),
+    ).toHaveText("1");
+    await expect(
+      page.locator("#editor-gutter .editor-gutter-num"),
+    ).not.toHaveCount(0);
+    await expect(
+      page.locator("#ai-proof-gutter .editor-gutter-num"),
+    ).not.toHaveCount(0);
 
     await page.locator("#ai-diff-preview-close").click();
     await expect(page.locator("#ai-proof-editor-wrap")).toBeHidden();
     await expect(page.locator("#view-mode-main-btn")).toBeEnabled();
     await expect(page.locator("#view-mode-menu-btn")).toBeEnabled();
+  });
+
+  test("compare aligns matching lines side by side", async ({ page }) => {
+    acceptDiscardDialogs(page);
+    await page.clock.install();
+    await openFreshApp(page);
+
+    await fillEditor(page, "# Title\n\nLocal only.\n");
+    await pushHistoryNow(page, /Title/);
+    await fillEditor(page, "# Title\n\nEric,\n\nLocal only.\n");
+    await pushHistoryNow(page, /Title/);
+    await page.clock.resume();
+
+    await compareHistoryAt(page, 1);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeVisible();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const left = [
+            ...document.querySelectorAll("#editor-gutter .editor-gutter-num"),
+          ];
+          const right = [
+            ...document.querySelectorAll("#ai-proof-gutter .editor-gutter-num"),
+          ];
+          const leftFive = left.find((el) => el.textContent === "5");
+          const rightThree = right.find((el) => el.textContent === "3");
+          if (!leftFive || !rightThree) return null;
+          return Math.abs(
+            leftFive.getBoundingClientRect().top -
+              rightThree.getBoundingClientRect().top,
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(2);
+  });
+
+  test("compare aligns a matching line that moved", async ({ page }) => {
+    acceptDiscardDialogs(page);
+    await page.clock.install();
+    await openFreshApp(page);
+
+    await fillEditor(
+      page,
+      "# Title\n\nEric,\n\nLocal only. Not the Google sheet.\n\nRelease line Eric Perret key: 266\n\nNon-working days.\n",
+    );
+    await pushHistoryNow(page, /Title/);
+    await fillEditor(
+      page,
+      "# Title\n\nLocal only. Not the Google sheet.\n\nRelease line Eric key: 266\n\nEric\n\nNon-working days.\n",
+    );
+    await pushHistoryNow(page, /Title/);
+    await page.clock.resume();
+
+    await compareHistoryAt(page, 1);
+    await expect(page.locator("#ai-proof-editor-wrap")).toBeVisible();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const topFor = (root, needle) => {
+            const rows = [...root.querySelectorAll(".editor-gutter-row")];
+            const row = rows.find((el) =>
+              el
+                .querySelector(".editor-gutter-src")
+                ?.textContent?.startsWith(needle),
+            );
+            return row ? row.getBoundingClientRect().top : null;
+          };
+          const left = topFor(
+            document.querySelector("#editor-gutter"),
+            "Local only.",
+          );
+          const right = topFor(
+            document.querySelector("#ai-proof-gutter"),
+            "Local only.",
+          );
+          if (left == null || right == null) return null;
+          return Math.abs(left - right);
+        }),
+      )
+      .toBeLessThanOrEqual(2);
   });
 
   test("history compare updates both sides after a left-side edit", async ({

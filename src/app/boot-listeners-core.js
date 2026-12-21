@@ -189,6 +189,7 @@ export function setupBootCoreListeners() {
     () => {
       // Highlight layer must track both axes; vertical sync-scroll must not.
       hooks.syncEditorHighlightScroll();
+      hooks.syncEditorGutterScroll?.();
       const top = editor.scrollTop;
       // Holding ←/→ on a long wrap-off line only changes scrollLeft. Rebuilding
       // preview anchors (measureEditorLineTops) on every repeat stalls the caret.
@@ -284,6 +285,7 @@ export function setupBootCoreListeners() {
     // Transform only — a layout read on this path stalls the caret (see
     // syncEditorHighlightScroll).
     hooks.syncEditorHighlightScroll();
+    hooks.syncEditorGutterScroll?.();
     const pos = editor.selectionStart;
     const prev = state.lastSelectPos;
     state.lastSelectPos = pos;
@@ -300,6 +302,7 @@ export function setupBootCoreListeners() {
       if (hooks.isDiffPreviewActive?.()) {
         hooks.syncDiffPreviewHighlightMetrics?.();
       }
+      hooks.refreshEditorGutters?.();
       hooks.invalidateScrollAnchors();
       hooks.scheduleMermaidScale();
       if (state.syncScrollEnabled) {
