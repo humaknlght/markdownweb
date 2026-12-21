@@ -49,6 +49,11 @@ import {
   strongEtag,
   toHttpDate,
 } from "./serve-utils.mjs";
+import {
+  buildSkillZip,
+  resolveSkillSourceFile,
+  SKILL_ZIP_PUBLIC_PATH,
+} from "./skill-pack.mjs";
 import { guideSourcePath } from "./sync-guide.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -301,6 +306,34 @@ async function existsInRoot(filePath) {
   return exists(resolved);
 }
 
+/**
+ * Serve the Agent Skill from the repo when the current root (usually src/)
+ * does not contain a built copy.
+ * @param {string} logicalPath
+ * @param {import("node:http").ServerResponse} res
+ */
+async function tryServeSkill(logicalPath, res) {
+  const rel = path.relative(rootDir, logicalPath).split(path.sep).join("/");
+  if (rel === SKILL_ZIP_PUBLIC_PATH) {
+    const data = await buildSkillZip();
+    const headers = headersFor(logicalPath, null);
+    headers["Content-Disposition"] =
+      'attachment; filename="review-markdown.zip"';
+    headers["Cache-Control"] = "no-cache";
+    res.writeHead(200, headers);
+    res.end(data);
+    return true;
+  }
+  const source = await resolveSkillSourceFile(`/${rel}`);
+  if (!source) return false;
+  const data = await fs.readFile(source);
+  const headers = headersFor(logicalPath, null);
+  headers["Cache-Control"] = "no-cache";
+  res.writeHead(200, headers);
+  res.end(data);
+  return true;
+}
+
 /** Serve repo-root GUIDE.md when the request mapped to GUIDE.md under rootDir. */
 async function tryServeGuide(logicalPath, res) {
   if (path.basename(logicalPath) !== "GUIDE.md") return false;
@@ -528,9 +561,10 @@ async function handleRequest(req, res) {
         logicalPath = path.join(logicalPath, "index.html");
       }
     } catch (err) {
-      if (err.code === "ENOENT") {
-        // When serving src/, GUIDE.md may only exist at the repo root.
+      if (err.code === "ENOENT" || err.code === "ENOTDIR") {
+        // When serving src/, GUIDE.md and the Agent Skill live at the repo root.
         if (await tryServeGuide(logicalPath, res)) return;
+        if (await tryServeSkill(logicalPath, res)) return;
         // Dev sandbox HTML is generated in memory at index.<hash>.html.
         if (await tryServeDevHashedMermaidSandbox(logicalPath, res)) return;
         res.writeHead(404, {

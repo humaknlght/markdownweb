@@ -8,6 +8,8 @@ export const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
   ".markdown": "text/markdown; charset=utf-8",
+  ".py": "text/plain; charset=utf-8",
+  ".zip": "application/zip",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".avif": "image/avif",

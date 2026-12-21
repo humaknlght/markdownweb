@@ -45,8 +45,15 @@ src/              Source (edit here)
   assets/         Images, icons, audio
 public/           Apache .htaccess copied into the build
 scripts/          Production build script
+skills/           Portable AI skills (Claude, Gemini, Grok, ChatGPT)
 dist/             Optimized build output (deploy this; flat URLs)
 ```
+
+## AI skill: review Markdown in this app
+
+`skills/review-markdown/` is an Agent Skill (`SKILL.md`) for Claude, Gemini, Grok, and ChatGPT. It tells the assistant to open Markdown plans and documents in [https://markdown.ericperret.org/](https://markdown.ericperret.org/), walk you through installing the app when it is missing, and write later edits to the same file so you can **Reload and Diff** in the editor.
+
+In the app, open **More → Install AI skill** to copy the CLI command or download the zip. Install steps for each assistant are also in [skills/review-markdown/INSTALL.md](skills/review-markdown/INSTALL.md).
 
 ## Develop
 

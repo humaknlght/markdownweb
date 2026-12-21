@@ -73,6 +73,57 @@
   overflow: auto;
 }
 
+.skill-install-modal {
+  width: min(36rem, calc(100% - 2.5rem));
+}
+
+.skill-install-section {
+  margin: 0 0 1.1rem;
+}
+
+.skill-install-heading {
+  margin: 0 0 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.skill-install-copy {
+  margin: 0 0 0.65rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--chrome-muted, var(--chrome-text));
+}
+
+.skill-install-command-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.skill-install-command {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  background: var(--chrome-bg, var(--chrome-surface));
+  overflow-wrap: anywhere;
+  font:
+    0.75rem / 1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.skill-install-modal .external-modal-actions {
+  margin-top: 0.35rem;
+}
+
+.skill-install-modal #install-skill-download-btn {
+  display: inline-flex;
+}
+
 .ai-field {
   display: flex;
   flex-direction: column;

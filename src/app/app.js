@@ -69,6 +69,7 @@ import "./speech/session.js";
 import "./speech/speak.js";
 import "./speech/ui.js";
 import "./guide.js";
+import "./skill-install.js";
 import "./chrome-ai/setup.js";
 import "./boot-listeners-core.js";
 import "./boot-listeners-ui.js";
