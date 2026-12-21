@@ -15,6 +15,7 @@ export function onEditorInput() {
   if (state.suppressEditorInput) return;
   state.editorInputEpoch += 1;
   hooks.syncCollapsedDataUris();
+  hooks.syncCompareAlignment?.();
   const source = hooks.getMarkdownSource();
   // Hold draft/history until Accept so Reject can fully discard untrusted content.
   if (!state.contentIsExternal) {
@@ -22,6 +23,7 @@ export function onEditorInput() {
   }
   hooks.invalidateCaretLineCache?.();
   hooks.scheduleEditorHighlight();
+  hooks.scheduleEditorGutters?.();
   hooks.invalidateScrollAnchors();
   hooks.scheduleRender();
   // Typing does not fire the caret keyup/click handlers — reveal on input so

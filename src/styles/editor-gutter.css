@@ -1,0 +1,75 @@
+/* Line-number gutters for the source editor and both comparison panes. */
+.editor-wrap {
+  /* `ch` follows the mono face used by the source text. */
+  font-family: var(--font-mono);
+  --editor-gutter-width: calc(var(--editor-gutter-digits, 2) * 1ch + 1.2rem);
+}
+
+.editor-gutter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  width: var(--editor-gutter-width, 2.75rem);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  border-right: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+  color: var(--chrome-muted);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+html[data-theme="fancy"] .editor-gutter,
+html[data-theme="zen"] .editor-gutter {
+  background: color-mix(in srgb, var(--chrome-bg) 78%, transparent);
+}
+
+.editor-gutter-inner {
+  padding: 1rem 0;
+  will-change: transform;
+}
+
+.editor-gutter-row {
+  position: relative;
+  min-height: 1.55em;
+}
+
+.editor-gutter-num {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 0 0.45rem 0 0.3rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.editor-gutter-src {
+  display: block;
+  box-sizing: border-box;
+  visibility: hidden;
+  width: var(--editor-gutter-src-width, 0px);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+html[data-line-wrap="off"] .editor-gutter-src {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-wrap: normal;
+}
+
+#ai-proof-gutter .editor-gutter-src {
+  width: var(--ai-proof-gutter-src-width, 0px);
+}

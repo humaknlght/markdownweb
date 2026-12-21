@@ -4,6 +4,7 @@ import { isFsAccessSupported } from "../lib/fs.js";
 export const editor = document.getElementById("editor");
 export const editorHighlight = document.getElementById("editor-highlight");
 export const editorHighlightCode = editorHighlight.querySelector("code");
+export const editorGutterInner = document.getElementById("editor-gutter-inner");
 /** Sandboxed frame that hosts the rendered Markdown article. */
 export const previewFrame = document.getElementById("preview-frame");
 /**
@@ -74,6 +75,9 @@ export const aiProofEditor = document.getElementById("ai-proof-editor");
 export const aiProofHighlight = document.getElementById("ai-proof-highlight");
 export const aiProofHighlightCode =
   aiProofHighlight?.querySelector("code") ?? null;
+export const aiProofGutterInner = document.getElementById(
+  "ai-proof-gutter-inner",
+);
 export const speakDropdown = document.getElementById("speak-dropdown");
 export const speakBtn = document.getElementById("speak-btn");
 export const speakPauseBtn = document.getElementById("speak-pause-btn");

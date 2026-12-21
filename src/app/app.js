@@ -9,6 +9,8 @@ import { installBtn, isStandaloneDisplay, state } from "./state.js";
 
 import "./marked-setup.js";
 import "./editor.js";
+import "./editor-gutter.js";
+import "./compare-align.js";
 import "./marked-renderer.js";
 import "./mermaid/normalize.js";
 import "./mermaid/clicks.js";

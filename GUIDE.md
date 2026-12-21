@@ -80,7 +80,8 @@ Privacy details (local drafts, optional Google Drive / Gist, and what is not col
 
 ### Editor and preview layout
 
-- The Markdown **editor** is syntax-highlighted (see [Editor highlighting](#editor-highlighting)).
+- The Markdown **editor** is syntax-highlighted (see [Editor highlighting](#editor-highlighting)) and shows **line numbers** in a gutter on the left.
+- History, disk, and writing-tool **comparisons** show line numbers on both documents and keep matching lines side by side.
 - Drag the **splitter** between panes (or focus it and use arrow keys) to resize. `Home` / `End` snap to the extremes.
 - Collapse the editor or preview with the pane buttons for more space.
 - Optional **sync scroll** keeps editor and preview scroll positions aligned.
@@ -92,6 +93,7 @@ The editor overlays a highlighted view of your Markdown source (same highlightin
 
 - Highlighting is active for documents under about **100 KB**.
 - Larger files keep a plain textarea so typing stays fast.
+- Line numbers stay visible for large files and follow wrapped lines.
 - Fenced code blocks in the **preview** are highlighted separately, with line numbers when a language is recognized.
 
 ### Themes

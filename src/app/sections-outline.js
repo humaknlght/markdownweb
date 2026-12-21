@@ -47,7 +47,7 @@ export function updateDocOutline() {
 
 export function offsetOfSourceLine(line) {
   if (line < 1) return 0;
-  const text = editor.value;
+  const text = hooks.getEditorDocument?.() ?? editor.value;
   let pos = 0;
   let current = 1;
   while (current < line && pos < text.length) {

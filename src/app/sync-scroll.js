@@ -341,6 +341,7 @@ export function setLineWrap(enabled, { persist = true } = {}) {
   }
   invalidateScrollAnchors();
   hooks.syncEditorHighlightScroll({ insets: true });
+  hooks.refreshEditorGutters?.();
   if (state.syncScrollEnabled) {
     syncPreviewFromEditor();
     hooks.revealPreviewForEditorCaret();
@@ -361,6 +362,7 @@ export function syncProofEditorHighlightScroll() {
   setRule("#ai-proof-highlight code", {
     transform: `translate(${-aiProofEditor.scrollLeft}px, ${-aiProofEditor.scrollTop}px)`,
   });
+  hooks.syncProofGutterScroll?.();
 }
 
 export function syncPreviewFromEditor() {

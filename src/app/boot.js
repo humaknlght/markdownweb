@@ -291,6 +291,7 @@ async function bootEditor() {
   // docs do not block first paint — preview shows a delayed spinner if needed.
   void hooks.renderMarkdown(hooks.getMarkdownSource());
 
+  hooks.setupEditorGutters?.();
   hooks.setupBootListeners();
 }
 

@@ -7,7 +7,18 @@ import {
   trustedSanitizedHtml,
   trustedStaticHtml,
 } from "../lib/trusted-html.js";
+import {
+  clearCompareAlignment,
+  getEditorDocument,
+  padCompareHighlightHtml,
+  setCompareRightDocument,
+  syncCompareAlignment,
+} from "./compare-align.js";
 import { EDITOR_HIGHLIGHT_MAX } from "./constants.js";
+import {
+  refreshEditorGutters,
+  syncProofGutterScroll,
+} from "./editor-gutter.js";
 import { hooks } from "./hooks.js";
 import {
   aiProofEditor,
@@ -91,9 +102,10 @@ export function showDiffPreviewPane(original, corrected, opts = {}) {
     ? collapseDataUris(original ?? "")
     : String(corrected ?? "");
   const current = historyCompare
-    ? String(editor?.value ?? corrected ?? "")
+    ? getEditorDocument() || String(corrected ?? "")
     : String(corrected ?? "");
   aiProofEditor.value = text;
+  setCompareRightDocument(text);
   historyCompareRightHtml = "";
   historyCompareRightText = "";
   let highlighted = "";
@@ -124,9 +136,11 @@ export function showDiffPreviewPane(original, corrected, opts = {}) {
     }
   }
   state.historyCompareBaseline = historyCompare ? text : null;
-  hooks.updateEditorHighlight?.();
-  setDiffPreviewHighlightHtml(highlighted);
   syncCompareWrapWidth();
+  syncCompareAlignment();
+  hooks.updateEditorHighlight?.();
+  setDiffPreviewHighlightHtml(padCompareHighlightHtml(highlighted, "right"));
+  refreshEditorGutters();
   if (state.syncScrollEnabled) {
     hooks.syncPreviewFromEditor();
   } else {
@@ -153,6 +167,7 @@ export function clearDiffPreviewPane({ restoreMarkdown = true } = {}) {
   state.historyCompareBaseline = null;
   historyCompareRightHtml = "";
   historyCompareRightText = "";
+  clearCompareAlignment();
   hooks.updateEditorHighlight?.();
   clearCompareWrapWidth();
   if (aiProofEditorWrap) aiProofEditorWrap.hidden = true;
@@ -169,6 +184,7 @@ export function clearDiffPreviewPane({ restoreMarkdown = true } = {}) {
   }
   hooks.syncViewModeDiffAvailability?.();
   if (restoreMarkdown) hooks.renderMarkdown(hooks.getMarkdownSource());
+  refreshEditorGutters();
 }
 
 export function isDiffPreviewActive() {
@@ -205,7 +221,8 @@ export function refreshHistoryComparePreview() {
   if (!isHistoryDiffPreviewActive() || state.historyCompareBaseline == null) {
     return;
   }
-  const current = String(editor?.value ?? "");
+  const current = getEditorDocument();
+  syncCompareAlignment();
   const highlighted = historyCompareRightHtml
     ? applyBeforeDiffMarksToHighlightHtml(
         historyCompareRightHtml,
@@ -213,8 +230,9 @@ export function refreshHistoryComparePreview() {
         current,
       )
     : "";
-  setDiffPreviewHighlightHtml(highlighted);
+  setDiffPreviewHighlightHtml(padCompareHighlightHtml(highlighted, "right"));
   hooks.syncDiffPreviewHighlightMetrics?.();
+  refreshEditorGutters();
 }
 
 /**
@@ -311,10 +329,12 @@ export function syncCompareWrapWidth() {
   void editor.offsetWidth;
   if (aiProofEditor) void aiProofEditor.offsetWidth;
   syncCompareHighlightMetrics();
+  refreshEditorGutters();
   // Gutters and theme chrome can still settle on the next frame.
   requestAnimationFrame(() => {
     if (!isDiffPreviewActive()) return;
     syncCompareHighlightMetrics();
+    refreshEditorGutters();
   });
 }
 
@@ -343,6 +363,7 @@ export function clearCompareWrapWidth() {
   state.highlightInsetY = -1;
   hooks.syncEditorHighlightScroll?.({ insets: true });
   if (isDiffPreviewActive()) syncDiffPreviewHighlightMetrics();
+  refreshEditorGutters();
 }
 
 export function syncDiffPreviewHighlightMetrics() {
@@ -382,10 +403,12 @@ export function syncDiffPreviewHighlightMetrics() {
     });
   }
   hooks.syncProofEditorHighlightScroll();
+  syncProofGutterScroll();
 }
 
 export function onDiffPreviewScroll() {
   hooks.syncProofEditorHighlightScroll();
+  syncProofGutterScroll();
   // Right-pane scroll drives the left editor when Sync scroll is on.
   if (state.syncScrollDriver !== "editor")
     state.outlineScrollSource = "preview";
