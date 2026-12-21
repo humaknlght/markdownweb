@@ -41,6 +41,7 @@ import {
   mermaidSandboxCdnGraphUrls,
   precacheVersion,
 } from "./pwa.mjs";
+import { copySkillPackTo } from "./skill-pack.mjs";
 import { copyGuideTo } from "./sync-guide.mjs";
 
 const zopfliGzipAsync = promisify(zopfliGzip);
@@ -718,6 +719,7 @@ async function main() {
   await cleanDist();
 
   const guide = await copyGuideTo(distDir, { hash: true });
+  const skillPack = await copySkillPackTo(distDir);
 
   const image = await optimizeImage();
   const drops = await copyDropsAudio();
@@ -792,6 +794,9 @@ async function main() {
     `  ${mermaidSandboxHtml.name.padEnd(22)} ${formatBytes(mermaidSandboxHtml.bytes)}  (mermaid sandbox)`,
   );
   console.log(`  privacy.html  ${formatBytes(privacyHtml.bytes)}`);
+  console.log(
+    `  skills/${"review-markdown.zip".padEnd(14)} ${formatBytes(skillPack.bytes)}`,
+  );
   console.log(
     `  ${css.styles.name.padEnd(22)} ${formatBytes(css.styles.bytes)}`,
   );

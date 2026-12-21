@@ -25,6 +25,8 @@ RewriteEngine On
   AddType text/javascript .js
   AddType text/css .css
   AddType text/markdown .md .markdown
+  AddType application/zip .zip
+  AddType text/plain .py
   AddType image/jpeg .jpg .jpeg
   AddType image/avif .avif
   AddType image/png .png

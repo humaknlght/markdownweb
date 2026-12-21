@@ -641,6 +641,22 @@
           </svg>
           <span class="btn-text">Help</span>
         </a>
+        <button
+          type="button"
+          class="btn svg-btn"
+          id="install-skill-btn"
+          title="Install AI skill"
+          aria-label="Install AI skill"
+          aria-haspopup="dialog"
+          aria-controls="install-skill-dialog"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 3v12" />
+            <path d="m8 11 4 4 4-4" />
+            <path d="M5 19h14" />
+          </svg>
+          <span class="btn-text">Install AI skill</span>
+        </button>
         <a
           class="btn svg-btn"
           id="report-bug-btn"
@@ -1209,6 +1225,53 @@
         <button type="button" class="btn external-modal-reject" value="cancel">Cancel</button>
         <button type="submit" class="btn external-modal-accept" value="connect">Connect</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog
+    class="external-modal ai-modal skill-install-modal"
+    id="install-skill-dialog"
+    aria-labelledby="install-skill-title"
+    aria-describedby="install-skill-desc"
+  >
+    <h2 class="external-modal-title" id="install-skill-title">Install AI skill</h2>
+    <p class="external-modal-desc" id="install-skill-desc">
+      This skill tells Claude, Gemini, Grok, and ChatGPT to open Markdown plans
+      and documents in this app, install the app when it is missing, and keep
+      later edits on the same file so you can Reload and Diff.
+    </p>
+    <section class="skill-install-section" aria-labelledby="install-skill-cli-title">
+      <h3 class="skill-install-heading" id="install-skill-cli-title">Coding agents</h3>
+      <p class="skill-install-copy">
+        Claude Code, Gemini CLI, Codex, Grok Build, and similar tools can install
+        it from a terminal:
+      </p>
+      <div class="skill-install-command-row">
+        <code class="skill-install-command" id="install-skill-command"></code>
+        <button type="button" class="btn" id="install-skill-copy-btn">Copy</button>
+      </div>
+    </section>
+    <section class="skill-install-section" aria-labelledby="install-skill-chat-title">
+      <h3 class="skill-install-heading" id="install-skill-chat-title">Chat apps</h3>
+      <p class="skill-install-copy">
+        Download the zip, then upload it in the assistant’s Skills settings.
+        Claude, Gemini, and Grok accept the zip. ChatGPT Business, Enterprise,
+        and Edu can upload it under Plugins → Skills; other ChatGPT plans can
+        paste the skill text into a Project.
+      </p>
+      <a
+        class="btn"
+        id="install-skill-download-btn"
+        href="./skills/review-markdown.zip"
+        download="review-markdown.zip"
+      >
+        Download skill zip
+      </a>
+    </section>
+    <form method="dialog" class="external-modal-actions">
+      <button type="submit" class="btn external-modal-accept" value="close">
+        Close
+      </button>
     </form>
   </dialog>
 

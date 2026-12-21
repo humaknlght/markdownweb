@@ -181,6 +181,10 @@ The speak controls are hidden if the browser has no speech synthesis support.
 
 Install as a PWA when the browser offers it. After install, the app and its libraries work offline. When an update is waiting, a banner asks you to reload.
 
+### Install AI skill
+
+Open **More → Install AI skill** to copy the coding-agent install command or download the skill zip for Claude, Gemini, Grok, or ChatGPT. The skill tells those assistants to open Markdown in this app so you can review plans and **Reload and Diff** later edits.
+
 ---
 
 ## Supported Markdown
