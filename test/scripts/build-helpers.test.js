@@ -445,7 +445,8 @@ describe("pwa.mjs", () => {
     const handlers = {};
     const fetched = {};
     const stored = [];
-    new Function("self", "caches", "fetch", "setTimeout", sw)(
+    const timeouts = new Map();
+    new Function("self", "caches", "fetch", "setTimeout", "clearTimeout", sw)(
       {
         addEventListener: (type, fn) => {
           handlers[type] = fn;
@@ -463,7 +464,12 @@ describe("pwa.mjs", () => {
         fetched[url] = options.cache;
         return { ok: true };
       },
-      () => 0,
+      (callback) => {
+        const id = timeouts.size + 1;
+        timeouts.set(id, callback);
+        return id;
+      },
+      (id) => timeouts.set(id, null),
     );
     let done;
     handlers.install({
@@ -480,6 +486,8 @@ describe("pwa.mjs", () => {
       "./index.0123abcd.html": "reload",
     });
     assert.equal(stored.length, 7);
+    // A timeout left pending rejects with nobody listening: "Error: timeout".
+    assert.deepEqual([...timeouts.values()].filter(Boolean), []);
   });
 
   it("bypasses the service worker for drive-helper/", () => {

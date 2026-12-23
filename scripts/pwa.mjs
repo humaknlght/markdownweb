@@ -466,9 +466,7 @@ self.addEventListener("install", (event) => {
   // with no controller and the Mermaid iframe never reloads.
   self.skipWaiting();
   const put = async (cache, url) => {
-    const timer = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error("timeout")), 8000);
-    });
+    let timeout;
     try {
       // Documents carry CSP / COEP headers that can change without the bytes
       // changing, so they always come from the network. Hashed files and
@@ -486,6 +484,10 @@ self.addEventListener("install", (event) => {
           return;
         }
       }
+      // Only once something will await it, or the rejection is uncaught.
+      const timer = new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("timeout")), 8000);
+      });
       const response = await Promise.race([
         fetch(url, {
           mode: "cors",
@@ -497,6 +499,8 @@ self.addEventListener("install", (event) => {
       if (response.ok) await cache.put(url, response);
     } catch {
       /* one failed asset must not block install */
+    } finally {
+      clearTimeout(timeout);
     }
   };
   event.waitUntil(
