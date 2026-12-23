@@ -1,10 +1,18 @@
 import { expect, test } from "./fixtures.js";
 import {
+  collectPhononHighlightSamples,
   fillEditor,
+  GUIDE_PARENTHETICAL_SENTENCE,
   headingText,
+  installPhononSpeechFixture,
   openFreshApp,
   openSettings,
+  PHONON_STUB_BYTES,
+  PHONON_STUB_WEIGHTS_URL,
   previewLocator,
+  previewPhononHighlightSample,
+  routePhononModel,
+  seedPhononModelCache,
 } from "./helpers.js";
 
 test.describe("layout / speech / print", () => {
@@ -60,8 +68,34 @@ test.describe("layout / speech / print", () => {
     await expect(speak).toBeVisible();
     await speak.click();
     await expect(speak).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const frame = document.getElementById("preview-frame");
+          const doc = /** @type {HTMLIFrameElement | null} */ (frame)
+            ?.contentDocument;
+          const highlight =
+            doc?.defaultView?.CSS?.highlights?.get("speech-word");
+          if (highlight?.size) return [...highlight][0]?.toString() || "";
+          return doc?.querySelector("mark.speech-word")?.textContent || "";
+        }),
+      )
+      .toMatch(/Spea/);
     await speak.click();
     await expect(speak).toHaveAttribute("aria-pressed", "false");
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const frame = document.getElementById("preview-frame");
+          const doc = /** @type {HTMLIFrameElement | null} */ (frame)
+            ?.contentDocument;
+          return Boolean(
+            doc?.defaultView?.CSS?.highlights?.has("speech-word") ||
+              doc?.querySelector("mark.speech-word"),
+          );
+        }),
+      )
+      .toBe(false);
   });
 
   test("cloud-only voices confirm before read-aloud starts", async ({
@@ -94,6 +128,122 @@ test.describe("layout / speech / print", () => {
     await speak.click();
     await expect(modal).toBeHidden();
     await expect(speak).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("voice menu lists Phonon 31M offline option", async ({ page }) => {
+    await openFreshApp(page);
+    await page.locator("#voice-menu-btn").click();
+    const voiceMenu = page.locator("#voice-menu");
+    await expect(voiceMenu).toBeVisible();
+    await expect(
+      voiceMenu.getByRole("option", { name: /Phonon 31M/i }),
+    ).toBeVisible();
+    await expect(page.locator("#phonon-download-modal")).toBeAttached();
+  });
+
+  test.describe("Phonon with stubbed model files", () => {
+    // page.route cannot intercept modules that a service worker serves.
+    test.use({ serviceWorkers: "block" });
+
+    test("Phonon highlight holds the GUIDE parenthetical pause", async ({
+      page,
+    }) => {
+      // Hermetic Phonon: known PCM with a pause before "install", no 65 MB download.
+      await installPhononSpeechFixture(page);
+      await routePhononModel(page);
+      await openFreshApp(page);
+      // A tampered cache entry must be replaced before the model loads.
+      await seedPhononModelCache(page, "tampered");
+      await fillEditor(page, GUIDE_PARENTHETICAL_SENTENCE);
+      await expect(previewLocator(page, "p")).toHaveText(
+        GUIDE_PARENTHETICAL_SENTENCE,
+      );
+
+      await page.locator("#voice-menu-btn").click();
+      await page
+        .locator("#voice-menu")
+        .getByRole("option", { name: /Phonon 31M/i })
+        .click();
+
+      const speak = page.locator("#speak-btn");
+      await speak.click();
+      await expect(speak).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#phonon-download-modal")).toBeHidden();
+      await expect
+        .poll(async () => (await previewPhononHighlightSample(page)).word)
+        .not.toBe("");
+
+      const weights = await page.evaluate(async (url) => {
+        const cache = await caches.open("phonon-tts-v1");
+        return {
+          cached: await (await cache.match(url))?.text(),
+          loaded: window.__MD_E2E_PHONON__.loadedWeights,
+        };
+      }, PHONON_STUB_WEIGHTS_URL);
+      expect(weights).toEqual({
+        cached: PHONON_STUB_BYTES,
+        loaded: PHONON_STUB_BYTES,
+      });
+
+      const samples = await collectPhononHighlightSamples(page, 2.35);
+      const wordNear = (target) => {
+        let best = null;
+        for (const sample of samples) {
+          if (
+            !best ||
+            Math.abs(sample.elapsed - target) < Math.abs(best.elapsed - target)
+          ) {
+            best = sample;
+          }
+        }
+        expect(best, `no highlight sample near ${target}s`).toBeTruthy();
+        expect(Math.abs(best.elapsed - target)).toBeLessThan(0.08);
+        return best.word;
+      };
+
+      expect(samples.length).toBeGreaterThan(8);
+      expect(samples.some((sample) => sample.word === "browser")).toBe(true);
+      // Linear mapping over the full clip would already be on "install" here.
+      expect(wordNear(1.86)).toBe("(or");
+      // Character-rate streaming estimate would already have advanced to "install".
+      expect(wordNear(1.95)).toBe("(or");
+      // A highlight that lags the waveform would still be on "(or".
+      expect(wordNear(2.15)).toBe("install");
+      expect(
+        samples.filter(
+          (sample) => sample.elapsed < 2.0 && sample.word === "install",
+        ),
+      ).toEqual([]);
+
+      await speak.click();
+      await expect(speak).toHaveAttribute("aria-pressed", "false");
+      await expect
+        .poll(async () => (await previewPhononHighlightSample(page)).word)
+        .toBe("");
+    });
+
+    test("Phonon refuses a download that fails its integrity check", async ({
+      page,
+    }) => {
+      await installPhononSpeechFixture(page);
+      await routePhononModel(page, { download: "tampered" });
+      await openFreshApp(page);
+      await seedPhononModelCache(page, "tampered");
+      await fillEditor(page, "Hello there.");
+      await expect(previewLocator(page, "p")).toHaveText("Hello there.");
+      await page.locator("#voice-menu-btn").click();
+      await page
+        .locator("#voice-menu")
+        .getByRole("option", { name: /Phonon 31M/i })
+        .click();
+
+      await page.locator("#speak-btn").click();
+      await expect(page.getByText(/Integrity check failed/)).toBeVisible();
+      await expect(page.locator("#speak-btn")).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    });
   });
 
   test("print media does not change data-theme", async ({ page }) => {

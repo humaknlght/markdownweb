@@ -159,6 +159,15 @@ describe("static source invariants", () => {
     const integrity = await loadCdnIntegrity();
     const precache = new Set(CDN_PRECACHE);
     for (const [bareName, url] of Object.entries(map.imports)) {
+      // Phonon must be same-origin: COEP blocks cross-origin module workers.
+      if (bareName === "phonon-tts") {
+        assert.match(
+          url,
+          /^\.\/vendor\/phonon-tts\//,
+          `import map "${bareName}" should be same-origin vendor`,
+        );
+        continue;
+      }
       assert.match(
         url,
         /^https:\/\/cdn\.jsdelivr\.net\//,
@@ -204,6 +213,7 @@ describe("static source invariants", () => {
     assert.match(html, /gemoji@8\.1\.0/);
     assert.match(html, /yaml@2\.9\.1/);
     assert.match(html, /@octokit\/rest@22\.0\.1/);
+    assert.match(html, /"phonon-tts": "\.\/vendor\/phonon-tts\/index\.js"/);
 
     const constants = await fs.readFile(
       path.join(root, "src/app/constants.js"),
@@ -503,9 +513,13 @@ describe("static source invariants", () => {
     assert.match(ht, /FilesMatch "\^sw\\.js/);
     assert.match(ht, /Cross-Origin-Embedder-Policy "require-corp"/);
     // Main CSP body lives in csp.mjs (injected as __MAIN_CSP__ at build).
-    const mainCsp = buildContentSecurityPolicy("'self' 'sha256-test'");
+    const mainCsp = buildContentSecurityPolicy(
+      "'self' 'wasm-unsafe-eval' 'sha256-test'",
+    );
     assert.match(mainCsp, /www\.googleapis\.com/);
     assert.match(mainCsp, /api\.github\.com/);
+    assert.match(mainCsp, /huggingface\.co/);
+    assert.match(mainCsp, /wasm-unsafe-eval/);
     assert.match(mainCsp, /frame-src 'self'/);
     assert.match(mainCsp, /trusted-types md-editor/);
     assert.doesNotMatch(mainCsp, /dompurify/);

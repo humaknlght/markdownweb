@@ -449,6 +449,13 @@ function isIsolatedHelperPath(pathname) {
   return false;
 }
 
+/** Phonon runtime (JS/wasm); model weights use Cache API inside the package. */
+function isPhononVendorPath(pathname) {
+  const parts = pathname.split("/").filter(Boolean);
+  const i = parts.indexOf("vendor");
+  return i >= 0 && parts[i + 1] === "phonon-tts";
+}
+
 ${isMermaidSandboxNavigation.toString()}
 
 ${respondMermaidNavigation.toString()}
@@ -463,11 +470,27 @@ self.addEventListener("install", (event) => {
       setTimeout(() => reject(new Error("timeout")), 8000);
     });
     try {
+      // Documents carry CSP / COEP headers that can change without the bytes
+      // changing, so they always come from the network. Hashed files and
+      // pinned CDN URLs never change: reuse an older cache's copy, else let
+      // the HTTP cache answer. Other fixed names revalidate (304 if unchanged).
+      const { pathname } = new URL(url, self.location.href);
+      const isDocument = pathname.endsWith("/") || pathname.endsWith(".html");
+      const pinned =
+        !isDocument &&
+        (url.startsWith("https://") || isContentHashedPath(pathname));
+      if (pinned) {
+        const old = await caches.match(url);
+        if (old) {
+          await cache.put(url, old);
+          return;
+        }
+      }
       const response = await Promise.race([
         fetch(url, {
           mode: "cors",
           credentials: "omit",
-          cache: "reload",
+          cache: isDocument ? "reload" : pinned ? "default" : "no-cache",
         }),
         timer,
       ]);
@@ -492,7 +515,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+      // Only drop older app shells. Other caches (the Phonon voice) outlive deploys.
+      const stale = keys.filter((key) => key.startsWith("md-editor-") && key !== CACHE);
+      await Promise.all(stale.map((key) => caches.delete(key)));
       await self.clients.claim();
     })()
   );
@@ -534,6 +559,16 @@ self.addEventListener("fetch", (event) => {
   // mermaid-sandbox/ is intercepted on purpose: it is precached and must
   // still load when the worker's own fetch is offline.
   if (isIsolatedHelperPath(url.pathname)) return;
+
+  // Phonon vendor graph + worker destinations: network only. The app boots
+  // Phonon via a blob: import of this tree; model weights use Cache API.
+  if (
+    request.destination === "worker" ||
+    request.destination === "sharedworker" ||
+    isPhononVendorPath(url.pathname)
+  ) {
+    return;
+  }
 
   // Any mode: a sandboxed iframe document request is not always "navigate",
   // and the mutable-shell path below has no timeout when fetch stalls.

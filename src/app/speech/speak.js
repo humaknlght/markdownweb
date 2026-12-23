@@ -1,3 +1,7 @@
+import {
+  originalSpeechOffset,
+  speakableSpeechText,
+} from "../../lib/speech-text.js";
 import { hooks } from "../hooks.js";
 import { cloudSpeechModal, panes, previewPane, state } from "../state.js";
 import { wordEndOffset } from "../vendor-deps.js";
@@ -45,6 +49,7 @@ export function stopSpeaking() {
   state.speechMap = null;
   clearSpeechKeepalive();
   hooks.clearSpeechHighlight();
+  hooks.stopPhononPlayback?.();
   hooks.stopSpeechSessionAudio();
   if (
     window.speechSynthesis?.speaking ||
@@ -59,7 +64,11 @@ export function stopSpeaking() {
 export function pauseSpeaking() {
   if (!state.speechActive || state.speechPaused) return;
   state.speechPaused = true;
-  window.speechSynthesis.pause();
+  if (hooks.isPhononVoice?.(hooks.preferredVoice())) {
+    hooks.pausePhononPlayback?.();
+  } else {
+    window.speechSynthesis.pause();
+  }
   hooks.pauseSpeechSessionAudio();
   hooks.updateSpeakButton();
 }
@@ -67,7 +76,11 @@ export function pauseSpeaking() {
 export function resumeSpeaking() {
   if (!state.speechActive || !state.speechPaused) return;
   state.speechPaused = false;
-  window.speechSynthesis.resume();
+  if (hooks.isPhononVoice?.(hooks.preferredVoice())) {
+    hooks.resumePhononPlayback?.();
+  } else {
+    window.speechSynthesis.resume();
+  }
   void hooks.startSpeechSessionAudio();
   hooks.updateSpeakButton();
 }
@@ -130,11 +143,19 @@ export function speakTrackAt(index) {
   state.speechQueue = track.chunks.map((chunk) => ({
     text: chunk.text,
     start: chunk.start,
+    endSentence: Boolean(chunk.endSentence),
   }));
   hooks.clearSpeechHighlight();
   syncPreviewToSpeechTrack();
   void hooks.startSpeechSessionAudio();
   hooks.updateSpeakButton();
+
+  const usingPhonon = hooks.isPhononVoice?.(hooks.preferredVoice());
+  if (usingPhonon) {
+    hooks.stopPhononPlayback?.();
+    speakNextChunk(generation);
+    return;
+  }
 
   const wasSpeaking =
     window.speechSynthesis.speaking ||
@@ -167,14 +188,22 @@ export function speakNextChunk(generation = state.speechGeneration) {
     state.speechGeneration += 1;
     clearSpeechKeepalive();
     hooks.clearSpeechHighlight();
+    hooks.stopPhononPlayback?.();
     hooks.stopSpeechSessionAudio();
     hooks.updateSpeakButton();
     return;
   }
 
   const chunk = state.speechQueue.shift();
-  const utterance = new SpeechSynthesisUtterance(chunk.text);
   const voice = hooks.preferredVoice();
+  if (hooks.isPhononVoice?.(voice)) {
+    void hooks.speakPhononChunk(chunk, generation);
+    return;
+  }
+
+  const utterance = new SpeechSynthesisUtterance(
+    speakableSpeechText(chunk.text, { endSentence: chunk.endSentence }),
+  );
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang || document.documentElement.lang || "en-US";
   utterance.rate = 1;
@@ -190,12 +219,29 @@ export function speakNextChunk(generation = state.speechGeneration) {
       event.name !== "word"
     )
       return;
-    const absoluteStart = chunk.start + event.charIndex;
-    const absoluteEnd = wordEndOffset(
-      state.speechMap?.text || chunk.text,
-      absoluteStart,
-      event.charLength || 0,
-    );
+    const spokenIndex = event.charIndex || 0;
+    const localStart = originalSpeechOffset(chunk.text, spokenIndex, {
+      endSentence: chunk.endSentence,
+    });
+    const absoluteStart = chunk.start + localStart;
+    const spokenLength = event.charLength || 0;
+    let absoluteEnd;
+    if (spokenLength) {
+      const localEnd = originalSpeechOffset(
+        chunk.text,
+        spokenIndex + spokenLength,
+        { endSentence: chunk.endSentence },
+      );
+      absoluteEnd =
+        chunk.start +
+        Math.max(localStart + 1, Math.min(chunk.text.length, localEnd));
+    } else {
+      absoluteEnd = wordEndOffset(
+        state.speechMap?.text || chunk.text,
+        absoluteStart,
+        0,
+      );
+    }
     hooks.highlightSpeechOffsets(absoluteStart, absoluteEnd);
   });
 
@@ -223,11 +269,17 @@ export function speakNextChunk(generation = state.speechGeneration) {
 /**
  * True when read-aloud would use a cloud voice because no local high-quality
  * English voice is available (the privacy-sensitive fallback default).
+ * Phonon counts as local for this check.
  */
 export function isDefaultedToCloudVoice() {
   const voice = hooks.preferredVoice();
-  if (!voice || voice.localService) return false;
-  return !hooks.listVoices().some((v) => v.localService);
+  if (!voice || voice.localService || hooks.isPhononVoice?.(voice)) {
+    return false;
+  }
+  // Own statement so the formatter cannot split `hooks.listVoices` across
+  // lines; the build only rewrites contiguous `hooks.name` access.
+  const voices = hooks.listVoices();
+  return !voices.some((v) => v.localService || hooks.isPhononVoice?.(v));
 }
 
 /**
@@ -263,6 +315,19 @@ export function confirmCloudSpeechIfNeeded() {
 }
 
 export function requestStartSpeaking() {
+  const voice = hooks.preferredVoice();
+  if (hooks.isPhononVoice?.(voice)) {
+    const phononOk = hooks.confirmPhononDownloadIfNeeded?.();
+    if (phononOk && typeof phononOk.then === "function") {
+      void phononOk.then((ok) => {
+        if (ok) startSpeaking();
+      });
+      return;
+    }
+    if (phononOk) startSpeaking();
+    return;
+  }
+
   const allowed = confirmCloudSpeechIfNeeded();
   if (allowed && typeof allowed.then === "function") {
     void allowed.then((ok) => {

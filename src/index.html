@@ -14,7 +14,8 @@
       "highlight.js": "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/es/core.min.js",
       "gemoji": "https://cdn.jsdelivr.net/npm/gemoji@8.1.0/+esm",
       "yaml": "https://cdn.jsdelivr.net/npm/yaml@2.9.1/+esm",
-      "@octokit/rest": "https://cdn.jsdelivr.net/npm/@octokit/rest@22.0.1/+esm"
+      "@octokit/rest": "https://cdn.jsdelivr.net/npm/@octokit/rest@22.0.1/+esm",
+      "phonon-tts": "./vendor/phonon-tts/index.js"
     },
     "integrity": {
       "https://cdn.jsdelivr.net/npm/marked@18.1.1/lib/marked.esm.js": "sha384-3zyzJHbICZVHR8JCCUAEEJ0IfpypHKS28C4Dscg3prb8nDVH5OR0JL/jHj9zBD39",
@@ -1292,6 +1293,30 @@
       </button>
       <button type="submit" class="btn external-modal-accept" value="continue">
         Continue
+      </button>
+    </form>
+  </dialog>
+
+  <dialog
+    class="external-modal"
+    id="phonon-download-modal"
+    aria-labelledby="phonon-download-title"
+    aria-describedby="phonon-download-desc"
+  >
+    <h2 class="external-modal-title" id="phonon-download-title">
+      Phonon offline voice
+    </h2>
+    <p class="external-modal-desc" id="phonon-download-desc">
+      Phonon 31M runs on your device. The first use downloads about 65&nbsp;MB of
+      voice data from Hugging Face; afterward it works offline. Speech never
+      leaves this browser.
+    </p>
+    <form method="dialog" class="external-modal-actions">
+      <button type="submit" class="btn external-modal-reject" value="cancel">
+        Cancel
+      </button>
+      <button type="submit" class="btn external-modal-accept" value="continue">
+        Download and speak
       </button>
     </form>
   </dialog>

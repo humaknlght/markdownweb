@@ -128,7 +128,9 @@ export {
 } from "../lib/share.js";
 export {
   chunkSpeechText,
+  chunkSpeechTextWithHeadings,
   listVoices as listVoicesFromList,
+  speakableSpeechText,
   voiceKey,
   voiceQualityScore,
   wordEndOffset,

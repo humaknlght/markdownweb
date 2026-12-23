@@ -64,6 +64,7 @@ import "./open-export.js";
 import "./view-present.js";
 import "./view-present-chrome.js";
 import "./speech/tracks.js";
+import "./speech/phonon.js";
 import "./speech/highlight.js";
 import "./speech/session.js";
 import "./speech/speak.js";

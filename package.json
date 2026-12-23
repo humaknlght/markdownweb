@@ -39,6 +39,7 @@
   "dependencies": {
     "@octokit/rest": "^22.0.1",
     "gemoji": "^8.1.0",
+    "phonon-tts": "^0.8.5",
     "yaml": "^2.9.1"
   },
   "allowScripts": {

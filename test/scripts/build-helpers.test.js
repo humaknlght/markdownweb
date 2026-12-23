@@ -147,6 +147,9 @@ describe("csp.mjs", () => {
     assert.doesNotMatch(csp, /img-src[^;]*https:/);
     assert.match(csp, /connect-src[^;]*www\.googleapis\.com/);
     assert.match(csp, /connect-src[^;]*api\.github\.com/);
+    assert.match(csp, /connect-src[^;]*huggingface\.co/);
+    assert.match(csp, /connect-src[^;]*\*\.hf\.co/);
+    assert.match(src, /wasm-unsafe-eval/);
     assert.doesNotMatch(csp, /apis\.google\.com/);
     assert.match(csp, /style-src 'self'(?:;|$)/);
     assert.doesNotMatch(csp, /style-src[^;]*unsafe-inline/);
@@ -383,6 +386,102 @@ describe("pwa.mjs", () => {
     assert.doesNotThrow(() => new Function(prod));
   });
 
+  it("keeps the downloaded Phonon voice when a new SW activates", async () => {
+    const sw = buildServiceWorker({
+      precacheUrls: ["./"],
+      version: "new",
+    });
+    const handlers = {};
+    const deleted = [];
+    new Function("self", "caches", sw)(
+      {
+        addEventListener: (type, fn) => {
+          handlers[type] = fn;
+        },
+        clients: { claim: async () => {} },
+      },
+      {
+        keys: async () => [
+          "md-editor-old",
+          "md-editor-dev-old",
+          "md-editor-new",
+          "phonon-tts-v1",
+        ],
+        delete: async (key) => deleted.push(key),
+      },
+    );
+    let done;
+    handlers.activate({
+      waitUntil: (promise) => {
+        done = promise;
+      },
+    });
+    await done;
+    assert.deepEqual(deleted, ["md-editor-old", "md-editor-dev-old"]);
+  });
+
+  it("downloads only what an older SW cache cannot supply", async () => {
+    const cdn = "https://cdn.jsdelivr.net/npm/marked@1.0.0/marked.js";
+    const sw = buildServiceWorker({
+      precacheUrls: [
+        "./",
+        "./app.0123abcd.js",
+        "./chunk-ABCD1234.js",
+        "./new.89abcdef.css",
+        "./manifest.webmanifest",
+        "./index.0123abcd.html",
+        cdn,
+      ],
+      version: "new",
+    });
+    const older = new Set([
+      "./",
+      "./app.0123abcd.js",
+      "./chunk-ABCD1234.js",
+      "./manifest.webmanifest",
+      "./index.0123abcd.html",
+      cdn,
+    ]);
+    const handlers = {};
+    const fetched = {};
+    const stored = [];
+    new Function("self", "caches", "fetch", "setTimeout", sw)(
+      {
+        addEventListener: (type, fn) => {
+          handlers[type] = fn;
+        },
+        skipWaiting: () => {},
+        location: { href: "https://example.test/sw.js" },
+      },
+      {
+        match: async (url) => (older.has(url) ? { ok: true } : undefined),
+        open: async () => ({
+          put: async (url) => stored.push(url),
+        }),
+      },
+      async (url, options) => {
+        fetched[url] = options.cache;
+        return { ok: true };
+      },
+      () => 0,
+    );
+    let done;
+    handlers.install({
+      waitUntil: (promise) => {
+        done = promise;
+      },
+    });
+    await done;
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(fetched, {
+      "./": "reload",
+      "./new.89abcdef.css": "default",
+      "./manifest.webmanifest": "no-cache",
+      "./index.0123abcd.html": "reload",
+    });
+    assert.equal(stored.length, 7);
+  });
+
   it("bypasses the service worker for drive-helper/", () => {
     const sw = buildServiceWorker({
       precacheUrls: ["./", "./index.html", "./privacy.html"],
@@ -390,6 +489,9 @@ describe("pwa.mjs", () => {
     });
     assert.match(sw, /function isIsolatedHelperPath/);
     assert.match(sw, /if \(isIsolatedHelperPath\(url\.pathname\)\) return;/);
+    assert.match(sw, /function isPhononVendorPath/);
+    assert.match(sw, /parts\[i \+ 1\] === "phonon-tts"/);
+    assert.match(sw, /request\.destination === "worker"/);
     assert.match(sw, /url-fetch-helper/);
     assert.ok(!DEV_PRECACHE.includes("./drive-helper.html"));
     assert.ok(!DEV_PRECACHE.includes("./drive-helper/"));

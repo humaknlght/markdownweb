@@ -55,6 +55,7 @@ import {
   SKILL_ZIP_PUBLIC_PATH,
 } from "./skill-pack.mjs";
 import { guideSourcePath } from "./sync-guide.mjs";
+import { PHONON_PACKAGE_DIR, PHONON_VENDOR_REL } from "./vendor-phonon.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -489,6 +490,64 @@ async function readTextIfExists(filePath) {
  * @param {string} logicalPath
  * @param {import("node:http").ServerResponse} res
  */
+/**
+ * Serve phonon-tts from node_modules when the tree is missing under rootDir
+ * (src/dev has no vendor copy; dist/ gets one at build time).
+ * @param {string} logicalPath
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ */
+async function tryServePhononVendor(logicalPath, req, res) {
+  const rel = path.relative(rootDir, logicalPath).split(path.sep).join("/");
+  if (!rel.startsWith(`${PHONON_VENDOR_REL}/`) && rel !== PHONON_VENDOR_REL) {
+    return false;
+  }
+  const sub =
+    rel === PHONON_VENDOR_REL ? "" : rel.slice(PHONON_VENDOR_REL.length + 1);
+  const filePath = path.resolve(PHONON_PACKAGE_DIR, sub);
+  const pkgRel = path.relative(PHONON_PACKAGE_DIR, filePath);
+  if (pkgRel.startsWith("..") || path.isAbsolute(pkgRel)) {
+    res.writeHead(403, { "Cross-Origin-Resource-Policy": CORP });
+    res.end("Forbidden");
+    return true;
+  }
+  let data;
+  let st;
+  try {
+    st = await fs.stat(filePath);
+    if (st.isDirectory()) {
+      res.writeHead(404, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cross-Origin-Resource-Policy": CORP,
+      });
+      res.end("Not Found");
+      return true;
+    }
+    data = await fs.readFile(filePath);
+  } catch {
+    res.writeHead(404, {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cross-Origin-Resource-Policy": CORP,
+    });
+    res.end("Not Found");
+    return true;
+  }
+  const headers = headersFor(filePath, null);
+  // First Phonon use populates the SW cache; pin long-lived responses.
+  headers["Cache-Control"] = "public, max-age=31536000, immutable";
+  const etag = strongEtag(data, null);
+  headers.ETag = etag;
+  headers["Last-Modified"] = toHttpDate(st.mtimeMs);
+  if (isNotModified(req.headers, { etag, lastModifiedMs: st.mtimeMs })) {
+    res.writeHead(304, headers);
+    res.end();
+    return true;
+  }
+  res.writeHead(200, headers);
+  res.end(data);
+  return true;
+}
+
 async function tryServeDevHashedMermaidSandbox(logicalPath, res) {
   const servingSrc =
     path.resolve(rootDir) === path.resolve(path.dirname(srcIndexPath));
@@ -565,6 +624,8 @@ async function handleRequest(req, res) {
         // When serving src/, GUIDE.md and the Agent Skill live at the repo root.
         if (await tryServeGuide(logicalPath, res)) return;
         if (await tryServeSkill(logicalPath, res)) return;
+        // Phonon runtime (same-origin under COEP) from node_modules in src/dev.
+        if (await tryServePhononVendor(logicalPath, req, res)) return;
         // Dev sandbox HTML is generated in memory at index.<hash>.html.
         if (await tryServeDevHashedMermaidSandbox(logicalPath, res)) return;
         res.writeHead(404, {

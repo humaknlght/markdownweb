@@ -2,11 +2,21 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import {
+  alignSpeechWordTimes,
   chunkSpeechText,
+  chunkSpeechTextWithHeadings,
   isEnglishVoice,
+  isFileExtensionPeriod,
   isHighQualityVoice,
   listVoices,
+  originalSpeechOffset,
   SPEECH_CHUNK_MAX,
+  speakableSpeechText,
+  speechEnergyBounds,
+  speechOnsetTimes,
+  speechWordAt,
+  speechWordAtTime,
+  speechWordRanges,
   voiceQualityScore,
   wordEndOffset,
 } from "../../src/lib/speech-text.js";
@@ -64,7 +74,172 @@ describe("speech-text", () => {
     assert.deepEqual(chunkSpeechText("   "), []);
   });
 
+  it("does not treat filename dots as sentence ends when chunking", () => {
+    const text = `${"A".repeat(100)} see src/app/speech/phonon.js ${"B".repeat(100)}`;
+    const chunks = chunkSpeechText(text);
+    assert.equal(
+      chunks.some((c) => /phonon\.$/.test(c.text) || /^js\b/.test(c.text)),
+      false,
+    );
+    assert.ok(chunks.some((c) => c.text.includes("phonon.js")));
+    assert.equal(isFileExtensionPeriod("phonon.js", 6), true);
+    assert.equal(isFileExtensionPeriod("Done. Next", 4), false);
+    assert.equal(isFileExtensionPeriod("pi is 3.14 here", 8), false);
+  });
+
+  it("rewrites filename dots for TTS without changing real sentences", () => {
+    assert.equal(
+      speakableSpeechText("Open phonon.js now."),
+      "Open phonon dot js now.",
+    );
+    assert.equal(
+      speakableSpeechText("See foo.min.js and Done. Next"),
+      "See foo dot min dot js and Done. Next",
+    );
+    assert.equal(
+      speakableSpeechText("Value is 3.14 exactly."),
+      "Value is 3.14 exactly.",
+    );
+    assert.equal(
+      speakableSpeechText("Phonon test", { endSentence: true }),
+      "Phonon test.",
+    );
+    assert.equal(
+      speakableSpeechText("Already done.", { endSentence: true }),
+      "Already done.",
+    );
+    assert.equal(
+      speakableSpeechText("phonon.js", { endSentence: true }),
+      "phonon dot js.",
+    );
+  });
+
+  it("maps rewritten TTS indexes back onto the original preview text", () => {
+    assert.equal(originalSpeechOffset("Hello world", 6), 6);
+    assert.equal(
+      originalSpeechOffset("Phonon test", 0, { endSentence: true }),
+      0,
+    );
+    assert.equal(
+      originalSpeechOffset("Phonon test", 7, { endSentence: true }),
+      7,
+    );
+    const spoken = speakableSpeechText("Open phonon.js now.");
+    const jsAt = spoken.indexOf("js");
+    assert.equal(originalSpeechOffset("Open phonon.js now.", jsAt), 12);
+    assert.equal("Open phonon.js now."[12], "j");
+    const compound = "See foo.min.js now";
+    const compoundSpoken = speakableSpeechText(compound);
+    assert.equal(
+      originalSpeechOffset(compound, compoundSpoken.indexOf("js")),
+      compound.indexOf("js"),
+    );
+  });
+
+  it("finds spoken word ranges for engines without boundary events", () => {
+    assert.deepEqual(speechWordRanges("Hello from Phonon."), [
+      { start: 0, end: 5 },
+      { start: 6, end: 10 },
+      { start: 11, end: 18 },
+    ]);
+    assert.deepEqual(speechWordAt("Hello from Phonon.", 7), {
+      start: 6,
+      end: 10,
+    });
+    assert.deepEqual(speechWordAt("Hello from Phonon.", 5), {
+      start: 6,
+      end: 10,
+    });
+  });
+
+  it("aligns word times to voiced audio and ignores trailing silence", () => {
+    const sampleRate = 1000;
+    const pcm = new Float32Array(1600);
+    // 140ms silence, two 200ms tones, then trailing silence.
+    for (let i = 140; i < 340; i += 1) pcm[i] = 0.4;
+    for (let i = 400; i < 600; i += 1) pcm[i] = 0.4;
+    const bounds = speechEnergyBounds(pcm, sampleRate);
+    assert.ok(bounds.start >= 0.12 && bounds.start <= 0.16);
+    assert.ok(bounds.end >= 0.58 && bounds.end <= 0.64);
+    const words = speechWordRanges("Timing check");
+    const timings = alignSpeechWordTimes(words, pcm, sampleRate);
+    assert.equal(timings.length, 2);
+    assert.ok(timings[0].startTime < 0.2);
+    assert.ok(timings[1].startTime >= 0.3 && timings[1].startTime < 0.55);
+    assert.ok(timings[1].endTime < 0.8);
+    assert.equal(speechWordAtTime(timings, 0.2)?.start, words[0].start);
+    assert.equal(speechWordAtTime(timings, 0.5)?.start, words[1].start);
+    assert.ok(speechOnsetTimes(pcm, sampleRate).length >= 2);
+  });
+
+  it("holds the current word through an internal pause", () => {
+    const sampleRate = 1000;
+    const pcm = new Float32Array(1600);
+    for (let i = 200; i < 500; i += 1) pcm[i] = 0.4;
+    for (let i = 900; i < 1200; i += 1) pcm[i] = 0.4;
+    const words = speechWordRanges("Hello there");
+    const timings = alignSpeechWordTimes(words, pcm, sampleRate);
+    assert.equal(timings.length, 2);
+    assert.ok(timings[1].startTime >= 0.85);
+    assert.equal(speechWordAtTime(timings, 0.7)?.start, words[0].start);
+    assert.equal(speechWordAtTime(timings, 1.0)?.start, words[1].start);
+  });
+
+  it("starts the next GUIDE clause after the matching pause", () => {
+    const sampleRate = 1000;
+    const pcm = new Float32Array(2200);
+    for (let i = 100; i < 700; i += 1) pcm[i] = 0.4;
+    for (let i = 1100; i < 1800; i += 1) pcm[i] = 0.4;
+    const text = "Hello there. Next clause.";
+    const words = speechWordRanges(text);
+    const timings = alignSpeechWordTimes(words, pcm, sampleRate, text);
+    assert.equal(timings.length, 4);
+    assert.ok(timings[1].endTime <= 0.75);
+    assert.ok(timings[2].startTime >= 1.05);
+    assert.equal(speechWordAtTime(timings, 0.9)?.start, words[1].start);
+    assert.equal(speechWordAtTime(timings, 1.2)?.start, words[2].start);
+  });
+
+  it("holds GUIDE words through a parenthetical pause", () => {
+    const sampleRate = 1000;
+    const pcm = new Float32Array(3600);
+    for (let i = 50; i < 1700; i += 1) pcm[i] = 0.4;
+    for (let i = 2030; i < 3500; i += 1) pcm[i] = 0.4;
+    const text =
+      "Open the app in your browser (or install it as a Progressive Web App).";
+    const words = speechWordRanges(text);
+    const timings = alignSpeechWordTimes(words, pcm, sampleRate, text);
+    const install = words.find(
+      (word) => text.slice(word.start, word.end) === "install",
+    );
+    const before = words.find(
+      (word) => text.slice(word.start, word.end) === "(or",
+    );
+    assert.ok(install && before);
+    const installTiming = timings.find(
+      (timing) => timing.start === install.start,
+    );
+    assert.ok(installTiming.startTime >= 2.0);
+    assert.equal(speechWordAtTime(timings, 1.86)?.start, before.start);
+    assert.equal(speechWordAtTime(timings, 2.1)?.start, install.start);
+  });
+
+  it("keeps headings as their own chunks so TTS can pause after them", () => {
+    const text = "Phonon test\nHello from Phonon. Next sentence.";
+    const headingEnd = "Phonon test".length;
+    const chunks = chunkSpeechTextWithHeadings(text, [
+      { start: 0, end: headingEnd },
+    ]);
+    assert.equal(chunks[0].text, "Phonon test");
+    assert.equal(chunks[0].endSentence, true);
+    assert.ok(chunks[1].text.startsWith("Hello from Phonon"));
+    assert.equal(chunks[1].endSentence, undefined);
+  });
+
   it("scores Siri/Google high and novelty voices low", () => {
+    assert.ok(
+      voiceQualityScore({ name: "Phonon 31M", localService: true }) >= 110,
+    );
     assert.ok(
       voiceQualityScore({ name: "Samantha (Siri)", localService: true }) >= 100,
     );
