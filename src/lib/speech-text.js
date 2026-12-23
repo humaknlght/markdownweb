@@ -300,91 +300,138 @@ export function speechVoicedSegments(pcm, sampleRate) {
   return segments;
 }
 
+/** Spoken length of one digit, in letters: "2026" is "twenty twenty-six". */
+const SPEECH_DIGIT_WEIGHT = 5;
+
 /**
- * Phrase-break strength after a spoken token. Stronger marks win when
- * audio pauses and punctuation counts disagree.
+ * How long a token takes to say, in roughly letter-sized units. Character
+ * count alone badly underrates dates, numbers, acronyms and symbols.
  * @param {string} token
  */
-function speechPhraseBreakStrength(token) {
-  const trimmed = String(token || "").replace(/["')\]]+$/g, "");
-  if (/[.!?…]$/.test(trimmed)) return 3;
-  if (/[:;]$/.test(trimmed)) return 2;
-  if (/,$/.test(trimmed)) return 1;
+export function speechWordWeight(token) {
+  // "phonon.js" is read as "phonon dot js".
+  const raw = speakableSpeechText(token);
+  const digits = raw.match(/\d/g)?.length ?? 0;
+  const letters = raw.match(/\p{L}/gu)?.length ?? 0;
+  const symbols = raw.match(/[=&+%$@#<>~]/g)?.length ?? 0;
+  const spelled = /^\P{L}*\p{Lu}{2,4}\P{L}*$/u.test(raw);
+  const weight =
+    letters * (spelled ? 2.5 : 1) + digits * SPEECH_DIGIT_WEIGHT + symbols * 6;
+  return Math.max(1, weight);
+}
+
+/**
+ * How likely the voice is to pause between a word and the next one.
+ * @param {string} text
+ * @param {{ start: number, end: number }} word
+ * @param {{ start: number, end: number }} next
+ */
+function speechPauseLikelihood(text, word, next) {
+  const token = text.slice(word.start, word.end).replace(/["')\]]+$/g, "");
+  if (/[.!?…:;]$/.test(token)) return 1;
+  if (text.slice(word.end, next.start).includes("\n")) return 1;
+  if (/,$/.test(token) || text[word.end - 1] === ")") return 0.8;
+  // The voice pauses after the first word of an aside: "(or … install".
+  if (token.startsWith("(")) return 0.5;
   return 0;
 }
 
 /**
- * Group words into punctuation phrases.
- * @param {string} text
- * @param {Array<{ start: number, end: number }>} words
+ * Decide which word boundary each detected pause belongs to. Between two
+ * matched pauses the voiced time should fit the words' spoken length, and
+ * pauses prefer punctuation or line breaks. Unmatched pauses fall inside a
+ * word group (a date can be read with a pause in the middle).
+ * @param {number[]} weights
+ * @param {number[]} likelihood pause likelihood after each word
+ * @param {Array<{ start: number, end: number }>} segments
+ * @returns {Array<{ word: number, segment: number }>} group starts
  */
-function speechWordPhrases(text, words) {
-  const src = String(text || "");
-  const phrases = [];
-  let current = [];
-  for (const word of words) {
-    current.push(word);
-    if (speechPhraseBreakStrength(src.slice(word.start, word.end)) > 0) {
-      phrases.push(current);
-      current = [];
-    }
+function matchSpeechPauses(weights, likelihood, segments) {
+  const cumulative = [0];
+  for (const weight of weights) cumulative.push(cumulative.at(-1) + weight);
+  const voiced = [0];
+  for (const segment of segments) {
+    voiced.push(voiced.at(-1) + segment.end - segment.start);
   }
-  if (current.length) phrases.push(current);
-  return phrases;
-}
-
-/**
- * @param {Array<Array<{ start: number, end: number }>>} phrases
- * @param {string} text
- * @param {number} target
- */
-function mergeSpeechPhrases(phrases, text, target) {
-  const src = String(text || "");
-  const merged = phrases.map((phrase) => phrase.slice());
-  while (merged.length > target && merged.length > 1) {
-    let best = 0;
-    let bestScore = Infinity;
-    for (let i = 0; i < merged.length - 1; i += 1) {
-      const last = merged[i][merged[i].length - 1];
-      const score = speechPhraseBreakStrength(src.slice(last.start, last.end));
-      if (score < bestScore) {
-        bestScore = score;
-        best = i;
+  const rate = voiced.at(-1) / cumulative.at(-1);
+  const fit = (fromWord, toWord, fromSegment, toSegment) => {
+    const expected = rate * (cumulative[toWord] - cumulative[fromWord]);
+    const actual = voiced[toSegment] - voiced[fromSegment];
+    return (actual - expected) ** 2 / (0.08 + 0.1 * expected);
+  };
+  // Cost of pauses left unmatched between two segments.
+  const pauses = [0, 0];
+  for (let s = 1; s < segments.length; s += 1) {
+    pauses.push(pauses[s] + (segments[s].start - segments[s - 1].end) * 3);
+  }
+  const skipped = (from, to) => pauses[to] - pauses[from + 1];
+  const nodes = [{ word: 0, segment: 0, cost: 0, prev: null }];
+  for (let segment = 1; segment < segments.length; segment += 1) {
+    const found = [];
+    for (let word = 1; word < weights.length; word += 1) {
+      let best = null;
+      for (const prev of nodes) {
+        if (prev.word >= word || prev.segment >= segment) continue;
+        const cost =
+          prev.cost +
+          fit(prev.word, word, prev.segment, segment) +
+          skipped(prev.segment, segment) +
+          (1 - likelihood[word - 1]);
+        if (!best || cost < best.cost) best = { word, segment, cost, prev };
       }
+      if (best) found.push(best);
     }
-    merged[best] = merged[best].concat(merged[best + 1]);
-    merged.splice(best + 1, 1);
+    nodes.push(...found);
   }
-  return merged;
+  let end = null;
+  let endCost = Infinity;
+  for (const node of nodes) {
+    const cost =
+      node.cost +
+      fit(node.word, weights.length, node.segment, segments.length) +
+      skipped(node.segment, segments.length);
+    if (cost < endCost) {
+      endCost = cost;
+      end = node;
+    }
+  }
+  const path = [];
+  for (let node = end; node; node = node.prev) path.unshift(node);
+  return path;
 }
 
 /**
- * Place words across one voiced segment, weighted by character length.
+ * Spread a word group over the voiced time of its segments, skipping pauses.
  * @param {Array<{ start: number, end: number }>} words
- * @param {{ start: number, end: number }} segment
+ * @param {number[]} weights
+ * @param {Array<{ start: number, end: number }>} segments
  */
-function alignWordsToSegment(words, segment) {
-  const span = Math.max(0.04, segment.end - segment.start);
-  const weights = words.map((word) => Math.max(1, word.end - word.start));
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+function alignWordGroup(words, weights, segments) {
+  const span = segments.reduce((sum, s) => sum + s.end - s.start, 0);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const timeAt = (offset, isStart) => {
+    let left = offset;
+    for (const segment of segments) {
+      const length = segment.end - segment.start;
+      if (left < length - 1e-6 || (!isStart && left < length + 1e-6)) {
+        return segment.start + left;
+      }
+      left -= length;
+    }
+    return segments.at(-1).end;
+  };
   let acc = 0;
   return words.map((word, index) => {
-    const startTime = segment.start + (acc / totalWeight) * span;
+    const startTime = timeAt((acc / total) * span, true);
     acc += weights[index];
-    return {
-      ...word,
-      startTime,
-      endTime: segment.start + (acc / totalWeight) * span,
-    };
+    return { ...word, startTime, endTime: timeAt((acc / total) * span, false) };
   });
 }
 
 /**
- * Place words across voiced audio, weighted by character length.
- * Punctuation phrases snap to detected pauses so the highlight does not
- * run ahead into the next clause. Extra pauses keep whole words on the
- * next voiced island so unmarked gaps, such as a parenthetical, stay quiet.
- * Snap to onsets when the detector finds one onset per word.
+ * Place words across voiced audio. Detected pauses are matched to word
+ * boundaries, then each group is spread by estimated spoken length. Snap to
+ * onsets when the detector finds one onset per word.
  * @param {Array<{ start: number, end: number }>} words
  * @param {ArrayLike<number>} pcm
  * @param {number} sampleRate
@@ -406,84 +453,26 @@ export function alignSpeechWordTimes(words, pcm, sampleRate, text = "") {
   }
   let segments = speechVoicedSegments(pcm, sampleRate);
   if (!segments.length) {
-    const spanStart = 0;
-    segments = [
-      {
-        start: spanStart,
-        end: Math.max(spanStart + 0.04, duration || spanEnd),
-      },
-    ];
+    segments = [{ start: 0, end: Math.max(0.04, duration || spanEnd) }];
   }
-  const source =
-    text ||
-    words
-      .map((word) => "x".repeat(Math.max(1, word.end - word.start)))
-      .join(" ");
-  let phrases = speechWordPhrases(source, words);
-  // Extra punctuation phrases can collapse onto fewer pauses. Extra pauses
-  // stay split: merging them would span the silence and run the highlight
-  // ahead of the next spoken word.
-  if (phrases.length > segments.length) {
-    phrases = mergeSpeechPhrases(phrases, source, segments.length);
-  }
-  if (phrases.length === segments.length && phrases.length > 0) {
-    return phrases.flatMap((phrase, index) =>
-      alignWordsToSegment(phrase, segments[index]),
-    );
-  }
-  return alignWordsAcrossSegments(words, segments, duration);
-}
-
-/**
- * Fit words onto voiced islands in order. A word that would spill across a
- * pause starts on the next island so the highlight does not enter the silence.
- * @param {Array<{ start: number, end: number }>} words
- * @param {Array<{ start: number, end: number }>} segments
- * @param {number} duration
- */
-function alignWordsAcrossSegments(words, segments, duration) {
-  const voicedSpan = segments.reduce(
-    (sum, segment) => sum + (segment.end - segment.start),
-    0,
+  const weights = words.map((word) =>
+    text
+      ? speechWordWeight(text.slice(word.start, word.end))
+      : Math.max(1, word.end - word.start),
   );
-  const span = voicedSpan > 0 ? voicedSpan : Math.max(0.04, duration);
-  const weights = words.map((word) => Math.max(1, word.end - word.start));
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  let segmentIndex = 0;
-  let cursor = segments[0]?.start ?? 0;
-  return words.map((word, index) => {
-    const dur = (weights[index] / totalWeight) * span;
-    let segment = segments[segmentIndex] ?? {
-      start: cursor,
-      end: cursor + dur,
-    };
-    if (
-      segmentIndex < segments.length - 1 &&
-      cursor > segment.start + 1e-4 &&
-      cursor + dur > segment.end + 0.02
-    ) {
-      segmentIndex += 1;
-      segment = segments[segmentIndex];
-      cursor = segment.start;
-    }
-    const startTime = cursor;
-    let remaining = dur;
-    let endTime = startTime;
-    while (remaining > 1e-6 && segmentIndex < segments.length) {
-      segment = segments[segmentIndex];
-      const room = Math.max(0, segment.end - cursor);
-      if (remaining <= room + 1e-6 || segmentIndex === segments.length - 1) {
-        cursor = Math.min(segment.end, cursor + remaining);
-        endTime = cursor;
-        remaining = 0;
-      } else {
-        remaining -= room;
-        segmentIndex += 1;
-        cursor = segments[segmentIndex].start;
-        endTime = cursor;
-      }
-    }
-    return { ...word, startTime, endTime };
+  const likelihood = words.map((word, index) =>
+    text && index < words.length - 1
+      ? speechPauseLikelihood(text, word, words[index + 1])
+      : 0,
+  );
+  const path = matchSpeechPauses(weights, likelihood, segments);
+  return path.flatMap((node, index) => {
+    const next = path[index + 1];
+    return alignWordGroup(
+      words.slice(node.word, next?.word),
+      weights.slice(node.word, next?.word),
+      segments.slice(node.segment, next?.segment),
+    );
   });
 }
 

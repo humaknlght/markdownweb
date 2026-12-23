@@ -309,6 +309,53 @@ test.describe("layout / speech / print", () => {
       expect((await spoken(page))[1]).toContain("Apples");
     });
 
+    test("Phonon highlight does not go back while audio generates", async ({
+      page,
+    }) => {
+      const words = "one two three four five six seven eight nine ten";
+      await installPhononSpeechFixture(page);
+      // A short first burst, then far more audio than the text suggests.
+      await page.addInitScript(() => {
+        if (window.__MD_E2E_PHONON__) {
+          window.__MD_E2E_PHONON__.parts = [
+            [0.5, 1500],
+            [20, 1500],
+          ];
+        }
+      });
+      await routePhononModel(page);
+      await openFreshApp(page);
+      await seedPhononModelCache(page, PHONON_STUB_BYTES);
+      await fillEditor(page, words);
+      await expect(previewLocator(page, "p").first()).toBeVisible();
+      await page.locator("#voice-menu-btn").click();
+      await page
+        .locator("#voice-menu")
+        .getByRole("option", { name: /Phonon 31M/i })
+        .click();
+      await page.locator("#speak-btn").click();
+
+      const painted = await page.evaluate(async () => {
+        const frame = /** @type {HTMLIFrameElement} */ (
+          document.getElementById("preview-frame")
+        );
+        const registry = frame.contentWindow.CSS.highlights;
+        const set = registry.set.bind(registry);
+        const seen = [];
+        registry.set = (name, highlight) => {
+          seen.push([...highlight][0].startOffset);
+          return set(name, highlight);
+        };
+        await new Promise((resolve) => {
+          setTimeout(resolve, 2400);
+        });
+        registry.set = set;
+        return seen;
+      });
+      expect(painted.at(-1)).toBeGreaterThan(0);
+      expect(painted).toEqual([...painted].sort((a, b) => a - b));
+    });
+
     test("Phonon stays paused when paused before any audio arrives", async ({
       page,
     }) => {
@@ -426,6 +473,11 @@ test.describe("layout / speech / print", () => {
       await expect(previewLocator(page, "h1").first()).toBeVisible();
       await page.locator("#speak-btn").click();
       const modal = page.locator("#phonon-download-modal");
+      // The prompt only appears mid-read, so fail here if reading has stopped.
+      await expect(page.locator("#speak-btn")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
 
       await chooseVoice(page, /Phonon 31M/i);
       await expect(modal).toBeVisible();

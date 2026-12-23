@@ -391,16 +391,18 @@ export async function speakPhononChunk(chunk, generation) {
     const segments = currentSegments();
     word = holdSpeechWordDuringPause(word, segments, elapsed, wordTimings);
     // Streaming estimates have no timings yet, so keep the previous word
-    // while the generated waveform is in a pause.
+    // while the generated waveform is in a pause. Also never step back: audio
+    // generates faster than it plays, which lengthens the estimate.
     if (
       !wordTimings.length &&
       lastHighlightWord &&
-      segments.some(
-        (segment, index) =>
-          index < segments.length - 1 &&
-          elapsed >= segment.end &&
-          elapsed < segments[index + 1].start,
-      )
+      (word.start < lastHighlightWord.start ||
+        segments.some(
+          (segment, index) =>
+            index < segments.length - 1 &&
+            elapsed >= segment.end &&
+            elapsed < segments[index + 1].start,
+        ))
     ) {
       word = lastHighlightWord;
     }

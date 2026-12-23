@@ -225,6 +225,17 @@ describe("speech-text", () => {
     assert.equal(speechWordAtTime(timings, 2.1)?.start, install.start);
   });
 
+  it("gives dates and symbols the time they take to say", () => {
+    const sampleRate = 1000;
+    const pcm = new Float32Array(4000).fill(0.4);
+    const text = "Starts 2026-10-26 today";
+    const words = speechWordRanges(text);
+    const timings = alignSpeechWordTimes(words, pcm, sampleRate, text);
+    // By character count the date would be over by 3s; spoken, it is not.
+    assert.equal(speechWordAtTime(timings, 3.3)?.start, words[1].start);
+    assert.equal(speechWordAtTime(timings, 3.8)?.start, words[2].start);
+  });
+
   it("finds the start of the sentence or line being read", () => {
     const text = "Open phonon.js now. Then (read it.) Done\nNext line";
     assert.equal(speechSentenceStart(text, -1), 0);

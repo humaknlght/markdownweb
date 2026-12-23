@@ -122,6 +122,15 @@ export class PhononTTS {
       async *[Symbol.asyncIterator]() {
         await new Promise((r) => setTimeout(r, fixture.delayMs));
         if (signal?.aborted) return;
+        // Optional bursty generation: [seconds of audio, wait afterwards].
+        if (fixture.parts) {
+          for (const [seconds, waitMs] of fixture.parts) {
+            const pcm = new Float32Array(Math.round(seconds * SAMPLE_RATE));
+            yield pcm.fill(0.4);
+            await new Promise((r) => setTimeout(r, waitMs));
+          }
+          return;
+        }
         yield guidePausePcm();
       },
     };
