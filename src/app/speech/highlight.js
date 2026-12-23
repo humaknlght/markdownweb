@@ -13,6 +13,7 @@ import {
   voiceQualityScore,
 } from "../vendor-deps.js";
 import {
+  confirmPhononDownloadIfNeeded,
   isPhononVoice,
   PHONON_VOICE,
   phononRuntimeSupported,
@@ -94,6 +95,7 @@ export function clearSpeechHighlight() {
 }
 
 export function highlightSpeechOffsets(start, end) {
+  state.speechWordStart = start;
   if (!state.speechMap) return;
   const range = rangeFromSpeechOffsets(state.speechMap, start, end);
   if (!range) return;
@@ -161,16 +163,32 @@ export function setVoice(voiceURI, { persist = true, restart = false } = {}) {
     window.speechSynthesis.getVoices().find((v) => voiceKey(v) === voiceURI);
   if (!match) return;
 
-  state.selectedVoiceURI = voiceKey(match);
-  if (persist) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.voice, state.selectedVoiceURI);
-    } catch {
-      /* storage may be unavailable */
+  const apply = () => {
+    const changed = voiceKey(preferredVoice() || match) !== voiceKey(match);
+    state.selectedVoiceURI = voiceKey(match);
+    if (persist) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.voice, state.selectedVoiceURI);
+      } catch {
+        /* storage may be unavailable */
+      }
     }
+    renderVoiceMenu();
+    if (restart && changed) hooks.restartSpeechWithVoice();
+  };
+
+  // Switching mid-read must ask before the model download, like the speak button.
+  if (restart && state.speechActive && isPhononVoice(match)) {
+    const allowed = confirmPhononDownloadIfNeeded();
+    if (allowed && typeof allowed.then === "function") {
+      void allowed.then((ok) => {
+        if (ok) apply();
+      });
+      return;
+    }
+    if (!allowed) return;
   }
-  renderVoiceMenu();
-  if (restart && state.speechActive) hooks.startSpeaking();
+  apply();
 }
 
 export function renderVoiceMenu() {

@@ -244,6 +244,203 @@ test.describe("layout / speech / print", () => {
         "false",
       );
     });
+
+    /** Read `markdown` aloud with the stubbed Phonon voice. */
+    async function speakWithPhonon(page, markdown, { delayMs = 0 } = {}) {
+      await installPhononSpeechFixture(page);
+      await routePhononModel(page);
+      await openFreshApp(page);
+      await seedPhononModelCache(page, PHONON_STUB_BYTES);
+      await fillEditor(page, markdown);
+      await expect(previewLocator(page, "h1").first()).toBeVisible();
+      await page.evaluate((ms) => {
+        window.__MD_E2E_PHONON__.delayMs = ms;
+      }, delayMs);
+      await page.locator("#voice-menu-btn").click();
+      await page
+        .locator("#voice-menu")
+        .getByRole("option", { name: /Phonon 31M/i })
+        .click();
+      await page.locator("#speak-btn").click();
+    }
+
+    const spoken = (page) =>
+      page.evaluate(() => window.__MD_E2E_PHONON__.spoken);
+    const word = async (page) =>
+      (await previewPhononHighlightSample(page)).word;
+
+    // Each stubbed line is 3.6s of audio, so this outlasts a whole line.
+    const LONGER_THAN_A_LINE_MS = 5000;
+
+    const SECTIONS = [
+      "# Alpha",
+      "",
+      "Apples are red.",
+      "",
+      "# Bravo",
+      "",
+      "Bananas are yellow.",
+      "",
+      "# Charlie",
+      "",
+      "Cherries are dark.",
+    ].join("\n");
+
+    test("Phonon pause freezes the highlight and does not read on", async ({
+      page,
+    }) => {
+      await speakWithPhonon(page, SECTIONS);
+      await expect.poll(() => word(page)).toBe("Alpha");
+      const pause = page.locator("#speak-pause-btn");
+      await pause.click();
+      await expect(pause).toHaveAttribute("aria-pressed", "true");
+      const held = await previewPhononHighlightSample(page);
+
+      await page.waitForTimeout(LONGER_THAN_A_LINE_MS);
+      expect(await word(page)).toBe(held.word);
+      expect(await spoken(page)).toHaveLength(1);
+      expect((await previewPhononHighlightSample(page)).audioState).toBe(
+        "suspended",
+      );
+
+      await pause.click();
+      await expect(pause).toHaveAttribute("aria-pressed", "false");
+      await expect.poll(async () => (await spoken(page)).length).toBe(2);
+      expect((await spoken(page))[1]).toContain("Apples");
+    });
+
+    test("Phonon stays paused when paused before any audio arrives", async ({
+      page,
+    }) => {
+      await speakWithPhonon(page, SECTIONS, { delayMs: 1000 });
+      await expect.poll(async () => (await spoken(page)).length).toBe(1);
+      const pause = page.locator("#speak-pause-btn");
+      await pause.click();
+
+      await page.waitForTimeout(LONGER_THAN_A_LINE_MS);
+      expect(await word(page)).toBe("");
+      expect(await spoken(page)).toHaveLength(1);
+
+      await pause.click();
+      await expect.poll(() => word(page)).toBe("Alpha");
+    });
+
+    test("Phonon next and previous move between sections", async ({ page }) => {
+      await speakWithPhonon(page, SECTIONS);
+      const next = page.locator("#speak-next-btn");
+      const prev = page.locator("#speak-prev-btn");
+      const lastSpoken = async () => (await spoken(page)).at(-1);
+      await expect.poll(() => word(page)).toBe("Alpha");
+
+      await next.click();
+      await expect.poll(lastSpoken).toContain("Bravo");
+      await expect.poll(() => word(page)).toBe("Bravo");
+
+      await next.click();
+      await expect.poll(() => word(page)).toBe("Charlie");
+      await expect(next).toBeDisabled();
+
+      await prev.click();
+      await expect.poll(() => word(page)).toBe("Bravo");
+      await expect(next).toBeEnabled();
+
+      // Skipping while paused starts the new section playing.
+      const pause = page.locator("#speak-pause-btn");
+      await pause.click();
+      await prev.click();
+      await expect(pause).toHaveAttribute("aria-pressed", "false");
+      await expect.poll(() => word(page)).toBe("Alpha");
+
+      // Previous on the first section restarts it.
+      const count = (await spoken(page)).length;
+      await prev.click();
+      await expect
+        .poll(async () => (await spoken(page)).length)
+        .toBe(count + 1);
+      expect(await lastSpoken()).toContain("Alpha");
+
+      // Two quick skips land on the last one, with nothing left over.
+      await next.click();
+      await next.click();
+      await expect.poll(() => word(page)).toBe("Charlie");
+      await expect.poll(lastSpoken).toContain("Cherries");
+      expect(await spoken(page)).not.toContainEqual(
+        expect.stringContaining("Bananas"),
+      );
+    });
+
+    /** Record what the stubbed browser voice is asked to say. */
+    const recordBrowserVoice = (page) =>
+      page.evaluate(() => {
+        window.__browserSpoken = [];
+        const speak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+        window.speechSynthesis.speak = (utterance) => {
+          window.__browserSpoken.push(utterance.text);
+          speak(utterance);
+        };
+      });
+    const browserSpoken = (page) => page.evaluate(() => window.__browserSpoken);
+    const chooseVoice = async (page, name) => {
+      await page.locator("#voice-menu-btn").click();
+      await page.locator("#voice-menu").getByRole("option", { name }).click();
+    };
+
+    test("switching voices keeps the place and the pause", async ({ page }) => {
+      await speakWithPhonon(page, SECTIONS);
+      await recordBrowserVoice(page);
+      await page.locator("#speak-next-btn").click();
+      await expect.poll(() => word(page)).toBe("Bravo");
+
+      await chooseVoice(page, /Samantha/);
+      await expect.poll(() => browserSpoken(page)).toEqual(["Bravo."]);
+      await expect(page.locator("#speak-btn")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      const pause = page.locator("#speak-pause-btn");
+      await pause.click();
+      const before = (await spoken(page)).length;
+      await chooseVoice(page, /Phonon 31M/i);
+      await expect
+        .poll(async () => (await spoken(page)).length)
+        .toBe(before + 1);
+      expect((await spoken(page)).at(-1)).toContain("Bravo");
+      await expect(pause).toHaveAttribute("aria-pressed", "true");
+      await expect
+        .poll(async () => (await previewPhononHighlightSample(page)).audioState)
+        .toBe("suspended");
+
+      await chooseVoice(page, /Samantha/);
+      await expect(pause).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => (await browserSpoken(page)).length).toBe(2);
+    });
+
+    test("switching to Phonon mid-read asks before downloading", async ({
+      page,
+    }) => {
+      await installPhononSpeechFixture(page);
+      await routePhononModel(page);
+      await openFreshApp(page);
+      await fillEditor(page, SECTIONS);
+      await expect(previewLocator(page, "h1").first()).toBeVisible();
+      await page.locator("#speak-btn").click();
+      const modal = page.locator("#phonon-download-modal");
+
+      await chooseVoice(page, /Phonon 31M/i);
+      await expect(modal).toBeVisible();
+      await modal.locator('button[value="cancel"]').click();
+      expect(await spoken(page)).toEqual([]);
+      await page.locator("#voice-menu-btn").click();
+      await expect(
+        page.locator("#voice-menu").getByRole("option", { name: /Samantha/ }),
+      ).toHaveAttribute("aria-selected", "true");
+      await page.locator("#voice-menu-btn").click();
+
+      await chooseVoice(page, /Phonon 31M/i);
+      await modal.locator('button[value="continue"]').click();
+      await expect.poll(() => word(page)).toBe("Alpha");
+    });
   });
 
   test("print media does not change data-theme", async ({ page }) => {

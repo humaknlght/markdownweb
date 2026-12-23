@@ -261,15 +261,16 @@ export function stopPhononPlayback() {
   phononAudioCtx = null;
 }
 
+// Not gated on `state`: it lags a suspend() / resume() that is still in flight.
 export function pausePhononPlayback() {
-  if (phononAudioCtx?.state === "running") {
-    void phononAudioCtx.suspend();
+  if (phononAudioCtx && phononAudioCtx.state !== "closed") {
+    void phononAudioCtx.suspend().catch(() => {});
   }
 }
 
 export function resumePhononPlayback() {
-  if (phononAudioCtx?.state === "suspended") {
-    void phononAudioCtx.resume();
+  if (phononAudioCtx && phononAudioCtx.state !== "closed") {
+    void phononAudioCtx.resume().catch(() => {});
   }
 }
 
@@ -304,6 +305,11 @@ export async function speakPhononChunk(chunk, generation) {
       /* autoplay policies */
     }
   }
+  // A skip or stop may have replaced this chunk while resuming.
+  if (signal.aborted) return;
+  // Pause can be pressed while loading, before this context existed.
+  if (state.speechPaused) await ctx.suspend().catch(() => {});
+  if (signal.aborted) return;
 
   const words = speechWordRanges(chunk.text);
   /** @type {Float32Array[]} */
@@ -358,6 +364,10 @@ export async function speakPhononChunk(chunk, generation) {
     phononHighlightFrame = 0;
     if (!state.speechActive || state.speechGeneration !== generation) return;
     if (!startedPlayback || !words.length) return;
+    if (state.speechPaused) {
+      phononHighlightFrame = requestAnimationFrame(highlightPhononWord);
+      return;
+    }
     const elapsed = Math.max(0, ctx.currentTime - playbackStart);
     refreshWordTimings();
     let word = wordTimings.length
@@ -437,27 +447,19 @@ export async function speakPhononChunk(chunk, generation) {
       generatedDuration += buffer.duration;
       pcmParts.push(pcm.slice());
       pcmCache = null;
-
-      // Wait out intentional pause without dropping scheduled audio.
-      while (
-        state.speechActive &&
-        state.speechGeneration === generation &&
-        state.speechPaused
-      ) {
-        await new Promise((r) => setTimeout(r, 50));
-      }
     }
     generationDone = true;
     refreshWordTimings();
 
-    // Drain scheduled audio before advancing.
-    const waitMs = Math.max(0, (nextTime - ctx.currentTime) * 1000);
-    if (
-      waitMs > 0 &&
+    // Drain scheduled audio before advancing. Follow the audio clock, which
+    // stops while paused; a wall-clock timer would run on to the next line.
+    while (
+      !signal.aborted &&
       state.speechActive &&
-      state.speechGeneration === generation
+      state.speechGeneration === generation &&
+      (state.speechPaused || ctx.currentTime < nextTime + 0.03)
     ) {
-      await new Promise((r) => setTimeout(r, waitMs + 30));
+      await new Promise((r) => setTimeout(r, 30));
     }
 
     if (!state.speechActive || state.speechGeneration !== generation) return;

@@ -14,6 +14,7 @@ import {
   speakableSpeechText,
   speechEnergyBounds,
   speechOnsetTimes,
+  speechSentenceStart,
   speechWordAt,
   speechWordAtTime,
   speechWordRanges,
@@ -222,6 +223,20 @@ describe("speech-text", () => {
     assert.ok(installTiming.startTime >= 2.0);
     assert.equal(speechWordAtTime(timings, 1.86)?.start, before.start);
     assert.equal(speechWordAtTime(timings, 2.1)?.start, install.start);
+  });
+
+  it("finds the start of the sentence or line being read", () => {
+    const text = "Open phonon.js now. Then (read it.) Done\nNext line";
+    assert.equal(speechSentenceStart(text, -1), 0);
+    assert.equal(speechSentenceStart(text, text.indexOf("now")), 0);
+    assert.equal(
+      speechSentenceStart(text, text.indexOf("read")),
+      text.indexOf("Then"),
+    );
+    assert.equal(
+      speechSentenceStart(text, text.indexOf("line")),
+      text.indexOf("Next"),
+    );
   });
 
   it("keeps headings as their own chunks so TTS can pause after them", () => {

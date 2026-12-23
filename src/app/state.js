@@ -337,6 +337,9 @@ export const state = {
   speechActive: false,
   speechPaused: false,
   speechQueue: [],
+  /** Chunk being spoken, and the offset of its last highlighted word. */
+  speechChunk: null,
+  speechWordStart: -1,
   speechKeepalive: 0,
   selectedVoiceURI: "",
   /** Session flag: user accepted cloud TTS after the fallback confirmation. */

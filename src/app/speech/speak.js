@@ -1,6 +1,8 @@
 import {
   originalSpeechOffset,
   speakableSpeechText,
+  speechSentenceStart,
+  speechWordRanges,
 } from "../../lib/speech-text.js";
 import { hooks } from "../hooks.js";
 import { cloudSpeechModal, panes, previewPane, state } from "../state.js";
@@ -43,6 +45,7 @@ export function stopSpeaking() {
   state.speechActive = false;
   state.speechPaused = false;
   state.speechQueue = [];
+  state.speechChunk = null;
   state.speechTracks = [];
   state.speechTrackIndex = 0;
   state.speechGeneration += 1;
@@ -140,6 +143,7 @@ export function speakTrackAt(index) {
   const generation = ++state.speechGeneration;
   state.speechTrackIndex = index;
   state.speechPaused = false;
+  state.speechChunk = null;
   state.speechQueue = track.chunks.map((chunk) => ({
     text: chunk.text,
     start: chunk.start,
@@ -174,6 +178,61 @@ export function speakTrackAt(index) {
   else kickoff();
 }
 
+/**
+ * Continue with the newly selected voice from the current sentence, staying
+ * paused if the old voice was.
+ */
+export function restartSpeechWithVoice() {
+  if (!state.speechActive) return;
+  const generation = ++state.speechGeneration;
+  const chunk = state.speechChunk;
+  if (chunk) {
+    const skip = speechSentenceStart(
+      chunk.text,
+      state.speechWordStart - chunk.start,
+    );
+    state.speechQueue.unshift({
+      ...chunk,
+      text: chunk.text.slice(skip),
+      start: chunk.start + skip,
+    });
+    state.speechChunk = null;
+  }
+  hooks.stopPhononPlayback?.();
+  const wasSpeaking =
+    window.speechSynthesis.speaking ||
+    window.speechSynthesis.pending ||
+    window.speechSynthesis.paused;
+  if (wasSpeaking) window.speechSynthesis.cancel();
+
+  // Show where reading will pick up.
+  const next = state.speechQueue[0];
+  const word = next && speechWordRanges(next.text)[0];
+  if (word) {
+    hooks.highlightSpeechOffsets(
+      next.start + word.start,
+      next.start + word.end,
+    );
+  }
+  if (!state.speechPaused) void hooks.startSpeechSessionAudio();
+  else if (hooks.speechVoiceOwnsBrowserSession())
+    hooks.stopSpeechSessionAudio();
+  hooks.updateSpeakButton();
+
+  const kickoff = () => {
+    if (!state.speechActive || state.speechGeneration !== generation) return;
+    // cancel() can leave the engine paused, or a Phonon pause never set it.
+    if (!hooks.isPhononVoice?.(hooks.preferredVoice())) {
+      if (state.speechPaused) window.speechSynthesis.pause();
+      else window.speechSynthesis.resume();
+    }
+    speakNextChunk(generation);
+  };
+  // After cancel(), Chrome needs a tick before the next speak() works.
+  if (wasSpeaking) window.setTimeout(kickoff, 50);
+  else kickoff();
+}
+
 export function speakNextChunk(generation = state.speechGeneration) {
   if (!state.speechActive || state.speechGeneration !== generation) return;
   if (!state.speechQueue.length) {
@@ -195,6 +254,8 @@ export function speakNextChunk(generation = state.speechGeneration) {
   }
 
   const chunk = state.speechQueue.shift();
+  state.speechChunk = chunk;
+  state.speechWordStart = -1;
   const voice = hooks.preferredVoice();
   if (hooks.isPhononVoice?.(voice)) {
     void hooks.speakPhononChunk(chunk, generation);
@@ -402,6 +463,7 @@ hooks.togglePauseSpeaking = togglePauseSpeaking;
 hooks.syncPreviewToSpeechTrack = syncPreviewToSpeechTrack;
 hooks.speakTrackAt = speakTrackAt;
 hooks.speakNextChunk = speakNextChunk;
+hooks.restartSpeechWithVoice = restartSpeechWithVoice;
 hooks.isDefaultedToCloudVoice = isDefaultedToCloudVoice;
 hooks.confirmCloudSpeechIfNeeded = confirmCloudSpeechIfNeeded;
 hooks.requestStartSpeaking = requestStartSpeaking;

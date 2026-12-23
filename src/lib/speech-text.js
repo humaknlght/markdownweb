@@ -151,6 +151,20 @@ export function speechWordRanges(text) {
 }
 
 /**
+ * Start of the sentence or line that contains `offset`.
+ * @param {string} text
+ * @param {number} offset
+ */
+export function speechSentenceStart(text, offset) {
+  const before = String(text || "").slice(0, Math.max(0, offset));
+  let start = 0;
+  for (const match of before.matchAll(/(?:[.!?…]["')\]]*\s|\n)\s*/g)) {
+    start = match.index + match[0].length;
+  }
+  return start;
+}
+
+/**
  * Word covering `offset`, or the next word if `offset` sits in whitespace.
  * @param {string} text
  * @param {number} offset

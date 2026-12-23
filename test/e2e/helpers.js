@@ -113,11 +113,14 @@ export class PhononTTS {
     return new PhononTTS();
   }
 
-  stream(_text, options = {}) {
+  stream(text, options = {}) {
     const signal = options.signal;
+    const fixture = window.__MD_E2E_PHONON__;
+    fixture.spoken.push(text);
     return {
       cancel() {},
       async *[Symbol.asyncIterator]() {
+        await new Promise((r) => setTimeout(r, fixture.delayMs));
         if (signal?.aborted) return;
         yield guidePausePcm();
       },
@@ -134,7 +137,12 @@ export class PhononTTS {
 export async function installPhononSpeechFixture(page) {
   await page.addInitScript(() => {
     if (window !== window.top) return;
-    const state = { context: null, playbackStart: null };
+    const state = {
+      context: null,
+      playbackStart: null,
+      spoken: [],
+      delayMs: 0,
+    };
     window.__MD_E2E_PHONON__ = state;
     const NativeAudioContext = window.AudioContext;
     if (typeof NativeAudioContext === "function") {
