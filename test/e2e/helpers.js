@@ -198,6 +198,7 @@ export async function installPhononSpeechFixture(page) {
       playbackStart: null,
       spoken: [],
       delayMs: 0,
+      scheduledSeconds: 0,
     };
     window.__MD_E2E_PHONON__ = state;
     const NativeAudioContext = window.AudioContext;
@@ -214,6 +215,7 @@ export async function installPhononSpeechFixture(page) {
     if (!proto?.start) return;
     const origStart = proto.start;
     proto.start = function start(when, ...rest) {
+      state.scheduledSeconds += this.buffer?.duration || 0;
       if (state.playbackStart == null) {
         state.playbackStart =
           when == null ? this.context.currentTime : Number(when);

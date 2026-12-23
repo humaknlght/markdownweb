@@ -87,6 +87,10 @@ export const speakPrevBtn = document.getElementById("speak-prev-btn");
 export const speakNextBtn = document.getElementById("speak-next-btn");
 export const voiceMenuBtn = document.getElementById("voice-menu-btn");
 export const voiceMenu = document.getElementById("voice-menu");
+export const voiceList = document.getElementById("voice-list");
+export const speechRateInput = /** @type {HTMLInputElement | null} */ (
+  document.getElementById("speech-rate")
+);
 export const collapseEditorBtn = document.getElementById("collapse-editor");
 export const collapsePreviewBtn = document.getElementById("collapse-preview");
 export const syncScrollBtn = document.getElementById("sync-scroll-btn");
@@ -342,6 +346,7 @@ export const state = {
   /** Chunk being spoken, and the offset of its last highlighted word. */
   speechChunk: null,
   speechWordStart: -1,
+  speechRate: 1,
   speechKeepalive: 0,
   selectedVoiceURI: "",
   /** Session flag: user accepted cloud TTS after the fallback confirmation. */

@@ -11,6 +11,7 @@ export const STORAGE_KEYS = {
   width: "md-editor:width",
   mermaidLook: "md-editor:mermaidLook",
   voice: "md-editor:voice",
+  speechRate: "md-editor:speech-rate",
   syncScroll: "md-editor:sync-scroll",
   lineWrap: "md-editor:line-wrap",
   filesDrawer: "md-editor:filesDrawer",

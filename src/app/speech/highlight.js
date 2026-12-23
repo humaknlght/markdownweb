@@ -4,6 +4,7 @@ import {
   preview,
   speechSupported,
   state,
+  voiceList,
   voiceMenu,
   voiceMenuBtn,
 } from "../state.js";
@@ -198,24 +199,23 @@ export function setVoice(voiceURI, { persist = true, restart = false } = {}) {
 }
 
 export function renderVoiceMenu() {
-  if (!voiceMenu || !speechSupported) return;
+  if (!voiceList || !speechSupported) return;
 
   const voices = listVoices();
   const active = preferredVoice();
   if (active) state.selectedVoiceURI = voiceKey(active);
 
-  voiceMenu.replaceChildren();
+  voiceList.replaceChildren();
 
   if (!voices.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.textContent = "No high-quality English voices found";
-    voiceMenu.appendChild(empty);
+    voiceList.appendChild(empty);
     return;
   }
 
   for (const voice of voices) {
-    const li = document.createElement("div");
     const btn = document.createElement("button");
     btn.type = "button";
     btn.setAttribute("role", "option");
@@ -247,8 +247,7 @@ export function renderVoiceMenu() {
       closeVoiceMenu();
     });
 
-    li.appendChild(btn);
-    voiceMenu.appendChild(li);
+    voiceList.appendChild(btn);
   }
 }
 

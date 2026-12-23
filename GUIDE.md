@@ -162,6 +162,7 @@ Use the **Read aloud** control to hear the preview. In supported browsers, words
 - **Play / Stop** — start or stop reading.
 - **Pause / Resume** — pause mid-document and continue.
 - **Voice picker** (chevron next to the speak control) — choose among high-quality English voices. Your choice is remembered.
+- **Playback speed** (top of the same menu) — pick 1.0, 1.1, 1.2, 1.5, 2, 3 or 5, or type a value from 0.5 to 5. Pitch stays natural with Phonon. System voices may top out below the number chosen, and Google’s cloud voices are capped at 2.
 - **Phonon 31M** — optional on-device neural voice (English). The runtime is served with the app; the first use downloads about 65&nbsp;MB of model weights from Hugging Face and caches them. Later reads work offline and never send text to a server. Browser / OS voices remain available too.
 
 The speak controls are hidden if the browser has no speech synthesis support.

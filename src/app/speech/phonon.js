@@ -13,6 +13,7 @@ import {
   speechWordAtTime,
   speechWordRanges,
 } from "../../lib/speech-text.js";
+import { createTimeStretcher } from "../../lib/time-stretch.js";
 import { trustedScriptURL } from "../../lib/trusted-html.js";
 import { loadVerifiedBytes } from "../../lib/verified-download.js";
 import { hooks } from "../hooks.js";
@@ -346,8 +347,12 @@ export async function speakPhononChunk(chunk, generation) {
     );
   };
 
+  // Fixed for this line; changing the speed restarts it.
+  const rate = state.speechRate;
+  const stretcher = createTimeStretcher(rate, tts.sampleRate);
+  /** @type {Array<{ at: number, duration: number }>} */
+  const scheduled = [];
   let nextTime = ctx.currentTime;
-  let playbackStart = 0;
   let generatedDuration = 0;
   let generationDone = false;
   let startedPlayback = false;
@@ -360,7 +365,14 @@ export async function speakPhononChunk(chunk, generation) {
       phononHighlightFrame = requestAnimationFrame(highlightPhononWord);
       return;
     }
-    const elapsed = Math.max(0, ctx.currentTime - playbackStart);
+    // Position in the generated audio. Counting only what has played keeps the
+    // highlight still if generation falls behind playback.
+    const now = ctx.currentTime;
+    let played = 0;
+    for (const { at, duration } of scheduled) {
+      played += Math.min(duration, Math.max(0, now - at));
+    }
+    const elapsed = played * rate;
     refreshWordTimings();
     let word = wordTimings.length
       ? speechWordAtTime(wordTimings, elapsed)
@@ -427,28 +439,37 @@ export async function speakPhononChunk(chunk, generation) {
     { signal },
   );
 
+  const schedule = (samples) => {
+    if (!samples.length) return;
+    const buffer = ctx.createBuffer(1, samples.length, tts.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    nextTime = Math.max(nextTime, ctx.currentTime);
+    if (!startedPlayback) {
+      startedPlayback = true;
+      stopPhononHighlightLoop();
+      phononHighlightFrame = requestAnimationFrame(highlightPhononWord);
+    }
+    source.start(nextTime);
+    scheduled.push({ at: nextTime, duration: buffer.duration });
+    nextTime += buffer.duration;
+  };
+
   try {
     for await (const pcm of phononStream) {
       if (!state.speechActive || state.speechGeneration !== generation) break;
       if (signal.aborted) break;
 
-      const buffer = ctx.createBuffer(1, pcm.length, tts.sampleRate);
-      buffer.getChannelData(0).set(pcm);
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(ctx.destination);
-      nextTime = Math.max(nextTime, ctx.currentTime);
-      if (!startedPlayback) {
-        startedPlayback = true;
-        playbackStart = nextTime;
-        stopPhononHighlightLoop();
-        phononHighlightFrame = requestAnimationFrame(highlightPhononWord);
-      }
-      source.start(nextTime);
-      nextTime += buffer.duration;
-      generatedDuration += buffer.duration;
+      // Before push: the stretcher may hand back this very array.
       pcmParts.push(pcm.slice());
       pcmCache = null;
+      generatedDuration += pcm.length / tts.sampleRate;
+      schedule(stretcher.push(pcm));
+    }
+    if (!signal.aborted && state.speechGeneration === generation) {
+      schedule(stretcher.flush());
     }
     generationDone = true;
     refreshWordTimings();

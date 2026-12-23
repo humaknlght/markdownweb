@@ -172,6 +172,29 @@ test.describe("layout / speech / print", () => {
     await expect(speak).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("cloud voices are capped at 2x", async ({ page }) => {
+    await openFreshApp(page, "/", { cloudOnly: true });
+    await page.locator("#editor").fill("# Speak\n\nHello from a cloud voice.");
+    await expect
+      .poll(async () => headingText(previewLocator(page, "h1")))
+      .toBe("Speak");
+    await page.evaluate(() => {
+      const synth = window.speechSynthesis;
+      const speak = synth.speak.bind(synth);
+      window.__rates = [];
+      synth.speak = (utterance) => {
+        window.__rates.push(utterance.rate);
+        speak(utterance);
+      };
+    });
+    await page.locator("#voice-menu-btn").click();
+    await page.locator("#speech-rate").fill("5");
+    await page.locator("#speech-rate").press("Enter");
+    await page.locator("#speak-btn").click();
+    await page.locator('#cloud-speech-modal button[value="continue"]').click();
+    await expect.poll(() => page.evaluate(() => window.__rates)).toEqual([2]);
+  });
+
   test("voice menu lists Phonon 31M offline option", async ({ page }) => {
     await openFreshApp(page);
     await page.locator("#voice-menu-btn").click();
@@ -272,7 +295,9 @@ test.describe("layout / speech / print", () => {
       await openFreshApp(page);
       await seedPhononModelCache(page, "tampered");
       await fillEditor(page, "Hello there.");
-      await expect(previewLocator(page, "p")).toHaveText("Hello there.");
+      await expect(previewLocator(page, "p").first()).toHaveText(
+        "Hello there.",
+      );
       await page.locator("#voice-menu-btn").click();
       await page
         .locator("#voice-menu")
@@ -464,6 +489,95 @@ test.describe("layout / speech / print", () => {
       });
       expect(painted.at(-1)).toBeGreaterThan(0);
       expect(painted).toEqual([...painted].sort((a, b) => a - b));
+    });
+
+    test("Phonon at 2x halves the audio and the highlight keeps up", async ({
+      page,
+    }) => {
+      await installPhononSpeechFixture(page);
+      await routePhononModel(page);
+      await openFreshApp(page);
+      await seedPhononModelCache(page, PHONON_STUB_BYTES);
+      await fillEditor(page, GUIDE_PARENTHETICAL_SENTENCE);
+      await expect(previewLocator(page, "p").first()).toBeVisible();
+      await page.locator("#voice-menu-btn").click();
+      await page
+        .locator("#voice-menu")
+        .getByRole("option", { name: /Phonon 31M/i })
+        .click();
+      await page.locator("#voice-menu-btn").click();
+      await page.locator("#speech-rate").fill("2");
+      await page.locator("#speak-btn").click();
+
+      const samples = await collectPhononHighlightSamples(page, 1.75);
+      // The stub's second clause starts at 2.03s of audio: about 1s at 2x.
+      const install = samples.find((sample) => sample.word === "install");
+      expect(install?.elapsed).toBeGreaterThan(0.85);
+      expect(install?.elapsed).toBeLessThan(1.3);
+      expect(samples.at(-1)?.word).toBe("App).");
+      const seconds = await page.evaluate(
+        () => window.__MD_E2E_PHONON__.scheduledSeconds,
+      );
+      expect(seconds).toBeCloseTo(1.8, 2);
+    });
+
+    test("changing speed mid-read starts the sentence over, still paused", async ({
+      page,
+    }) => {
+      await speakWithPhonon(page, SECTIONS);
+      await expect.poll(() => word(page)).toBe("Alpha");
+      await page.locator("#speak-pause-btn").click();
+      await page.locator("#voice-menu-btn").click();
+      await page.locator("#speech-rate").fill("1.5");
+      await page.locator("#speech-rate").press("Enter");
+
+      await expect.poll(async () => (await spoken(page)).length).toBe(2);
+      expect((await spoken(page))[1]).toBe("Alpha.");
+      await expect(page.locator("#speak-pause-btn")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+
+    test("browser voices get the speed, which is remembered", async ({
+      page,
+    }) => {
+      await openFreshApp(page);
+      await fillEditor(page, SECTIONS);
+      await expect(previewLocator(page, "h1").first()).toContainText("Alpha");
+      await page.evaluate(() => {
+        const synth = window.speechSynthesis;
+        const speak = synth.speak.bind(synth);
+        window.__rates = [];
+        synth.speak = (utterance) => {
+          window.__rates.push(utterance.rate);
+          speak(utterance);
+        };
+      });
+      const rates = () => page.evaluate(() => window.__rates);
+      await page.locator("#speak-btn").click();
+      await expect.poll(rates).toEqual([1]);
+
+      const field = page.locator("#speech-rate");
+      await page.locator("#voice-menu-btn").click();
+      await expect(field).toHaveValue("1.0");
+      await expect(page.locator("#speech-rate-options option")).toHaveCount(7);
+      // Focusing empties the field so every suggestion is offered.
+      await field.focus();
+      await expect(field).toHaveValue("");
+      await field.blur();
+      await expect(field).toHaveValue("1.0");
+
+      await field.fill("3");
+      await field.press("Enter");
+      await expect.poll(rates).toEqual([1, 3]);
+      await field.fill("fast");
+      await field.press("Enter");
+      await expect(field).toHaveValue("3");
+
+      await page.reload();
+      await page.locator("#voice-menu-btn").click();
+      await expect(field).toHaveValue("3");
     });
 
     test("Phonon stays paused when paused before any audio arrives", async ({
