@@ -19,9 +19,10 @@ export async function removeHistoryMatching(content) {
   const hash = contentHash(content);
 
   if (!state.historyIdbReady) {
-    const entries = hooks
-      .loadHistoryIndexEntries()
-      .filter((e) => e.content !== content && e.hash !== hash);
+    const existing = hooks.loadHistoryIndexEntries();
+    const entries = existing.filter(
+      (e) => e.content !== content && e.hash !== hash,
+    );
     hooks.saveLegacyHistory(entries);
     if (state.lastHistoryContent === content) state.lastHistoryContent = "";
     hooks.renderHistoryMenu();
