@@ -19,6 +19,7 @@ import { hooks } from "../hooks.js";
 import { phononDownloadModal, state } from "../state.js";
 import { phononWorkerBootstrapSource } from "./phonon-bootstrap.js";
 import { PHONON_MODEL_FILES } from "./phonon-model.js";
+import { setSpeechWaveVoice } from "./wave.js";
 
 export const PHONON_VOICE_URI = "phonon:31m-en";
 /** Same-origin package root (build copies here; src/dev is served from node_modules). */
@@ -259,6 +260,7 @@ export function stopPhononPlayback() {
     void phononAudioCtx.close().catch(() => {});
   }
   phononAudioCtx = null;
+  setSpeechWaveVoice(false);
 }
 
 // Not gated on `state`: it lags a suspend() / resume() that is still in flight.
@@ -389,6 +391,14 @@ export async function speakPhononChunk(chunk, generation) {
       word = speechWordAt(chunk.text, charPos) || words[0];
     }
     const segments = currentSegments();
+    // Silence in the generated clip is a real pause: line ends, sentences.
+    const speaking =
+      elapsed < generatedDuration &&
+      (!segments.length ||
+        segments.some(
+          (segment) => elapsed + 1e-4 >= segment.start && elapsed < segment.end,
+        ));
+    setSpeechWaveVoice(speaking);
     word = holdSpeechWordDuringPause(word, segments, elapsed, wordTimings);
     // Streaming estimates have no timings yet, so keep the previous word
     // while the generated waveform is in a pause. Also never step back: audio
@@ -465,6 +475,7 @@ export async function speakPhononChunk(chunk, generation) {
     }
 
     if (!state.speechActive || state.speechGeneration !== generation) return;
+    setSpeechWaveVoice(false);
     hooks.speakNextChunk(generation);
   } catch (err) {
     if (signal.aborted || err?.name === "AbortError") return;

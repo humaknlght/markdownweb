@@ -1,0 +1,50 @@
+/* Circular wave around the play/pause icon while read-aloud is playing.
+   app/speech/wave.js draws the strands. */
+.speak-pause-btn {
+  min-width: 2.75rem;
+  transition: opacity 0.35s ease;
+}
+
+.speak-pause-icon {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.speak-pause-icon > svg:not(.speak-viz) {
+  transition: transform 0.25s ease;
+}
+
+.speak-pause-btn.is-playing .speak-pause-icon > svg:not(.speak-viz) {
+  transform: scale(0.65);
+}
+
+/* `visibility` flips after the fade so the wave can fade out. */
+.speak-pause-btn .speak-viz {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.25rem;
+  height: 2.25rem;
+  translate: -50% -50%;
+  /* Theme accent, so the wave stays readable on every chrome background. */
+  color: var(--chrome-focus);
+  filter: drop-shadow(0 0 1.5px var(--chrome-focus));
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.6;
+  visibility: hidden;
+  transition:
+    opacity 0.35s ease,
+    scale 0.35s ease,
+    visibility 0s 0.35s;
+}
+
+.speak-pause-btn.is-playing .speak-viz {
+  opacity: 1;
+  scale: 1;
+  visibility: visible;
+  transition:
+    opacity 0.15s ease,
+    scale 0.25s ease;
+}

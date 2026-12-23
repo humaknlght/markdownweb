@@ -98,6 +98,48 @@ test.describe("layout / speech / print", () => {
       .toBe(false);
   });
 
+  test("play/pause wave shows and moves only while reading", async ({
+    page,
+  }) => {
+    await openFreshApp(page);
+    await fillEditor(page, "# Speak\n\nHello world from the preview.");
+    await expect
+      .poll(async () => headingText(previewLocator(page, "h1")))
+      .toBe("Speak");
+
+    const speak = page.locator("#speak-btn");
+    const pause = page.locator("#speak-pause-btn");
+    const viz = pause.locator(".speak-viz");
+    await expect(viz).toBeHidden();
+    await speak.click();
+    await expect(viz).toBeVisible();
+    await expect(pause).toHaveClass(/is-playing/);
+    const accent = await viz.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--chrome-focus)";
+      document.body.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return { wave: getComputedStyle(el).color, expected };
+    });
+    expect(accent.wave).toBe(accent.expected);
+    const strand = viz.locator("path").first();
+    const shape = () => strand.getAttribute("d");
+    const first = await shape();
+    await expect.poll(shape).not.toBe(first);
+    await pause.click();
+    await expect(viz).toBeHidden();
+    // It keeps moving through the fade, then stops.
+    await page.waitForTimeout(500);
+    const held = await shape();
+    await page.waitForTimeout(100);
+    expect(await shape()).toBe(held);
+    await pause.click();
+    await expect(viz).toBeVisible();
+    await speak.click();
+    await expect(viz).toBeHidden();
+  });
+
   test("cloud-only voices confirm before read-aloud starts", async ({
     page,
   }) => {
@@ -285,6 +327,69 @@ test.describe("layout / speech / print", () => {
       "",
       "Cherries are dark.",
     ].join("\n");
+
+    test("Phonon wave settles during the silence in the clip", async ({
+      page,
+    }) => {
+      await speakWithPhonon(page, `# Pause\n\n${GUIDE_PARENTHETICAL_SENTENCE}`);
+      await expect
+        .poll(async () => (await previewPhononHighlightSample(page)).word)
+        .not.toBe("");
+
+      const samples = await page.evaluate(async () => {
+        const path = document.querySelector("#speak-pause-btn .speak-viz path");
+        const spread = () => {
+          const d = path?.getAttribute("d") || "";
+          let max = 0;
+          for (const match of d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)) {
+            const radius = Math.hypot(
+              Number(match[1]) - 20,
+              Number(match[2]) - 20,
+            );
+            max = Math.max(max, Math.abs(radius - 12));
+          }
+          return max;
+        };
+        const out = [];
+        const started = performance.now();
+        while (performance.now() - started < 8000) {
+          const fixture = window.__MD_E2E_PHONON__;
+          const ctx = fixture?.context;
+          const startAt = fixture?.playbackStart;
+          const elapsed =
+            ctx && startAt != null
+              ? Math.max(0, ctx.currentTime - startAt)
+              : null;
+          if (elapsed != null) out.push({ elapsed, spread: spread() });
+          if (elapsed != null && elapsed >= 2.3) break;
+          await new Promise((resolve) => {
+            setTimeout(resolve, 30);
+          });
+        }
+        return out;
+      });
+
+      const voiced = samples.filter(
+        (sample) => sample.elapsed > 0.4 && sample.elapsed < 1.5,
+      );
+      // The clip is silent from 1.7s to 2.03s. The wave eases shut across
+      // that gap, then opens again when speech resumes.
+      const silent = samples.filter(
+        (sample) => sample.elapsed > 1.95 && sample.elapsed < 2.03,
+      );
+      const resumed = samples.filter((sample) => sample.elapsed > 2.15);
+      expect(voiced.length).toBeGreaterThan(3);
+      expect(silent.length).toBeGreaterThan(1);
+      expect(resumed.length).toBeGreaterThan(1);
+      const voicedSpread = Math.max(...voiced.map((sample) => sample.spread));
+      expect(voicedSpread).toBeGreaterThan(1);
+      expect(Math.max(...silent.map((sample) => sample.spread))).toBeLessThan(
+        0.5,
+      );
+      expect(
+        Math.max(...resumed.map((sample) => sample.spread)),
+      ).toBeGreaterThan(1);
+    });
 
     test("Phonon pause freezes the highlight and does not read on", async ({
       page,

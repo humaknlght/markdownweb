@@ -6,6 +6,7 @@
 @import "./document.css";
 @import "./toolbar.css";
 @import "./buttons.css";
+@import "./speak-viz.css";
 @import "./toolbar-overflow.css";
 @import "./modals.css";
 @import "./ai-proof.css";

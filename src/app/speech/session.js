@@ -7,6 +7,7 @@ import {
   speechSupported,
   state,
 } from "../state.js";
+import { setSpeechWave } from "./wave.js";
 
 export function updateSpeakButton() {
   if (!speakBtn || !speechSupported) return;
@@ -26,6 +27,9 @@ export function updateSpeakButton() {
       state.speechPaused ? "Resume" : "Pause",
     );
     speakPauseBtn.classList.toggle("is-paused", state.speechPaused);
+    const playing = state.speechActive && !state.speechPaused;
+    speakPauseBtn.classList.toggle("is-playing", playing);
+    setSpeechWave(speakPauseBtn.querySelector(".speak-viz"), playing);
   }
 
   const trackCount = state.speechTracks.length;
