@@ -294,7 +294,12 @@ test.describe("layout / speech / print", () => {
       await openFreshApp(page);
       await seedPhononModelCache(page, PHONON_STUB_BYTES);
       await fillEditor(page, markdown);
-      await expect(previewLocator(page, "h1").first()).toBeVisible();
+      const heading = markdown.match(/^#\s+(.+)$/m)?.[1];
+      if (heading) {
+        await expect(
+          previewLocator(page, "h1").filter({ hasText: heading }),
+        ).toBeVisible();
+      }
       await page.evaluate((ms) => {
         window.__MD_E2E_PHONON__.delayMs = ms;
       }, delayMs);
@@ -575,7 +580,9 @@ test.describe("layout / speech / print", () => {
       await routePhononModel(page);
       await openFreshApp(page);
       await fillEditor(page, SECTIONS);
-      await expect(previewLocator(page, "h1").first()).toBeVisible();
+      await expect(
+        previewLocator(page, "h1").filter({ hasText: "Alpha" }),
+      ).toBeVisible();
       await page.locator("#speak-btn").click();
       const modal = page.locator("#phonon-download-modal");
       // The prompt only appears mid-read, so fail here if reading has stopped.
