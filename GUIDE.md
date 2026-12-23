@@ -159,7 +159,8 @@ Use the **Read aloud** control to hear the preview. In supported browsers, words
 
 - **Play / Stop** — start or stop reading.
 - **Pause / Resume** — pause mid-document and continue.
-- **Voice picker** (chevron next to the speak control) — choose among high-quality English voices. Your choice is remembered. Prefer Neural / cloud voices when available for clearer speech.
+- **Voice picker** (chevron next to the speak control) — choose among high-quality English voices. Your choice is remembered.
+- **Phonon 31M** — optional on-device neural voice (English). The runtime is served with the app; the first use downloads about 65&nbsp;MB of model weights from Hugging Face and caches them. Later reads work offline and never send text to a server. Browser / OS voices remain available too.
 
 The speak controls are hidden if the browser has no speech synthesis support.
 

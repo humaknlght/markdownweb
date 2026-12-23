@@ -132,6 +132,9 @@ export const presentExitBtn = document.getElementById("present-exit-btn");
 export const presentProgress = document.getElementById("present-progress");
 export const externalModal = document.getElementById("external-modal");
 export const cloudSpeechModal = document.getElementById("cloud-speech-modal");
+export const phononDownloadModal = document.getElementById(
+  "phonon-download-modal",
+);
 export const mermaidZoomDialog = document.getElementById("mermaid-zoom-dialog");
 export const mermaidZoomStage = document.getElementById("mermaid-zoom-stage");
 export const mermaidZoomLevel = document.getElementById("mermaid-zoom-level");
@@ -334,10 +337,15 @@ export const state = {
   speechActive: false,
   speechPaused: false,
   speechQueue: [],
+  /** Chunk being spoken, and the offset of its last highlighted word. */
+  speechChunk: null,
+  speechWordStart: -1,
   speechKeepalive: 0,
   selectedVoiceURI: "",
   /** Session flag: user accepted cloud TTS after the fallback confirmation. */
   cloudSpeechAllowedThisSession: false,
+  /** Session flag: user accepted the one-time Phonon model download. */
+  phononDownloadAllowedThisSession: false,
   speechMap: null,
   /** @type {{ title: string, sectionIndex: number, start: number, end: number, chunks: { text: string, start: number }[] }[]} */
   speechTracks: [],

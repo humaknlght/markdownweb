@@ -30,7 +30,13 @@ export function inlineScriptHashes(html) {
 }
 
 export function buildScriptSrc(hashes) {
-  const parts = ["'self'", ...CDN_SCRIPT_ORIGINS, ...hashes];
+  // wasm-unsafe-eval: Phonon TTS (and similar) compile WebAssembly under CSP.
+  const parts = [
+    "'self'",
+    "'wasm-unsafe-eval'",
+    ...CDN_SCRIPT_ORIGINS,
+    ...hashes,
+  ];
   return parts.join(" ");
 }
 
@@ -57,7 +63,9 @@ export function buildContentSecurityPolicy(scriptSrc) {
     "media-src 'self' data: blob:",
     "font-src 'self' https://cdn.jsdelivr.net",
     // Drive REST + GitHub Gist API from the main app (tokens never in Markdown).
-    "connect-src 'self' https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com",
+    // Hugging Face: optional Phonon 31M on-device TTS weights (first download only).
+    // blob: = the Phonon worker reads model files the app has already verified.
+    "connect-src 'self' blob: https://cdn.jsdelivr.net https://www.googleapis.com https://api.github.com https://huggingface.co https://*.huggingface.co https://*.hf.co",
     "worker-src 'self' blob:",
     // Chromium enforces; browsers without Trusted Types ignore these.
     // DOMPurify is configured with TRUSTED_TYPES_POLICY → md-editor (see

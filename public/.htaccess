@@ -31,6 +31,7 @@ RewriteEngine On
   AddType image/avif .avif
   AddType image/png .png
   AddType audio/mpeg .mp3
+  AddType application/wasm .wasm
   AddType application/manifest+json .webmanifest
   # Precompressed siblings keep the original MIME via ForceType below
   AddEncoding br .br

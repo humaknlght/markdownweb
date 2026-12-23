@@ -12,9 +12,35 @@ import {
   voiceKey,
   voiceQualityScore,
 } from "../vendor-deps.js";
+import {
+  confirmPhononDownloadIfNeeded,
+  isPhononVoice,
+  PHONON_VOICE,
+  phononRuntimeSupported,
+} from "./phonon.js";
 
 export function listVoices() {
-  return listVoicesFromList(window.speechSynthesis.getVoices());
+  const browser = listVoicesFromList(window.speechSynthesis.getVoices());
+  if (!phononRuntimeSupported()) return browser;
+  // Opt-in neural voice: after OS local voices, before cloud.
+  const locals = browser.filter((v) => v.localService && !isPhononVoice(v));
+  const cloud = browser.filter((v) => !v.localService && !isPhononVoice(v));
+  return [...locals, PHONON_VOICE, ...cloud];
+}
+
+function speechHighlightDocuments() {
+  const docs = [document];
+  const previewDoc = preview?.ownerDocument;
+  if (previewDoc && previewDoc !== document) docs.push(previewDoc);
+  return docs;
+}
+
+function highlightRegistryFor(doc) {
+  const view = doc?.defaultView;
+  if (view?.CSS?.highlights && typeof view.Highlight === "function") {
+    return { highlights: view.CSS.highlights, Highlight: view.Highlight };
+  }
+  return null;
 }
 
 export function rangeFromSpeechOffsets(map, start, end) {
@@ -43,7 +69,9 @@ export function rangeFromSpeechOffsets(map, start, end) {
 
   if (!startNode || !endNode) return null;
   try {
-    const range = document.createRange();
+    // Preview text lives in the sandboxed iframe document.
+    const doc = startNode.ownerDocument || preview?.ownerDocument || document;
+    const range = doc.createRange();
     range.setStart(startNode, Math.min(startOffset, startNode.data.length));
     range.setEnd(endNode, Math.min(endOffset, endNode.data.length));
     return range;
@@ -53,9 +81,10 @@ export function rangeFromSpeechOffsets(map, start, end) {
 }
 
 export function clearSpeechHighlight() {
-  if (typeof CSS !== "undefined" && CSS.highlights) {
-    CSS.highlights.delete(SPEECH_HIGHLIGHT);
+  for (const doc of speechHighlightDocuments()) {
+    highlightRegistryFor(doc)?.highlights.delete(SPEECH_HIGHLIGHT);
   }
+  if (!preview) return;
   for (const mark of preview.querySelectorAll("mark.speech-word")) {
     const parent = mark.parentNode;
     if (!parent) continue;
@@ -66,21 +95,23 @@ export function clearSpeechHighlight() {
 }
 
 export function highlightSpeechOffsets(start, end) {
+  state.speechWordStart = start;
   if (!state.speechMap) return;
   const range = rangeFromSpeechOffsets(state.speechMap, start, end);
   if (!range) return;
 
+  const doc =
+    range.startContainer.ownerDocument || preview?.ownerDocument || document;
+  const registry = highlightRegistryFor(doc);
+
   // CSS Custom Highlight does not mutate the DOM, so speechMap offsets stay valid.
-  if (
-    typeof CSS !== "undefined" &&
-    CSS.highlights &&
-    typeof Highlight !== "undefined"
-  ) {
-    CSS.highlights.set(SPEECH_HIGHLIGHT, new Highlight(range));
+  // Register on the preview document: parent highlights do not paint iframe text.
+  if (registry) {
+    registry.highlights.set(SPEECH_HIGHLIGHT, new registry.Highlight(range));
   } else {
     clearSpeechHighlight();
     try {
-      const mark = document.createElement("mark");
+      const mark = doc.createElement("mark");
       mark.className = "speech-word";
       range.surroundContents(mark);
       // Remap after DOM mutation so later words still resolve.
@@ -115,25 +146,49 @@ export function preferredVoice() {
     if (match) return match;
   }
 
-  // Best local English voice when available; otherwise highest-scored cloud voice.
-  return voices.find((v) => v.localService) || voices[0] || null;
+  // Prefer OS/browser local voices, then Phonon, then cloud.
+  // Phonon still requires an explicit download confirm on first use.
+  return (
+    voices.find((v) => v.localService && !isPhononVoice(v)) ||
+    voices.find((v) => isPhononVoice(v)) ||
+    voices[0] ||
+    null
+  );
 }
 
 export function setVoice(voiceURI, { persist = true, restart = false } = {}) {
-  const voices = window.speechSynthesis.getVoices();
-  const match = voices.find((v) => voiceKey(v) === voiceURI);
+  const voices = listVoices();
+  const match =
+    voices.find((v) => voiceKey(v) === voiceURI) ||
+    window.speechSynthesis.getVoices().find((v) => voiceKey(v) === voiceURI);
   if (!match) return;
 
-  state.selectedVoiceURI = voiceKey(match);
-  if (persist) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.voice, state.selectedVoiceURI);
-    } catch {
-      /* storage may be unavailable */
+  const apply = () => {
+    const changed = voiceKey(preferredVoice() || match) !== voiceKey(match);
+    state.selectedVoiceURI = voiceKey(match);
+    if (persist) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.voice, state.selectedVoiceURI);
+      } catch {
+        /* storage may be unavailable */
+      }
     }
+    renderVoiceMenu();
+    if (restart && changed) hooks.restartSpeechWithVoice();
+  };
+
+  // Switching mid-read must ask before the model download, like the speak button.
+  if (restart && state.speechActive && isPhononVoice(match)) {
+    const allowed = confirmPhononDownloadIfNeeded();
+    if (allowed && typeof allowed.then === "function") {
+      void allowed.then((ok) => {
+        if (ok) apply();
+      });
+      return;
+    }
+    if (!allowed) return;
   }
-  renderVoiceMenu();
-  if (restart && state.speechActive) hooks.startSpeaking();
+  apply();
 }
 
 export function renderVoiceMenu() {
@@ -169,8 +224,16 @@ export function renderVoiceMenu() {
     const meta = document.createElement("span");
     meta.className = "item-meta";
     const score = voiceQualityScore(voice);
-    const tier = score >= 90 ? "premium" : score >= 70 ? "enhanced" : "quality";
-    meta.textContent = `${voice.lang} · ${tier}${voice.localService ? " · local" : " · cloud"}`;
+    const tier = isPhononVoice(voice)
+      ? "offline neural"
+      : score >= 90
+        ? "premium"
+        : score >= 70
+          ? "enhanced"
+          : "quality";
+    meta.textContent = `${voice.lang} · ${tier}${
+      isPhononVoice(voice) ? "" : voice.localService ? " · local" : " · cloud"
+    }`;
 
     btn.append(title, meta);
     btn.addEventListener("click", () => {

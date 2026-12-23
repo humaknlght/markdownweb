@@ -19,7 +19,7 @@ A fast, client-side Markdown editor. Paste upload, or open Markdown and see rend
 - Present mode walks the doc by `h1`/`h2` sections (arrow keys / Space)
 - **Slides** mode keeps the editor open while the preview walks those same sections
 - Print / Save as PDF styles that hide chrome and keep the article clean
-- Read aloud with high-quality voice picking and word highlighting (in supported browsers)
+- Read aloud with high-quality voice picking, optional Phonon 31M offline neural TTS, and word highlighting (in supported browsers)
 - **Writing tools** (Chrome on-device AI, when available): Write, Rewrite, and Proofread via Writer/Rewriter/Proofreader or the Prompt API
 - Theme dropdown: GitHub Light, GitHub Dark, Sepia, Terminal, Salesforce Cosmos, Fancy
 - Syntax highlighting in the Markdown editor and for fenced code blocks in the preview

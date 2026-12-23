@@ -1,6 +1,6 @@
 import { hooks } from "../hooks.js";
 import { preview, state } from "../state.js";
-import { chunkSpeechText } from "../vendor-deps.js";
+import { chunkSpeechTextWithHeadings } from "../vendor-deps.js";
 
 export function buildPreviewSpeechMap() {
   const nodes = [];
@@ -35,6 +35,46 @@ export function buildPreviewSpeechMap() {
   }
 
   return { text, nodes };
+}
+
+function headingElementForSpeechNode(node) {
+  return node.parentElement?.closest("h1, h2, h3, h4, h5, h6") ?? null;
+}
+
+/** Heading ranges in `map.text` coordinates, optionally clipped to a slice. */
+export function headingSpeechRanges(map, sliceStart = 0, sliceEnd = Infinity) {
+  if (!map?.nodes?.length) return [];
+  const endLimit = Number.isFinite(sliceEnd) ? sliceEnd : map.text.length;
+  const ranges = [];
+  let current = null;
+
+  for (const entry of map.nodes) {
+    if (entry.end <= sliceStart || entry.start >= endLimit) continue;
+    const heading = headingElementForSpeechNode(entry.node);
+    const start = Math.max(entry.start, sliceStart) - sliceStart;
+    const end = Math.min(entry.end, endLimit) - sliceStart;
+    if (heading) {
+      if (current && current.el === heading) {
+        current.end = end;
+      } else {
+        if (current) ranges.push({ start: current.start, end: current.end });
+        current = { el: heading, start, end };
+      }
+    } else if (current) {
+      ranges.push({ start: current.start, end: current.end });
+      current = null;
+    }
+  }
+  if (current) ranges.push({ start: current.start, end: current.end });
+  return ranges;
+}
+
+function mapSpeechChunks(chunks, offset = 0) {
+  return chunks.map((chunk) => ({
+    text: chunk.text,
+    start: chunk.start + offset,
+    ...(chunk.endSentence ? { endSentence: true } : {}),
+  }));
 }
 
 export function speechOffsetsForSection(map, sectionNodes) {
@@ -82,10 +122,13 @@ export function buildSpeechTracks() {
       if (!offsets) continue;
       const text = state.speechMap.text.slice(offsets.start, offsets.end);
       if (!text.trim()) continue;
-      const chunks = chunkSpeechText(text).map((chunk) => ({
-        text: chunk.text,
-        start: chunk.start + offsets.start,
-      }));
+      const chunks = mapSpeechChunks(
+        chunkSpeechTextWithHeadings(
+          text,
+          headingSpeechRanges(state.speechMap, offsets.start, offsets.end),
+        ),
+        offsets.start,
+      );
       if (!chunks.length) continue;
       tracks.push({
         title: speechSectionTitle(state.presentSections[i], i),
@@ -113,7 +156,14 @@ export function buildSpeechTracks() {
       sectionIndex: 0,
       start: 0,
       end: text.length,
-      chunks: chunkSpeechText(text),
+      chunks: state.speechMap?.nodes?.length
+        ? mapSpeechChunks(
+            chunkSpeechTextWithHeadings(
+              text,
+              headingSpeechRanges(state.speechMap),
+            ),
+          )
+        : mapSpeechChunks(chunkSpeechTextWithHeadings(text)),
     },
   ];
 }

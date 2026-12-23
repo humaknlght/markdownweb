@@ -20,9 +20,8 @@ import {
 
 export function pushHistoryLegacy(content) {
   if (content.length > HISTORY_MAX_CHARS) return;
-  const entries = hooks
-    .loadHistoryIndexEntries()
-    .filter((e) => e.content !== content);
+  const existing = hooks.loadHistoryIndexEntries();
+  const entries = existing.filter((e) => e.content !== content);
   if (entries[0]?.content === content) {
     state.lastHistoryContent = content;
     return;

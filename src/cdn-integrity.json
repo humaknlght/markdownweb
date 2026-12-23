@@ -304,6 +304,7 @@
   "https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/chunks/mermaid.esm.min/xychartDiagram-BH4T3JT5.mjs": "sha384-jZ0GAW4unVzPFaLQH8FWdMV32PiOlVsBnctgNHEBooUOyAWKrWQ9h/NjOPkf/c6k",
   "https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.esm.min.mjs": "sha384-1zE8eD4a3qmTtl4mMJrmjzEupBhNg25KA88b0P9vQee9I6JEDc8yxcUY4s4pDjuN",
   "https://cdn.jsdelivr.net/npm/path-data-parser@0.1.0/+esm": "sha384-+zFhK3IOMzQDMSKeLsWKnJTgb6aC7NsO50SqfaOyGS63jyu46+jiefitGb7y5UVQ",
+  "https://cdn.jsdelivr.net/npm/phonon-tts@0.8.5/index.js": "sha384-JSGKOrEm8pvPs41DlDjS1HKDZeDLvmrhtY+J+mP5pb6+2OUUEbq7357Jec80C/q3",
   "https://cdn.jsdelivr.net/npm/points-on-curve@0.2.0/+esm": "sha384-cNZ9izZDDPaL7oNFIBxZWU2XuW1sJQ9uSXKLKHQeA5jDPx2VmEnRDXlhvhaKpd/F",
   "https://cdn.jsdelivr.net/npm/points-on-curve@0.2.0/lib/curve-to-bezier.js/+esm": "sha384-V9IYOmr+U+nibejyeDMd9ob9HNX7szMLNqUldndz8yy11gf2aczSTqzXTihtAhgw",
   "https://cdn.jsdelivr.net/npm/points-on-path@0.2.1/+esm": "sha384-za9NKcKwdHGKaPnNOcHuHZdriivD9UCM0VZOaNVKtaSIgGAnNyxex7zUROLTIYSM",

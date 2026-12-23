@@ -43,6 +43,7 @@ import {
 } from "./pwa.mjs";
 import { copySkillPackTo } from "./skill-pack.mjs";
 import { copyGuideTo } from "./sync-guide.mjs";
+import { copyPhononVendor } from "./vendor-phonon.mjs";
 
 const zopfliGzipAsync = promisify(zopfliGzip);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -237,7 +238,14 @@ async function buildJs(guideUrl, dropsUrl, zenCssUrl) {
     treeShaking: true,
     metafile: true,
     plugins: [mangleStateHooks],
-    external: ["marked", "dompurify", "highlight.js", "gemoji", "yaml"],
+    external: [
+      "marked",
+      "dompurify",
+      "highlight.js",
+      "gemoji",
+      "yaml",
+      "phonon-tts",
+    ],
     define: {
       __GUIDE_URL__: JSON.stringify(guideUrl),
       __DROPS_URL__: JSON.stringify(dropsUrl),
@@ -712,6 +720,7 @@ async function writeApacheConfig(
     path.join(root, "public", "sitemap.xml"),
     path.join(distDir, "sitemap.xml"),
   );
+  await copyPhononVendor(distDir);
 }
 
 async function main() {

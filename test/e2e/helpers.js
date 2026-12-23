@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect } from "playwright/test";
 
 /**
@@ -81,6 +82,225 @@ export async function clearAppStorage(page) {
 }
 
 /**
+ * GUIDE parenthetical sentence used by the Phonon highlight-sync fixture.
+ * PCM timing matches `holds GUIDE words through a parenthetical pause`.
+ */
+export const GUIDE_PARENTHETICAL_SENTENCE =
+  "Open the app in your browser (or install it as a Progressive Web App).";
+
+const PHONON_HIGHLIGHT_FIXTURE_MODULE = `
+const SAMPLE_RATE = 24000;
+
+function guidePausePcm() {
+  const pcm = new Float32Array(Math.round(3.6 * SAMPLE_RATE));
+  const fill = (from, to) => {
+    const start = Math.floor(from * SAMPLE_RATE);
+    const end = Math.floor(to * SAMPLE_RATE);
+    for (let i = start; i < end; i += 1) pcm[i] = 0.4;
+  };
+  fill(0.05, 1.7);
+  fill(2.03, 3.5);
+  return pcm;
+}
+
+export class PhononTTS {
+  sampleRate = SAMPLE_RATE;
+
+  static async load(options) {
+    // What the app hands the library must be readable under the page's CSP.
+    const weights = await (await fetch(options.model.weights.q8)).text();
+    window.__MD_E2E_PHONON__.loadedWeights = weights;
+    return new PhononTTS();
+  }
+
+  stream(text, options = {}) {
+    const signal = options.signal;
+    const fixture = window.__MD_E2E_PHONON__;
+    fixture.spoken.push(text);
+    return {
+      cancel() {},
+      async *[Symbol.asyncIterator]() {
+        await new Promise((r) => setTimeout(r, fixture.delayMs));
+        if (signal?.aborted) return;
+        // Optional bursty generation: [seconds of audio, wait afterwards].
+        if (fixture.parts) {
+          for (const [seconds, waitMs] of fixture.parts) {
+            const pcm = new Float32Array(Math.round(seconds * SAMPLE_RATE));
+            yield pcm.fill(0.4);
+            await new Promise((r) => setTimeout(r, waitMs));
+          }
+          return;
+        }
+        yield guidePausePcm();
+      },
+    };
+  }
+}
+`;
+
+/**
+ * Stub Phonon with a known waveform so highlight-sync e2e stays hermetic.
+ * Call before the first navigation.
+ * @param {import('playwright/test').Page} page
+ */
+export async function installPhononSpeechFixture(page) {
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const state = {
+      context: null,
+      playbackStart: null,
+      spoken: [],
+      delayMs: 0,
+    };
+    window.__MD_E2E_PHONON__ = state;
+    const NativeAudioContext = window.AudioContext;
+    if (typeof NativeAudioContext === "function") {
+      window.AudioContext = class extends NativeAudioContext {
+        constructor(...args) {
+          super(...args);
+          state.context = this;
+          state.playbackStart = null;
+        }
+      };
+    }
+    const proto = window.AudioBufferSourceNode?.prototype;
+    if (!proto?.start) return;
+    const origStart = proto.start;
+    proto.start = function start(when, ...rest) {
+      if (state.playbackStart == null) {
+        state.playbackStart =
+          when == null ? this.context.currentTime : Number(when);
+      }
+      return origStart.call(this, when, ...rest);
+    };
+  });
+  await page.route("**/vendor/phonon-tts/index.js", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/javascript; charset=utf-8",
+      headers: {
+        "Cache-Control": "no-cache",
+        "Cross-Origin-Resource-Policy": "same-origin",
+      },
+      body: PHONON_HIGHLIGHT_FIXTURE_MODULE,
+    });
+  });
+}
+
+const PHONON_STUB_BASE = "https://huggingface.co/e2e-stub/";
+export const PHONON_STUB_WEIGHTS_URL = `${PHONON_STUB_BASE}model.q8.gguf`;
+export const PHONON_STUB_BYTES = "e2e-phonon-stub";
+
+/**
+ * Point the app at small stub model files with matching hashes, so the real
+ * integrity check runs without the 65 MB download.
+ * @param {import('playwright/test').Page} page
+ * @param {{ download?: string }} [options] Bytes the stub host serves.
+ */
+export async function routePhononModel(
+  page,
+  { download = PHONON_STUB_BYTES } = {},
+) {
+  const integrity = `sha384-${createHash("sha384").update(PHONON_STUB_BYTES).digest("base64")}`;
+  const files = Object.fromEntries(
+    Object.entries({
+      config: "config.json",
+      tokenizer: "tokenizer.json",
+      voice: "default-voice.safetensors",
+      weights: "model.q8.gguf",
+    }).map(([key, name]) => [
+      key,
+      { url: `${PHONON_STUB_BASE}${name}`, integrity },
+    ]),
+  );
+  await page.route("**/app/speech/phonon-model.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript; charset=utf-8",
+      body: `export const PHONON_MODEL_FILES = ${JSON.stringify(files)};`,
+    }),
+  );
+  await page.route(`${PHONON_STUB_BASE}**`, (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: download,
+    }),
+  );
+}
+
+/**
+ * Put a weights file in the Phonon cache, which also skips the download modal.
+ * @param {import('playwright/test').Page} page
+ * @param {string} body
+ */
+export async function seedPhononModelCache(page, body) {
+  await page.evaluate(
+    async ([url, text]) => {
+      const cache = await caches.open("phonon-tts-v1");
+      await cache.put(url, new Response(text));
+    },
+    [PHONON_STUB_WEIGHTS_URL, body],
+  );
+}
+
+/**
+ * Current preview highlight word and Phonon playback elapsed seconds.
+ * @param {import('playwright/test').Page} page
+ */
+export async function previewPhononHighlightSample(page) {
+  return page.evaluate(() => {
+    const frame = document.getElementById("preview-frame");
+    const doc = /** @type {HTMLIFrameElement | null} */ (frame)
+      ?.contentDocument;
+    const highlight = doc?.defaultView?.CSS?.highlights?.get("speech-word");
+    const word = highlight?.size
+      ? [...highlight][0]?.toString() || ""
+      : doc?.querySelector("mark.speech-word")?.textContent || "";
+    const fixture = window.__MD_E2E_PHONON__;
+    const ctx = fixture?.context;
+    const start = fixture?.playbackStart;
+    const elapsed =
+      ctx && start != null ? Math.max(0, ctx.currentTime - start) : null;
+    return {
+      word,
+      elapsed,
+      audioState: ctx?.state || "",
+    };
+  });
+}
+
+/**
+ * Collect Phonon highlight samples until playback passes `untilElapsed`.
+ * @param {import('playwright/test').Page} page
+ * @param {number} untilElapsed
+ */
+export async function collectPhononHighlightSamples(page, untilElapsed) {
+  return page.evaluate(async (limit) => {
+    const samples = [];
+    const started = performance.now();
+    while (performance.now() - started < 8000) {
+      const frame = document.getElementById("preview-frame");
+      const doc = /** @type {HTMLIFrameElement | null} */ (frame)
+        ?.contentDocument;
+      const highlight = doc?.defaultView?.CSS?.highlights?.get("speech-word");
+      const word = highlight?.size
+        ? [...highlight][0]?.toString() || ""
+        : doc?.querySelector("mark.speech-word")?.textContent || "";
+      const fixture = window.__MD_E2E_PHONON__;
+      const ctx = fixture?.context;
+      const startAt = fixture?.playbackStart;
+      const elapsed =
+        ctx && startAt != null ? Math.max(0, ctx.currentTime - startAt) : null;
+      if (word && elapsed != null) samples.push({ word, elapsed });
+      if (elapsed != null && elapsed >= limit) break;
+      await new Promise((resolve) => {
+        setTimeout(resolve, 30);
+      });
+    }
+    return samples;
+  }, untilElapsed);
+}
+
+/**
  * Stub speechSynthesis so read-aloud tests are hermetic.
  * @param {import('playwright/test').Page} page
  * @param {{ cloudOnly?: boolean }} [options]
@@ -89,6 +309,8 @@ export async function stubSpeechSynthesis(page, options = {}) {
   await page.addInitScript(
     (opts) => {
       if (window !== window.top) return;
+      // Keep Phonon out of cloud-only fixtures so the cloud-confirm path stays hermetic.
+      if (opts.cloudOnly) window.__MD_DISABLE_PHONON__ = true;
       const voices = opts.cloudOnly
         ? [
             {
@@ -116,14 +338,15 @@ export async function stubSpeechSynthesis(page, options = {}) {
         paused: false,
         getVoices: () => voices,
         speak(utterance) {
+          if (currentUtterance?._boundaryTimer) {
+            clearInterval(currentUtterance._boundaryTimer);
+            currentUtterance._boundaryTimer = 0;
+          }
           currentUtterance = utterance;
           this.speaking = true;
           this.paused = false;
-          queueMicrotask(() => {
-            utterance.onstart?.(new Event("start"));
-            utterance.dispatchEvent?.(new Event("start"));
-          });
-          queueMicrotask(() => {
+          const fireBoundary = () => {
+            if (currentUtterance !== utterance || !this.speaking) return;
             const boundary = Object.assign(new Event("boundary"), {
               name: "word",
               charIndex: 0,
@@ -131,7 +354,15 @@ export async function stubSpeechSynthesis(page, options = {}) {
             });
             utterance.onboundary?.(boundary);
             utterance.dispatchEvent?.(boundary);
+          };
+          queueMicrotask(() => {
+            utterance.onstart?.(new Event("start"));
+            utterance.dispatchEvent?.(new Event("start"));
           });
+          // Real engines keep emitting word boundaries; one microtask can race
+          // the preview highlight path, so repeat while this utterance is active.
+          queueMicrotask(fireBoundary);
+          utterance._boundaryTimer = setInterval(fireBoundary, 80);
           // Stay "speaking" until cancel — matches a long utterance for aria-pressed checks.
         },
         cancel() {
@@ -141,6 +372,10 @@ export async function stubSpeechSynthesis(page, options = {}) {
           // which would advance the queue and clear aria-pressed immediately.
           const u = currentUtterance;
           currentUtterance = null;
+          if (u?._boundaryTimer) {
+            clearInterval(u._boundaryTimer);
+            u._boundaryTimer = 0;
+          }
           if (!u) return;
           const err = Object.assign(new Event("error"), {
             error: "canceled",

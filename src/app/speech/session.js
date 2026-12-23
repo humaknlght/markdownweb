@@ -99,6 +99,7 @@ export function ensureSpeechSessionAudio() {
 
 /** Chrome already exposes Now Playing for remote/Google speechSynthesis voices. */
 export function speechVoiceOwnsBrowserSession(voice = hooks.preferredVoice()) {
+  if (hooks.isPhononVoice?.(voice)) return false;
   return Boolean(voice && !voice.localService);
 }
 
