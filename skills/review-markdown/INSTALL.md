@@ -6,6 +6,18 @@ The skill folder is `skills/review-markdown/`. Zip that folder so the archive co
 
 In Markdown Editor, open **More → Install AI skill** to copy the CLI command or download the zip from the app.
 
+Verify the download before installing. Compare the zip SHA-256 shown in that dialog with a hash from this GitHub file, not only from the website. The current helper and skill hashes are:
+
+- `scripts/open_markdown.py`: `ee662a9749a514308fa42c3ccd6a1e374f92e4da3c5783bf171b510b81288322`
+- `SKILL.md`: `6c6cd59b13aad2b07777ac090b709189e4568b90a25bf230c9f4b33dead0aeda`
+
+```bash
+shasum -a 256 review-markdown.zip
+# then, after unzipping:
+shasum -a 256 review-markdown/scripts/open_markdown.py review-markdown/SKILL.md
+npx skills add ./review-markdown.zip -g
+```
+
 ## Claude
 
 1. Turn on code execution / file creation in Settings.

@@ -34,6 +34,14 @@ test.describe("install AI skill", () => {
     const body = await zip.body();
     expect(body.subarray(0, 2).toString("utf8")).toBe("PK");
 
+    const sha = await page.request.get("/skills/review-markdown.zip.sha256");
+    expect(sha.ok()).toBeTruthy();
+    const hash = (await sha.text()).trim();
+    expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    await expect(page.locator("#install-skill-hash")).toHaveText(
+      `SHA-256 ${hash}`,
+    );
+
     await page.locator("#install-skill-dialog .external-modal-accept").click();
     await expect(dialog).toBeHidden();
   });

@@ -53,7 +53,12 @@ dist/             Optimized build output (deploy this; flat URLs)
 
 `skills/review-markdown/` is an Agent Skill (`SKILL.md`) for Claude, Gemini, Grok, and ChatGPT. It tells the assistant to open Markdown plans and documents in [https://markdown.ericperret.org/](https://markdown.ericperret.org/), walk you through installing the app when it is missing, and write later edits to the same file so you can **Reload and Diff** in the editor.
 
-In the app, open **More → Install AI skill** to copy the CLI command or download the zip. Install steps for each assistant are also in [skills/review-markdown/INSTALL.md](skills/review-markdown/INSTALL.md).
+In the app, open **More → Install AI skill** to copy the CLI command or download the zip. Compare the zip SHA-256 with [skills/review-markdown/INSTALL.md](skills/review-markdown/INSTALL.md) on GitHub before installing. Current source hashes:
+
+- `skills/review-markdown/scripts/open_markdown.py`: `ee662a9749a514308fa42c3ccd6a1e374f92e4da3c5783bf171b510b81288322`
+- `skills/review-markdown/SKILL.md`: `6c6cd59b13aad2b07777ac090b709189e4568b90a25bf230c9f4b33dead0aeda`
+
+Install steps for each assistant are also in that INSTALL.md.
 
 ## Develop
 

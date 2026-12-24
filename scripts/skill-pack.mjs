@@ -2,6 +2,7 @@
  * Pack the review-markdown Agent Skill for download and CLI install.
  */
 
+import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,7 @@ export const SKILL_NAME = "review-markdown";
 export const SKILL_ZIP_NAME = `${SKILL_NAME}.zip`;
 export const SKILL_PUBLIC_DIR = `skills/${SKILL_NAME}`;
 export const SKILL_ZIP_PUBLIC_PATH = `skills/${SKILL_ZIP_NAME}`;
+export const SKILL_ZIP_SHA256_PUBLIC_PATH = `${SKILL_ZIP_PUBLIC_PATH}.sha256`;
 
 export function skillSourceDir() {
   return path.join(repoRoot, "skills", SKILL_NAME);
@@ -130,6 +132,16 @@ export async function buildSkillZip() {
   return buildStoreZip(await readSkillFiles());
 }
 
+/** @param {Buffer} zip */
+export function skillZipSha256(zip) {
+  return createHash("sha256").update(zip).digest("hex");
+}
+
+export async function skillFileSha256(relPath) {
+  const data = await readFile(path.join(skillSourceDir(), relPath));
+  return createHash("sha256").update(data).digest("hex");
+}
+
 /**
  * Copy the skill folder and zip into a serve/build directory.
  * @param {string} destDir
@@ -143,9 +155,17 @@ export async function copySkillPackTo(destDir) {
   }
   const zip = buildStoreZip(files);
   const zipPath = path.join(destDir, SKILL_ZIP_PUBLIC_PATH);
+  const shaPath = path.join(destDir, SKILL_ZIP_SHA256_PUBLIC_PATH);
   await mkdir(path.dirname(zipPath), { recursive: true });
   await writeFile(zipPath, zip);
-  return { zipPath, bytes: zip.length, files: files.length };
+  await writeFile(shaPath, `${skillZipSha256(zip)}\n`);
+  return {
+    zipPath,
+    shaPath,
+    sha256: skillZipSha256(zip),
+    bytes: zip.length,
+    files: files.length,
+  };
 }
 
 /**

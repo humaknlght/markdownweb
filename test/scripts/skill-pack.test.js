@@ -5,6 +5,7 @@ import {
   readSkillFiles,
   resolveSkillSourceFile,
   SKILL_NAME,
+  skillZipSha256,
 } from "../../scripts/skill-pack.mjs";
 
 describe("skill pack", () => {
@@ -22,6 +23,7 @@ describe("skill pack", () => {
     assert.ok(
       zip.includes(Buffer.from(`${SKILL_NAME}/scripts/open_markdown.py`)),
     );
+    assert.match(skillZipSha256(zip), /^[a-f0-9]{64}$/);
   });
 
   it("resolves skill files and rejects path escape", async () => {
