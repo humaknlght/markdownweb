@@ -1,20 +1,10 @@
 import { MERMAID_LOOKS, STORAGE_KEYS, THEMES, WIDTHS } from "./constants.js";
+import { loadFilesHost } from "./files-load.js";
 import { warmCommonHljsLanguages } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
-import { warmMermaidSandbox } from "./mermaid/sandbox.js";
+import { loadMermaidHost } from "./mermaid-load.js";
 import { panes, state } from "./state.js";
-import {
-  clearSharedGithubTokenOnce,
-  getTip,
-  githubGistEnabled,
-  googleDriveEnabled,
-  loadGithubGistConfig,
-  loadGoogleDriveConfig,
-  probeHistoryIdb,
-  setDraft,
-  tryRestoreDriveAccessToken,
-  tryRestoreGistAccessToken,
-} from "./vendor-deps.js";
+import { getTip, probeHistoryIdb, setDraft } from "./vendor-deps.js";
 
 export async function init() {
   try {
@@ -25,12 +15,14 @@ export async function init() {
     warmCommonHljsLanguages();
     // Overlap Mermaid sandbox boot with idle time so the first diagram-heavy
     // file open does not wait on a cold OOPIF + blob ESM graph.
-    warmMermaidSandbox();
+    void loadMermaidHost().then((mermaid) => mermaid.warmMermaidSandbox());
   }
 }
 
 async function bootEditor() {
   const editorEpochAtBoot = state.editorInputEpoch;
+  // Files host binds drop targets on the preview frame and restores the drawer.
+  const files = await loadFilesHost();
   // Preview article lives inside a sandboxed iframe; bind it before any paint/UI.
   hooks.initPreviewFrame();
 
@@ -80,20 +72,21 @@ async function bootEditor() {
   // from the default 50/50 if is-booting somehow remained.
   void getComputedStyle(panes).gridTemplateColumns;
   document.documentElement.classList.remove("is-booting");
-  hooks.setupDragAndDrop();
+  files.setupDragAndDrop();
   hooks.setupPwa();
-  await loadGoogleDriveConfig();
-  state.driveConfigured = googleDriveEnabled();
-  await loadGithubGistConfig();
-  state.gistConfigured = githubGistEnabled();
-  if (clearSharedGithubTokenOnce()) {
+  await files.loadGoogleDriveConfig();
+  state.driveConfigured = files.googleDriveEnabled();
+  await files.loadGithubGistConfig();
+  state.gistConfigured = files.githubGistEnabled();
+  if (files.clearSharedGithubTokenOnce()) {
     hooks.showToast(
       "GitHub token cleared after a security update — connect again when needed.",
     );
   }
-  hooks.setupFilesDrawer();
+  files.setupFilesDrawer();
   hooks.setupDocOutline();
-  hooks.setupMermaidZoom();
+  const mermaid = await loadMermaidHost();
+  mermaid.setupMermaidZoom();
   hooks.setupStorageSync();
   state.historyIdbReady = await probeHistoryIdb();
   if (state.historyIdbReady) {
@@ -102,35 +95,35 @@ async function bootEditor() {
   }
   // Sequential: file binding restore reads rootDirHandle set by directory restore.
   // Drive tree refresh waits until after local restore so both cannot race into #files-tree.
-  await hooks.restoreFilesDirectoryOnLoad();
+  await files.restoreFilesDirectoryOnLoad();
   if (state.guideSession) {
     // Help-preview tabs must not adopt the other tab's open file.
     hooks.clearCurrentFileBinding();
   } else {
-    await hooks.restoreCurrentFileBindingOnLoad();
+    await files.restoreCurrentFileBindingOnLoad();
   }
   if (state.driveConfigured) {
     // Token is memory-only; refresh always needs Unlock (PRF) or Connect.
-    state.driveConnected = await tryRestoreDriveAccessToken();
-    hooks.updateFilesChrome();
+    state.driveConnected = await files.tryRestoreDriveAccessToken();
+    files.updateFilesChrome();
   }
   if (state.gistConfigured) {
-    state.gistConnected = await tryRestoreGistAccessToken();
-    hooks.updateFilesChrome();
+    state.gistConnected = await files.tryRestoreGistAccessToken();
+    files.updateFilesChrome();
   }
   if (
     state.driveConfigured &&
     state.driveConnected &&
-    hooks.isDriveFilesSource()
+    files.isDriveFilesSource()
   ) {
-    await hooks.refreshDriveTree();
+    await files.refreshDriveTree();
   }
   if (
     state.gistConfigured &&
     state.gistConnected &&
-    hooks.isGistFilesSource()
+    files.isGistFilesSource()
   ) {
-    await hooks.refreshGistTree();
+    await files.refreshGistTree();
   }
 
   const savedSyncScroll = localStorage.getItem(STORAGE_KEYS.syncScroll) === "1";
@@ -285,7 +278,7 @@ async function bootEditor() {
   });
 
   // After draft/URL load so a launched file overwrites the restored editor.
-  hooks.setupFileHandling();
+  files.setupFileHandling();
 
   // Shell was revealed after sync layout; render after draft restore so large
   // docs do not block first paint — preview shows a delayed spinner if needed.

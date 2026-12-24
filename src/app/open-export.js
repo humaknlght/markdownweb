@@ -1,6 +1,7 @@
 import { SHARE_URL_WARN_CHARS } from "./constants.js";
 import { hooks } from "./hooks.js";
 import { loadExportModule } from "./lazy-modules.js";
+import { loadMermaidHost } from "./mermaid-load.js";
 import {
   exportBtn,
   exportMenu,
@@ -108,7 +109,7 @@ export async function exportDocument(format) {
 
   // Ensure Mermaid diagrams are finished before HTML/DOCX/RTF/PDF capture.
   // Force layout for slides/folds so every diagram gets a real size.
-  await hooks.renderMermaidDiagrams({ force: true });
+  await (await loadMermaidHost()).renderMermaidDiagrams({ force: true });
 
   const {
     buildDocxBlob,
@@ -181,7 +182,7 @@ export async function printPreviewDocument() {
     return;
   }
 
-  await hooks.renderMermaidDiagrams({ force: true });
+  await (await loadMermaidHost()).renderMermaidDiagrams({ force: true });
 
   const { exportStyleOptionsFromPreview, printPreviewAsPdf } =
     await loadExportModule();

@@ -7,10 +7,11 @@ import {
   speechSupported,
   state,
 } from "../state.js";
+import { isPhononVoice } from "./phonon-voice.js";
 import { setSpeechWave } from "./wave.js";
 
 export function updateSpeakButton() {
-  if (!speakBtn || !speechSupported) return;
+  if (!speechSupported) return;
   speakBtn.setAttribute("aria-pressed", String(state.speechActive));
   speakBtn.title = state.speechActive ? "Stop reading" : "Read aloud";
   speakBtn.setAttribute(
@@ -103,7 +104,7 @@ export function ensureSpeechSessionAudio() {
 
 /** Chrome already exposes Now Playing for remote/Google speechSynthesis voices. */
 export function speechVoiceOwnsBrowserSession(voice = hooks.preferredVoice()) {
-  if (hooks.isPhononVoice?.(voice)) return false;
+  if (isPhononVoice(voice)) return false;
   return Boolean(voice && !voice.localService);
 }
 

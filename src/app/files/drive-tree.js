@@ -138,10 +138,10 @@ export async function refreshDriveTree() {
       state.driveConnected = false;
       state.driveNavStack = [];
       driveEntries.clear();
-      hooks.showToast("Google Drive session expired — connect again");
+      hooks?.showToast("Google Drive session expired — connect again");
       return;
     }
-    hooks.showToast(err?.message || "Could not refresh Drive");
+    hooks?.showToast(err?.message || "Could not refresh Drive");
   } finally {
     endDriveFilesLoading();
   }
@@ -151,7 +151,7 @@ export async function connectGoogleDrive() {
   if (!state.driveConfigured) return;
   if (!hooks.isBrowserOnline()) {
     hooks.updateFilesChrome();
-    hooks.showToast("You need to be online to connect Google Drive");
+    hooks?.showToast("You need to be online to connect Google Drive");
     return;
   }
   try {
@@ -170,11 +170,11 @@ export async function connectGoogleDrive() {
       endDriveFilesLoading();
     }
     if (isDriveSessionMemoryOnly()) {
-      hooks.showToast(
+      hooks?.showToast(
         `Connected — ${DRIVE_ROOT_UI_NAME} (memory-only; lost on refresh or closing this tab)`,
       );
     } else {
-      hooks.showToast(`Connected — ${DRIVE_ROOT_UI_NAME}`);
+      hooks?.showToast(`Connected — ${DRIVE_ROOT_UI_NAME}`);
     }
   } catch (err) {
     if (err?.name === "AbortError" || err?.name === "NotAllowedError") return;
@@ -187,7 +187,7 @@ export async function connectGoogleDrive() {
       /Failed to fetch|NetworkError|ERR_INTERNET/i.test(
         String(err?.message || ""),
       );
-    hooks.showToast(
+    hooks?.showToast(
       offlineish
         ? "You need to be online to connect Google Drive"
         : err?.message || "Could not connect Google Drive",
@@ -201,15 +201,15 @@ export async function disconnectGoogleDrive() {
   // Closing a Drive-backed doc must happen before the token is cleared so Cancel
   // leaves the session intact, and so Save cannot reconnect to an orphaned binding.
   if (state.currentDriveFile) {
-    if (!hooks.confirmDiscardIfDirty()) return;
+    if (!hooks?.confirmDiscardIfDirty()) return;
     state.openDocumentSeq += 1;
-    await hooks.persistDraft(hooks.getMarkdownSource());
-    hooks.setEditorValue("");
-    hooks.clearCurrentFileBinding();
-    await hooks.persistDraft("");
-    hooks.renderMarkdown("");
-    hooks.markDirtyBaseline();
-    hooks.setContentExternal(false);
+    await hooks?.persistDraft(hooks?.getMarkdownSource());
+    hooks?.setEditorValue("");
+    hooks?.clearCurrentFileBinding();
+    await hooks?.persistDraft("");
+    hooks?.renderMarkdown("");
+    hooks?.markDirtyBaseline();
+    hooks?.setContentExternal(false);
   }
   clearDriveAccessToken();
   state.driveConnected = false;
@@ -221,7 +221,7 @@ export async function disconnectGoogleDrive() {
     filesTree.hidden = true;
   }
   hooks.updateFilesChrome();
-  hooks.showToast("Disconnected from Google Drive");
+  hooks?.showToast("Disconnected from Google Drive");
 }
 
 hooks.ensureDriveNavRoot = ensureDriveNavRoot;

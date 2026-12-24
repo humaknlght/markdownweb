@@ -12,12 +12,17 @@ import {
   voiceKey,
   voiceQualityScore,
 } from "../vendor-deps.js";
+import { loadPhononApp } from "./phonon-load.js";
 import {
-  confirmPhononDownloadIfNeeded,
   isPhononVoice,
   PHONON_VOICE,
   phononRuntimeSupported,
-} from "./phonon.js";
+} from "./phonon-voice.js";
+
+async function confirmPhononDownloadIfNeeded() {
+  const phonon = await loadPhononApp();
+  return phonon.confirmPhononDownloadIfNeeded();
+}
 
 export function listVoices() {
   const browser = listVoicesFromList(window.speechSynthesis.getVoices());

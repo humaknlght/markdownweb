@@ -1,4 +1,5 @@
 import { hooks } from "../hooks.js";
+import { loadMermaidHost } from "../mermaid-load.js";
 import { dropOverlay, fileInput, previewFrame, state } from "../state.js";
 import {
   isEditableFileName,
@@ -28,21 +29,23 @@ export function loadExternalLocalFile({
   handle = null,
   lastModified = null,
 }) {
-  hooks.stashPreExternalState();
+  hooks?.stashPreExternalState();
   state.pendingExternalFromUrl = false;
-  hooks.prewarmMermaidSandboxForSource?.(text);
-  hooks.setEditorValue(text);
-  hooks.bindCurrentFile(handle || null, name || "", "");
+  void loadMermaidHost().then((mermaid) =>
+    mermaid.prewarmMermaidSandboxForSource(text),
+  );
+  hooks?.setEditorValue(text);
+  hooks?.bindCurrentFile(handle || null, name || "", "");
   if (handle && lastModified != null)
-    hooks.setCurrentFileRevision("fs", lastModified);
-  else if (!handle) hooks.clearCurrentFileRevision();
+    hooks?.setCurrentFileRevision("fs", lastModified);
+  else if (!handle) hooks?.clearCurrentFileRevision();
   hooks.selectFsPath("");
   // Real on-disk handle: opened content is the clean baseline (stays clean after Accept).
-  if (handle) hooks.markCleanFromEditor();
-  else hooks.updateSaveButton();
-  hooks.setContentExternal(true);
-  if (state.currentView !== "edit") hooks.setView("edit", { syncUrl: false });
-  hooks.showToast(`Loaded ${name}`);
+  if (handle) hooks?.markCleanFromEditor();
+  else hooks?.updateSaveButton();
+  hooks?.setContentExternal(true);
+  if (state.currentView !== "edit") hooks?.setView("edit", { syncUrl: false });
+  hooks?.showToast(`Loaded ${name}`);
 }
 
 /**
@@ -52,10 +55,10 @@ export function loadExternalLocalFile({
 export function handleFile(file) {
   if (!file) return;
   if (!isOpenableLocalFile(file)) {
-    hooks.showToast(UNSUPPORTED_OPEN_FILE);
+    hooks?.showToast(UNSUPPORTED_OPEN_FILE);
     return;
   }
-  if (!hooks.confirmDiscardIfDirty()) return;
+  if (!hooks?.confirmDiscardIfDirty()) return;
   const reader = new FileReader();
   reader.onload = () => {
     loadExternalLocalFile({
@@ -64,7 +67,7 @@ export function handleFile(file) {
       handle: null,
     });
   };
-  reader.onerror = () => hooks.showToast("Could not read file");
+  reader.onerror = () => hooks?.showToast("Could not read file");
   reader.readAsText(file);
 }
 
@@ -85,10 +88,10 @@ export async function openLocalFileChooser(options = {}) {
       if (!picked) return;
       const name = picked.handle.name || "";
       if (!isEditableFileName(name)) {
-        hooks.showToast(UNSUPPORTED_OPEN_FILE);
+        hooks?.showToast(UNSUPPORTED_OPEN_FILE);
         return;
       }
-      if (!hooks.confirmDiscardIfDirty()) return;
+      if (!hooks?.confirmDiscardIfDirty()) return;
       loadExternalLocalFile({
         text: picked.text,
         name,
@@ -99,7 +102,7 @@ export async function openLocalFileChooser(options = {}) {
     } catch (err) {
       if (err?.name === "AbortError") return;
       console.error(err);
-      hooks.showToast("Could not open file");
+      hooks?.showToast("Could not open file");
       return;
     }
   }
@@ -114,16 +117,16 @@ export async function openLaunchedFile(fileHandle) {
   if (fileHandle?.kind !== "file") return;
   const name = fileHandle.name || "";
   if (!isEditableFileName(name)) {
-    hooks.showToast(UNSUPPORTED_OPEN_FILE);
+    hooks?.showToast(UNSUPPORTED_OPEN_FILE);
     return;
   }
-  if (!hooks.confirmDiscardIfDirty()) return;
+  if (!hooks?.confirmDiscardIfDirty()) return;
   try {
     const { text, lastModified } = await readTextFileMeta(fileHandle);
     loadExternalLocalFile({ text, name, handle: fileHandle, lastModified });
   } catch (err) {
     console.error(err);
-    hooks.showToast("Could not open file");
+    hooks?.showToast("Could not open file");
   }
 }
 

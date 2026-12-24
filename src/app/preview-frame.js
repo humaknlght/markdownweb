@@ -5,7 +5,9 @@ import {
   PREVIEW_FRAME_CSP,
   PREVIEW_FRAME_SANDBOX,
 } from "./constants.js";
+import { loadedFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
+import { loadedMermaidHost, loadMermaidHost } from "./mermaid-load.js";
 import { measurePreviewFrameContentHeight } from "./preview-frame-height.js";
 import { adoptPreviewFrameReset } from "./preview-frame-reset.js";
 import {
@@ -174,7 +176,7 @@ export function syncPreviewFrameHeight() {
     Math.abs(nextWidth - prevWidth) >= 8 &&
     preview?.querySelector?.(".mermaid[data-pending]")
   ) {
-    hooks.schedulePendingMermaidRender?.();
+    loadedMermaidHost()?.schedulePendingMermaidRender();
   }
 }
 
@@ -313,7 +315,7 @@ export function initPreviewFrame() {
       schedulePreviewFrameHeight();
       // Frame width changes (e.g. narrow-host tests / splitter) must retry
       // deferred Mermaid hosts that were skipped while too narrow.
-      hooks.scheduleMermaidScale?.();
+      void loadMermaidHost().then((mermaid) => mermaid.scheduleMermaidScale());
     });
     previewResizeObserver.observe(article);
     if (live.body) previewResizeObserver.observe(live.body);
@@ -405,7 +407,7 @@ function bindPreviewFrameInputBridge(doc) {
   });
 
   // File drags over this frame never reach window listeners on the parent.
-  hooks.bindFileDropTarget?.(doc);
+  loadedFilesHost()?.bindFileDropTarget(doc);
 
   // Toolbar/format dropdowns listen for outside clicks on the parent document;
   // clicks in this frame never reach that listener, so menus would stick open.
@@ -413,7 +415,7 @@ function bindPreviewFrameInputBridge(doc) {
   // target=_blank cannot open from inside the frame.
   doc.addEventListener("click", (e) => {
     hooks.closeOverflowMenu?.();
-    hooks.closeFilesContextMenu?.();
+    loadedFilesHost()?.closeFilesContextMenu();
     handlePreviewLinkClick(e);
   });
 

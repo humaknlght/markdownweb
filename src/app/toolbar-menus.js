@@ -1,5 +1,7 @@
 import { NARROW_MQ } from "./constants.js";
+import { loadedFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
+import { loadedMermaidHost } from "./mermaid-load.js";
 import {
   exportMenu,
   filesContextMenu,
@@ -61,7 +63,7 @@ export function syncToolbarBarPlacement() {
 /** Close the topmost open menu/drawer. Returns true if something was dismissed. */
 export function dismissOpenOverlay() {
   if (mermaidZoomDialog?.open) {
-    hooks.closeMermaidZoom();
+    loadedMermaidHost()?.closeMermaidZoom();
     return true;
   }
   if (viewModeMenu && !viewModeMenu.hidden) {
@@ -109,11 +111,11 @@ export function dismissOpenOverlay() {
     return true;
   }
   if (filesContextMenu && !filesContextMenu.hidden) {
-    hooks.closeFilesContextMenu();
+    loadedFilesHost()?.closeFilesContextMenu();
     return true;
   }
   if (state.filesDrawerOpen && window.matchMedia(NARROW_MQ).matches) {
-    hooks.setFilesDrawerOpen(false);
+    loadedFilesHost()?.setFilesDrawerOpen(false);
     return true;
   }
   return false;

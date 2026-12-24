@@ -77,11 +77,17 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       assert.doesNotMatch(ht, /__MAIN_CSP__/);
       assert.doesNotMatch(ht, /__SCRIPT_SRC__/);
       assert.doesNotMatch(ht, /__GUIDE_URL__/);
+      assert.doesNotMatch(ht, /__PHONON_URL__/);
+      assert.doesNotMatch(ht, /__MERMAID_URL__/);
+      assert.doesNotMatch(ht, /__FILES_URL__/);
       assert.match(ht, /'sha256-/);
       assert.match(ht, /frame-src 'self'/);
       assert.match(ht, /trusted-types md-editor/);
       assert.match(ht, /require-trusted-types-for 'script'/);
-      assert.match(ht, /Link "<\.\/GUIDE\.[a-f0-9]{8}\.md>;rel=prefetch"/);
+      assert.match(
+        ht,
+        /Link "<\.\/GUIDE\.[a-f0-9]{8}\.md>;rel=prefetch,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin"/,
+      );
       assert.match(ht, /FileETag MTime Size/);
       assert.match(ht, /FilesMatch "\^sw\\.js/);
       assert.match(ht, /Cache-Control "no-cache"/);

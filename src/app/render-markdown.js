@@ -2,6 +2,7 @@ import { trustedSanitizedHtml } from "../lib/trusted-html.js";
 import { RENDER_DEBOUNCE_MS } from "./constants.js";
 import { ensureHljsLanguagesForSource } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
+import { loadMermaidHost, sourceHasMermaid } from "./mermaid-load.js";
 import { afterCursorPaint } from "./preview-loading-cursor.js";
 import { morphPreviewHtml } from "./preview-morph.js";
 import { mermaidSources, preview, state } from "./state.js";
@@ -33,7 +34,11 @@ export async function renderMarkdown(source, options = {}) {
   const skipLoadingUi = options.skipLoadingUi === true;
   const gen = ++state.paintGen;
 
-  hooks.prewarmMermaidSandboxForSource?.(source);
+  if (sourceHasMermaid(source)) {
+    void loadMermaidHost().then((mermaid) =>
+      mermaid.prewarmMermaidSandboxForSource(source),
+    );
+  }
 
   // Load missing fence grammars in the background, started before the paint
   // waits so they often land before the parse. Mermaid preview uses its own
@@ -147,15 +152,16 @@ export function paintMarkdown(source, gen = state.paintGen) {
   if (gen !== state.paintGen) return;
 
   if (state.rafId) cancelAnimationFrame(state.rafId);
-  state.rafId = requestAnimationFrame(() => {
+  state.rafId = requestAnimationFrame(async () => {
     state.rafId = 0;
     if (gen !== state.paintGen) return;
     // Reuse unchanged Mermaid SVGs so typing below diagrams does not wipe and
     // re-paint them (that collapse was hiding newly added preview text).
-    const mermaidReuse = hooks.takeMermaidRenderReuse();
+    const mermaid = sourceHasMermaid(source) ? await loadMermaidHost() : null;
+    const mermaidReuse = mermaid ? mermaid.takeMermaidRenderReuse() : new Map();
     state.mermaidGen += 1;
     morphPreviewHtml(preview, clean, (el) => mermaidSources.get(el));
-    hooks.restoreMermaidRenders(mermaidReuse);
+    mermaid?.restoreMermaidRenders(mermaidReuse);
     hooks.addCodeLineNumbers(preview);
     hooks.enhanceSectionToggles({ renderMermaid: false });
     hooks.bindPreviewMediaHeightSettle?.(preview);
@@ -175,17 +181,19 @@ export function paintMarkdown(source, gen = state.paintGen) {
     if (gen === state.paintGen) hooks.endRenderLoading();
     // Without diagrams the re-sync below would only repeat the work above.
     if (!preview.querySelector(".mermaid")) return;
-    hooks.renderMermaidDiagrams().finally(() => {
-      if (gen !== state.paintGen) return;
-      hooks.enhanceSectionToggles();
-      if (hooks.isSlideNavView()) {
-        hooks.buildPresentSections();
-        hooks.showPresentSection(state.presentIndex);
-      }
-      hooks.bindPreviewMediaHeightSettle?.(preview);
-      hooks.schedulePreviewFrameHeight?.();
-      resyncAfterPreviewLayout();
-    });
+    (mermaid ?? (await loadMermaidHost()))
+      .renderMermaidDiagrams()
+      .finally(() => {
+        if (gen !== state.paintGen) return;
+        hooks.enhanceSectionToggles();
+        if (hooks.isSlideNavView()) {
+          hooks.buildPresentSections();
+          hooks.showPresentSection(state.presentIndex);
+        }
+        hooks.bindPreviewMediaHeightSettle?.(preview);
+        hooks.schedulePreviewFrameHeight?.();
+        resyncAfterPreviewLayout();
+      });
   });
 }
 

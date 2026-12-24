@@ -1,5 +1,7 @@
 import { NARROW_MQ } from "./constants.js";
+import { loadFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
+import { loadMermaidHost } from "./mermaid-load.js";
 import {
   aiProofEditor,
   collapseEditorBtn,
@@ -89,7 +91,7 @@ export function setupBootCoreListeners() {
   });
   fileInput?.addEventListener("change", () => {
     const file = fileInput.files?.[0];
-    hooks.handleFile(file);
+    void loadFilesHost().then((files) => files.handleFile(file));
     fileInput.value = "";
   });
 
@@ -304,7 +306,7 @@ export function setupBootCoreListeners() {
       }
       hooks.refreshEditorGutters?.();
       hooks.invalidateScrollAnchors();
-      hooks.scheduleMermaidScale();
+      void loadMermaidHost().then((mermaid) => mermaid.scheduleMermaidScale());
       if (state.syncScrollEnabled) {
         hooks.syncPreviewFromEditor();
         hooks.scheduleRevealPreviewForCaret();
@@ -315,7 +317,7 @@ export function setupBootCoreListeners() {
     if (aiProofEditor) ro.observe(aiProofEditor);
   }
   window.addEventListener("resize", () => {
-    hooks.scheduleMermaidScale();
+    void loadMermaidHost().then((mermaid) => mermaid.scheduleMermaidScale());
     hooks.schedulePreviewFrameHeight?.();
   });
 }

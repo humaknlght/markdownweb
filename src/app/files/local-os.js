@@ -1,7 +1,6 @@
 import { isAbsoluteOsPath, joinOsPath } from "../../lib/os-path.js";
 import { STORAGE_KEYS } from "../constants.js";
 import { hooks } from "../hooks.js";
-import { copyText } from "../open-export.js";
 import { fsEntries, state } from "../state.js";
 import { ensureHandlePermission } from "../vendor-deps.js";
 
@@ -77,7 +76,7 @@ function ensureOsRootPath() {
   if (entered == null) return "";
   const rootPath = entered.trim();
   if (!isAbsoluteOsPath(rootPath)) {
-    hooks.showToast("Enter an absolute folder path");
+    hooks?.showToast("Enter an absolute folder path");
     return "";
   }
   writeStoredOsRoot(rootName, rootPath);
@@ -94,15 +93,15 @@ export async function copyLocalEntryPath(target) {
     const entry = fsEntries.get(target.id);
     if (!entry) return;
     if (!(await ensureReadPermission(entry.handle))) {
-      hooks.showToast("Permission denied");
+      hooks?.showToast("Permission denied");
       return;
     }
     const root = ensureOsRootPath();
     if (!root) return;
-    await copyText(joinOsPath(root, target.id), "Path copied");
+    await hooks?.copyText(joinOsPath(root, target.id), "Path copied");
   } catch (err) {
     console.error(err);
-    hooks.showToast("Could not copy the file path");
+    hooks?.showToast("Could not copy the file path");
   }
 }
 

@@ -15,6 +15,7 @@ import {
 } from "../url-fetch/github-url.js";
 import { fileNameFromUrl, parseHttpsUrl } from "../url-fetch/url-fetch-api.js";
 import { fetchViaUrlHelper } from "../url-fetch/url-fetch-client.js";
+import { loadedFilesHost, loadFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
 import {
   fileInput,
@@ -384,7 +385,7 @@ export async function tryOpenUrlFromLocation() {
  */
 export function openOpenUrlDialog(opts = {}) {
   if (!openUrlDialog || typeof openUrlDialog.showModal !== "function") {
-    void hooks.openLocalFileChooser();
+    void loadFilesHost().then((files) => files.openLocalFileChooser());
     return;
   }
   showPanel(opts.fallbackUrl ? "fallback" : "main", opts.fallbackUrl || "");
@@ -432,7 +433,7 @@ function setupOpenUrlDialog() {
 
   openUrlPickFileBtn?.addEventListener("click", () => {
     closeOpenUrlDialog();
-    void hooks.openLocalFileChooser();
+    void loadFilesHost().then((files) => files.openLocalFileChooser());
   });
 
   openUrlLinkBtn?.addEventListener("click", () => {
@@ -447,7 +448,7 @@ function setupOpenUrlDialog() {
   const bindDropZone = (el) => {
     if (!el) return;
     el.addEventListener("dragover", (e) => {
-      if (!hooks.isFileDrag(e)) return;
+      if (!loadedFilesHost()?.isFileDrag(e)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
       el.classList.add("is-dragover");
@@ -456,11 +457,11 @@ function setupOpenUrlDialog() {
       el.classList.remove("is-dragover");
     });
     el.addEventListener("drop", (e) => {
-      if (!hooks.isFileDrag(e)) return;
+      if (!loadedFilesHost()?.isFileDrag(e)) return;
       e.preventDefault();
       el.classList.remove("is-dragover");
       closeOpenUrlDialog();
-      void hooks.handleDrop(e.dataTransfer);
+      void loadFilesHost().then((files) => files.handleDrop(e.dataTransfer));
     });
   };
   bindDropZone(openUrlDropZone);
@@ -493,7 +494,9 @@ function setupOpenUrlDialog() {
           );
           return;
         }
-        const pat = await hooks.promptGistPersonalAccessToken({ host });
+        const pat = await (await loadFilesHost()).promptGistPersonalAccessToken(
+          { host },
+        );
         if (!pat) return;
         if (host === GITHUB_COM) {
           await assertTokenNotSavedForOtherHost(pat, GITHUB_COM);
@@ -558,7 +561,7 @@ function setupOpenUrlDialog() {
       if (!hooks.confirmDiscardIfDirty()) return;
       const { text, lastModified } = await readTextFileMeta(latest.handle);
       closeOpenUrlDialog();
-      hooks.loadExternalLocalFile({
+      (await loadFilesHost()).loadExternalLocalFile({
         text,
         name: latest.name,
         handle: latest.handle,

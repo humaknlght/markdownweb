@@ -3,6 +3,7 @@ import {
   HISTORY_LIMIT,
   PATCH_MAX_CHARS,
 } from "./constants.js";
+import { loadedFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
 import { state } from "./state.js";
 import {
@@ -195,7 +196,7 @@ export function rejectExternalContent() {
     }
     hooks.updateDocumentTitle();
     hooks.updateSaveButton();
-    hooks.highlightActiveFileInTree();
+    loadedFilesHost()?.highlightActiveFileInTree();
     hooks.persistCurrentFileBinding();
   } else {
     hooks.clearCurrentFileBinding();

@@ -60,6 +60,9 @@ const COMPRESS_EXTENSIONS = new Set([
 ]);
 const MAIN_CSP_PLACEHOLDER = "__MAIN_CSP__";
 const GUIDE_URL_PLACEHOLDER = "__GUIDE_URL__";
+const PHONON_URL_PLACEHOLDER = "__PHONON_URL__";
+const MERMAID_URL_PLACEHOLDER = "__MERMAID_URL__";
+const FILES_URL_PLACEHOLDER = "__FILES_URL__";
 const SW_URL_PLACEHOLDER = "__SW_URL__";
 const DRIVE_HELPER_CSP_PLACEHOLDER = "__DRIVE_HELPER_CSP__";
 const URL_FETCH_HELPER_CSP_PLACEHOLDER = "__URL_FETCH_HELPER_CSP__";
@@ -259,6 +262,9 @@ async function buildJs(guideUrl, dropsUrl, zenCssUrl) {
   let urlFetchHelper = null;
   /** @type {Set<string>} */
   const lazyChunkNames = new Set();
+  let phononChunk = null;
+  let mermaidChunk = null;
+  let filesChunk = null;
 
   for (const [outPath, meta] of Object.entries(
     result.metafile?.outputs || {},
@@ -267,6 +273,33 @@ async function buildJs(guideUrl, dropsUrl, zenCssUrl) {
     if (inputs.some((input) => input.includes("theme-zen"))) {
       lazyChunkNames.add(path.basename(outPath));
     }
+    if (
+      typeof meta.entryPoint === "string" &&
+      meta.entryPoint.replaceAll("\\", "/").endsWith("speech/phonon.js")
+    ) {
+      phononChunk = path.basename(outPath);
+    }
+    if (
+      typeof meta.entryPoint === "string" &&
+      meta.entryPoint.replaceAll("\\", "/").endsWith("mermaid/host.js")
+    ) {
+      mermaidChunk = path.basename(outPath);
+    }
+    if (
+      typeof meta.entryPoint === "string" &&
+      meta.entryPoint.replaceAll("\\", "/").endsWith("files/host.js")
+    ) {
+      filesChunk = path.basename(outPath);
+    }
+  }
+  if (!phononChunk) {
+    throw new Error("esbuild produced no Phonon playback chunk");
+  }
+  if (!mermaidChunk) {
+    throw new Error("esbuild produced no Mermaid host chunk");
+  }
+  if (!filesChunk) {
+    throw new Error("esbuild produced no Files host chunk");
   }
 
   for (const output of result.outputFiles) {
@@ -317,6 +350,9 @@ async function buildJs(guideUrl, dropsUrl, zenCssUrl) {
     bundledInputs,
     driveHelper,
     urlFetchHelper,
+    phononUrl: `./${phononChunk}`,
+    mermaidUrl: `./${mermaidChunk}`,
+    filesUrl: `./${filesChunk}`,
   };
 }
 
@@ -604,6 +640,9 @@ async function precompressAssets() {
 async function writeApacheConfig(
   scriptSrc,
   guideUrl,
+  phononUrl,
+  mermaidUrl,
+  filesUrl,
   driveHelperCsp,
   urlFetchHelperCsp,
   mermaidSandboxCsp,
@@ -617,6 +656,21 @@ async function writeApacheConfig(
   if (!htaccess.includes(GUIDE_URL_PLACEHOLDER)) {
     throw new Error(
       `public/.htaccess missing ${GUIDE_URL_PLACEHOLDER} placeholder`,
+    );
+  }
+  if (!htaccess.includes(PHONON_URL_PLACEHOLDER)) {
+    throw new Error(
+      `public/.htaccess missing ${PHONON_URL_PLACEHOLDER} placeholder`,
+    );
+  }
+  if (!htaccess.includes(MERMAID_URL_PLACEHOLDER)) {
+    throw new Error(
+      `public/.htaccess missing ${MERMAID_URL_PLACEHOLDER} placeholder`,
+    );
+  }
+  if (!htaccess.includes(FILES_URL_PLACEHOLDER)) {
+    throw new Error(
+      `public/.htaccess missing ${FILES_URL_PLACEHOLDER} placeholder`,
     );
   }
   for (const [label, placeholder] of [
@@ -633,6 +687,9 @@ async function writeApacheConfig(
   const mainCsp = buildContentSecurityPolicy(scriptSrc);
   htaccess = htaccess.replaceAll(MAIN_CSP_PLACEHOLDER, mainCsp);
   htaccess = htaccess.replaceAll(GUIDE_URL_PLACEHOLDER, guideUrl);
+  htaccess = htaccess.replaceAll(PHONON_URL_PLACEHOLDER, phononUrl);
+  htaccess = htaccess.replaceAll(MERMAID_URL_PLACEHOLDER, mermaidUrl);
+  htaccess = htaccess.replaceAll(FILES_URL_PLACEHOLDER, filesUrl);
   // Parent FilesMatch unsets CSP for helpers, then re-applies these (subdirectory
   // Header set loses to that unset — see public/.htaccess).
   htaccess = htaccess.replaceAll(
@@ -703,6 +760,9 @@ async function writeApacheConfig(
       {
         scriptSrc,
         guideUrl,
+        phononUrl,
+        mermaidUrl,
+        filesUrl,
         driveHelperCsp,
         urlFetchHelperCsp,
         mermaidSandboxCsp,
@@ -772,6 +832,9 @@ async function main() {
   await writeApacheConfig(
     html.scriptSrc,
     guide.url,
+    js.phononUrl,
+    js.mermaidUrl,
+    js.filesUrl,
     driveHelperHtml.csp,
     urlFetchHelperHtml.csp,
     mermaidSandboxHtml.csp,

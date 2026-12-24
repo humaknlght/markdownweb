@@ -29,15 +29,15 @@ import {
 } from "../vendor-deps.js";
 
 export async function createUntitledDocument() {
-  if (!hooks.confirmDiscardIfDirty()) return;
-  await hooks.persistDraft(hooks.getMarkdownSource());
-  hooks.setEditorValue("");
-  hooks.clearCurrentFileBinding();
-  await hooks.persistDraft("");
-  hooks.renderMarkdown("");
-  hooks.markDirtyBaseline();
-  hooks.setContentExternal(false);
-  hooks.showToast("New untitled document");
+  if (!hooks?.confirmDiscardIfDirty()) return;
+  await hooks?.persistDraft(hooks?.getMarkdownSource());
+  hooks?.setEditorValue("");
+  hooks?.clearCurrentFileBinding();
+  await hooks?.persistDraft("");
+  hooks?.renderMarkdown("");
+  hooks?.markDirtyBaseline();
+  hooks?.setContentExternal(false);
+  hooks?.showToast("New untitled document");
 }
 
 /**
@@ -61,13 +61,13 @@ export function normalizeFilesTarget(target = null) {
  * @param {() => void} bind
  */
 export async function openCreatedEmptyDocument(bind) {
-  await hooks.persistDraft(hooks.getMarkdownSource());
-  hooks.setEditorValue("");
+  await hooks?.persistDraft(hooks?.getMarkdownSource());
+  hooks?.setEditorValue("");
   bind();
-  await hooks.persistDraft("");
-  hooks.renderMarkdown("");
-  hooks.markCleanFromEditor();
-  hooks.setContentExternal(false);
+  await hooks?.persistDraft("");
+  hooks?.renderMarkdown("");
+  hooks?.markCleanFromEditor();
+  hooks?.setContentExternal(false);
 }
 
 /**
@@ -79,48 +79,48 @@ export async function promptCreateFile(target = null) {
   if (raw == null) return;
   const name = hooks.normalizeEntryName(raw, "file");
   if (!name) {
-    hooks.showToast("Use a .md, .txt, .html, or .json name");
+    hooks?.showToast("Use a .md, .txt, .html, or .json name");
     return;
   }
 
   try {
     if (hooks.isGistFilesSource()) {
       if (!state.gistConnected) return;
-      if (!hooks.confirmDiscardIfDirty()) return;
+      if (!hooks?.confirmDiscardIfDirty()) return;
       const token = await ensureGistAccessToken();
       const created = await createPrivateGist(token, {
         filename: name,
         content: "",
       });
       await openCreatedEmptyDocument(() =>
-        hooks.bindCurrentGistFile({
+        hooks?.bindCurrentGistFile({
           gistId: created.id,
           filename: created.filename,
           updatedAt: created.updatedAt,
         }),
       );
       await hooks.refreshActiveFilesTree();
-      hooks.showToast(`Created ${name}`);
+      hooks?.showToast(`Created ${name}`);
       return;
     }
     if (hooks.isDriveFilesSource()) {
       if (!state.driveConnected) return;
-      if (!hooks.confirmDiscardIfDirty()) return;
+      if (!hooks?.confirmDiscardIfDirty()) return;
       const parentId = await hooks.resolveDriveCreateParentId(dest);
       const file = await createDriveFileWithToken({
         name,
         content: "",
         parentId,
       });
-      await openCreatedEmptyDocument(() => hooks.bindCurrentDriveFile(file));
+      await openCreatedEmptyDocument(() => hooks?.bindCurrentDriveFile(file));
       await hooks.refreshActiveFilesTree();
-      hooks.showToast(`Created ${name}`);
+      hooks?.showToast(`Created ${name}`);
       return;
     }
 
     const dir = hooks.getTargetDirForCreate(dest?.id ?? state.selectedPath);
     if (!dir) {
-      hooks.showToast("Open a folder first");
+      hooks?.showToast("Open a folder first");
       return;
     }
     hooks.noteOwnFileWrite?.();
@@ -135,15 +135,15 @@ export async function promptCreateFile(target = null) {
     await hooks.refreshActiveFilesTree();
     const createdPath = joinFsPath(basePath, name);
     await openCreatedEmptyDocument(() => {
-      hooks.bindCurrentFile(handle, name, createdPath);
-      hooks.setCurrentFileRevision("fs", createdMeta.lastModified);
+      hooks?.bindCurrentFile(handle, name, createdPath);
+      hooks?.setCurrentFileRevision("fs", createdMeta.lastModified);
     });
     hooks.selectFsPath(createdPath);
-    hooks.showToast(`Created ${name}`);
+    hooks?.showToast(`Created ${name}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not create file");
+    hooks?.showToast(err?.message || "Could not create file");
   }
 }
 
@@ -152,7 +152,7 @@ export async function promptCreateFile(target = null) {
  */
 export async function promptCreateFolder(target = null) {
   if (hooks.isGistFilesSource()) {
-    hooks.showToast("Gists do not support folders");
+    hooks?.showToast("Gists do not support folders");
     return;
   }
   const dest = normalizeFilesTarget(target);
@@ -163,7 +163,7 @@ export async function promptCreateFolder(target = null) {
   if (raw == null) return;
   const name = hooks.normalizeEntryName(raw, "directory");
   if (!name) {
-    hooks.showToast("Folder name required");
+    hooks?.showToast("Folder name required");
     return;
   }
 
@@ -173,13 +173,13 @@ export async function promptCreateFolder(target = null) {
       const parentId = await hooks.resolveDriveCreateParentId(dest);
       await createDriveFolderWithToken(name, parentId);
       await hooks.refreshActiveFilesTree();
-      hooks.showToast(`Created folder ${name}`);
+      hooks?.showToast(`Created folder ${name}`);
       return;
     }
 
     const dir = hooks.getTargetDirForCreate(dest?.id ?? state.selectedPath);
     if (!dir) {
-      hooks.showToast("Open a folder first");
+      hooks?.showToast("Open a folder first");
       return;
     }
     await createFolder(dir, name);
@@ -190,11 +190,11 @@ export async function promptCreateFolder(target = null) {
           "");
     if (basePath) expandedPaths.add(basePath);
     await hooks.refreshActiveFilesTree();
-    hooks.showToast(`Created folder ${name}`);
+    hooks?.showToast(`Created folder ${name}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not create folder");
+    hooks?.showToast(err?.message || "Could not create folder");
   }
 }
 
@@ -207,7 +207,7 @@ export async function promptRenameEntry(id) {
   const finalName = hooks.normalizeEntryName(next, entry.kind);
   if (!finalName) {
     if (entry.kind === "file")
-      hooks.showToast("Use a .md, .txt, .html, or .json name");
+      hooks?.showToast("Use a .md, .txt, .html, or .json name");
     return;
   }
   if (finalName === entry.name) return;
@@ -216,20 +216,20 @@ export async function promptRenameEntry(id) {
     if (hooks.isDriveFilesSource()) {
       const renamed = await renameDriveItemWithToken(id, finalName);
       if (state.currentDriveFile?.id === id) {
-        const fromKey = hooks.currentDocKey();
-        hooks.bindCurrentDriveFile({
+        const fromKey = hooks?.currentDocKey();
+        hooks?.bindCurrentDriveFile({
           id: renamed.id,
           name: renamed.name || finalName,
           mimeType: renamed.mimeType,
         });
-        const toKey = hooks.currentDocKey();
+        const toKey = hooks?.currentDocKey();
         if (fromKey !== toKey) {
           void moveDraft(fromKey, toKey);
-          hooks.moveSavedSnapshot(fromKey, toKey);
+          hooks?.moveSavedSnapshot(fromKey, toKey);
         }
       }
       await hooks.refreshActiveFilesTree();
-      hooks.showToast(`Renamed to ${finalName}`);
+      hooks?.showToast(`Renamed to ${finalName}`);
       return;
     }
 
@@ -248,8 +248,8 @@ export async function promptRenameEntry(id) {
     await hooks.refreshActiveFilesTree();
     if (wasCurrent) {
       const renamedPath = joinFsPath(parentPathOf(id), finalName);
-      const fromKey = hooks.currentDocKey();
-      hooks.bindCurrentFile(
+      const fromKey = hooks?.currentDocKey();
+      hooks?.bindCurrentFile(
         /** @type {FileSystemFileHandle} */ (renamed),
         finalName,
         renamedPath,
@@ -258,21 +258,21 @@ export async function promptRenameEntry(id) {
         const meta = await readTextFileMeta(
           /** @type {FileSystemFileHandle} */ (renamed),
         );
-        hooks.setCurrentFileRevision("fs", meta.lastModified);
+        hooks?.setCurrentFileRevision("fs", meta.lastModified);
       } catch {
         /* keep prior stamp if re-read fails */
       }
-      const toKey = hooks.currentDocKey();
+      const toKey = hooks?.currentDocKey();
       if (fromKey !== toKey) {
         void moveDraft(fromKey, toKey);
-        hooks.moveSavedSnapshot(fromKey, toKey);
+        hooks?.moveSavedSnapshot(fromKey, toKey);
       }
     }
-    hooks.showToast(`Renamed to ${finalName}`);
+    hooks?.showToast(`Renamed to ${finalName}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not rename");
+    hooks?.showToast(err?.message || "Could not rename");
   }
 }
 
@@ -307,20 +307,20 @@ function rebindCurrentFileAfterFsMove(fromPath, toPath, movedHandle) {
   if (!currentPath || !isFsPathWithin(currentPath, fromPath)) return;
 
   const nextPath = `${toPath}${currentPath.slice(fromPath.length)}`;
-  const fromKey = hooks.currentDocKey();
+  const fromKey = hooks?.currentDocKey();
   const nextHandle =
     currentPath === fromPath && movedHandle?.kind === "file"
       ? /** @type {FileSystemFileHandle} */ (movedHandle)
       : state.currentFileHandle;
-  hooks.bindCurrentFile(
+  hooks?.bindCurrentFile(
     nextHandle,
     nextHandle?.name || state.currentFileName,
     nextPath,
   );
-  const toKey = hooks.currentDocKey();
+  const toKey = hooks?.currentDocKey();
   if (fromKey !== toKey) {
     void moveDraft(fromKey, toKey);
-    hooks.moveSavedSnapshot(fromKey, toKey);
+    hooks?.moveSavedSnapshot(fromKey, toKey);
   }
 }
 
@@ -331,7 +331,7 @@ function rebindCurrentFileAfterFsMove(fromPath, toPath, movedHandle) {
  */
 export async function moveTreeEntry(sourceId, destFolderId) {
   if (hooks.isGistFilesSource()) {
-    hooks.showToast("Gists do not support folders");
+    hooks?.showToast("Gists do not support folders");
     return;
   }
   if (!sourceId) return;
@@ -340,19 +340,19 @@ export async function moveTreeEntry(sourceId, destFolderId) {
     if (hooks.isDriveFilesSource()) {
       if (!state.driveConnected) return;
       if (sourceId === destFolderId) {
-        hooks.showToast("Cannot move a folder into itself");
+        hooks?.showToast("Cannot move a folder into itself");
         return;
       }
       const dest = destFolderId ? driveEntries.get(destFolderId) : null;
       if (!destFolderId || dest?.kind !== "directory") {
-        hooks.showToast("Drop onto a folder");
+        hooks?.showToast("Drop onto a folder");
         return;
       }
       const fromParentId = driveCurrentFolderId();
       if (!fromParentId || fromParentId === destFolderId) return;
       await moveDriveItemWithToken(sourceId, fromParentId, destFolderId);
       await hooks.refreshActiveFilesTree();
-      hooks.showToast("Moved");
+      hooks?.showToast("Moved");
       return;
     }
 
@@ -360,14 +360,14 @@ export async function moveTreeEntry(sourceId, destFolderId) {
     if (!source?.parent) return;
     const destPath = destFolderId || "";
     if (destPath === sourceId || isFsPathWithin(destPath, sourceId)) {
-      hooks.showToast("Cannot move a folder into itself");
+      hooks?.showToast("Cannot move a folder into itself");
       return;
     }
     if (parentPathOf(sourceId) === destPath) return;
 
     const destEntry = fsEntries.get(destPath);
     if (destEntry?.kind !== "directory") {
-      hooks.showToast("Drop onto a folder");
+      hooks?.showToast("Drop onto a folder");
       return;
     }
     const toParent = /** @type {FileSystemDirectoryHandle} */ (
@@ -396,11 +396,11 @@ export async function moveTreeEntry(sourceId, destFolderId) {
     }
 
     await hooks.refreshActiveFilesTree();
-    hooks.showToast(`Moved ${name}`);
+    hooks?.showToast(`Moved ${name}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not move");
+    hooks?.showToast(err?.message || "Could not move");
   }
 }
 
@@ -424,16 +424,16 @@ export async function promptDeleteEntry(id) {
       const token = await ensureGistAccessToken();
       await deleteGist(token, entry.gistId);
       if (state.currentGistFile?.gistId === entry.gistId)
-        hooks.clearCurrentFileBinding();
+        hooks?.clearCurrentFileBinding();
       await hooks.refreshActiveFilesTree();
-      hooks.showToast("Deleted");
+      hooks?.showToast("Deleted");
       return;
     }
     if (hooks.isDriveFilesSource()) {
       await trashDriveItemWithToken(id);
-      if (state.currentDriveFile?.id === id) hooks.clearCurrentFileBinding();
+      if (state.currentDriveFile?.id === id) hooks?.clearCurrentFileBinding();
       await hooks.refreshActiveFilesTree();
-      hooks.showToast("Deleted");
+      hooks?.showToast("Deleted");
       return;
     }
 
@@ -453,14 +453,14 @@ export async function promptDeleteEntry(id) {
       if (p.startsWith(`${id}/`)) expandedPaths.delete(p);
     }
     await hooks.refreshActiveFilesTree();
-    if (affectsCurrent) hooks.clearCurrentFileBinding();
+    if (affectsCurrent) hooks?.clearCurrentFileBinding();
     if (state.selectedPath === id || state.selectedPath.startsWith(`${id}/`))
       hooks.selectFsPath("");
-    hooks.showToast("Deleted");
+    hooks?.showToast("Deleted");
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not delete");
+    hooks?.showToast(err?.message || "Could not delete");
   }
 }
 

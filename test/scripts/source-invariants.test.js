@@ -409,6 +409,9 @@ describe("static source invariants", () => {
     assert.match(ht, /__MAIN_CSP__/);
     assert.doesNotMatch(ht, /__SCRIPT_SRC__/);
     assert.match(ht, /__GUIDE_URL__/);
+    assert.match(ht, /__PHONON_URL__/);
+    assert.match(ht, /__MERMAID_URL__/);
+    assert.match(ht, /__FILES_URL__/);
     assert.match(
       ht,
       /SetEnvIf Request_URI "\(\^\|\/\)\(drive-helper\|url-fetch-helper\|mermaid-sandbox\)\(\/\|\$\)" IS_DRIVE_HELPER/,
@@ -497,6 +500,7 @@ describe("static source invariants", () => {
       /Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"/,
     );
     assert.match(ht, /rel=prefetch/);
+    assert.match(ht, /rel=preload;as=script;crossorigin/);
     assert.match(ht, /web-share=\(\)/);
     assert.match(ht, /autoplay=\(self\)/);
     assert.match(ht, /fullscreen=\(self\)/);

@@ -1,12 +1,12 @@
 import { patchElementDecls } from "../../lib/doc-style.js";
 import { hooks } from "../hooks.js";
+import { capturePreviewScrollAnchor } from "../preview-layout.js";
 import {
   mermaidHeightCache,
   mermaidSources,
   preview,
   state,
 } from "../state.js";
-import { capturePreviewScrollAnchor } from "../sync-scroll.js";
 
 /** @type {{ gen: number, promise: Promise<void>, rerun: Promise<void> | null } | null} */
 let mermaidPass = null;

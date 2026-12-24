@@ -29,13 +29,13 @@ import {
 
 export async function saveCurrentDocumentToDrive() {
   if (!state.driveConfigured) return;
-  const text = hooks.getMarkdownSource();
+  const text = hooks?.getMarkdownSource();
   try {
     if (state.currentDriveFile?.id) {
       const token = await ensureDriveAccessToken();
       const meta = await getDriveFileMeta(token, state.currentDriveFile.id);
       if (
-        !hooks.confirmOverwriteIfRemoteChanged(
+        !hooks?.confirmOverwriteIfRemoteChanged(
           state.currentDriveFile.name ||
             state.currentFileName ||
             "This Drive file",
@@ -52,9 +52,9 @@ export async function saveCurrentDocumentToDrive() {
         content: text,
       });
       if (saved.modifiedTime)
-        hooks.setCurrentFileRevision("drive", saved.modifiedTime);
-      hooks.markCleanFromEditor();
-      hooks.showToast(
+        hooks?.setCurrentFileRevision("drive", saved.modifiedTime);
+      hooks?.markCleanFromEditor();
+      hooks?.showToast(
         `Saved ${state.currentDriveFile.name || state.currentFileName}`,
       );
       void hooks.refreshDriveTree();
@@ -78,14 +78,14 @@ export async function saveCurrentDocumentToDrive() {
       content: text,
       parentId,
     });
-    const fromKey = hooks.currentDocKey();
-    hooks.bindCurrentDriveFile(file);
-    const toKey = hooks.currentDocKey();
+    const fromKey = hooks?.currentDocKey();
+    hooks?.bindCurrentDriveFile(file);
+    const toKey = hooks?.currentDocKey();
     if (fromKey !== toKey) {
       void moveDraft(fromKey, toKey);
-      hooks.moveSavedSnapshot(fromKey, toKey);
+      hooks?.moveSavedSnapshot(fromKey, toKey);
     }
-    hooks.markCleanFromEditor();
+    hooks?.markCleanFromEditor();
     state.filesSource = "drive";
     try {
       localStorage.setItem(STORAGE_KEYS.filesSource, "drive");
@@ -94,17 +94,17 @@ export async function saveCurrentDocumentToDrive() {
     }
     await hooks.refreshDriveTree();
     hooks.updateFilesChrome();
-    hooks.showToast(`Saved ${file.name}`);
+    hooks?.showToast(`Saved ${file.name}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not save to Google Drive");
+    hooks?.showToast(err?.message || "Could not save to Google Drive");
   }
 }
 
 export async function saveCurrentDocumentToGist() {
   if (!state.gistConfigured) return;
-  const text = hooks.getMarkdownSource();
+  const text = hooks?.getMarkdownSource();
   try {
     if (state.currentGistFile?.gistId && state.currentGistFile?.filename) {
       const token = await ensureGistAccessToken();
@@ -114,7 +114,7 @@ export async function saveCurrentDocumentToGist() {
         state.currentGistFile.filename,
       );
       if (
-        !hooks.confirmOverwriteIfRemoteChanged(
+        !hooks?.confirmOverwriteIfRemoteChanged(
           state.currentGistFile.filename || "This gist",
           remote.updatedAt,
         )
@@ -128,9 +128,9 @@ export async function saveCurrentDocumentToGist() {
         text,
       );
       if (saved.updatedAt)
-        hooks.setCurrentFileRevision("gist", saved.updatedAt);
-      hooks.markCleanFromEditor();
-      hooks.showToast(`Saved ${state.currentGistFile.filename}`);
+        hooks?.setCurrentFileRevision("gist", saved.updatedAt);
+      hooks?.markCleanFromEditor();
+      hooks?.showToast(`Saved ${state.currentGistFile.filename}`);
       void hooks.refreshGistTree();
       return;
     }
@@ -146,18 +146,18 @@ export async function saveCurrentDocumentToGist() {
     const filename = ensureEditableExtension(raw, text);
     const token = await ensureGistAccessToken();
     const created = await createPrivateGist(token, { filename, content: text });
-    const fromKey = hooks.currentDocKey();
-    hooks.bindCurrentGistFile({
+    const fromKey = hooks?.currentDocKey();
+    hooks?.bindCurrentGistFile({
       gistId: created.id,
       filename: created.filename,
       updatedAt: created.updatedAt,
     });
-    const toKey = hooks.currentDocKey();
+    const toKey = hooks?.currentDocKey();
     if (fromKey !== toKey) {
       void moveDraft(fromKey, toKey);
-      hooks.moveSavedSnapshot(fromKey, toKey);
+      hooks?.moveSavedSnapshot(fromKey, toKey);
     }
-    hooks.markCleanFromEditor();
+    hooks?.markCleanFromEditor();
     state.filesSource = "gist";
     try {
       localStorage.setItem(STORAGE_KEYS.filesSource, "gist");
@@ -166,16 +166,16 @@ export async function saveCurrentDocumentToGist() {
     }
     await hooks.refreshGistTree();
     hooks.updateFilesChrome();
-    hooks.showToast(`Saved ${created.filename}`);
+    hooks?.showToast(`Saved ${created.filename}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast(err?.message || "Could not save to GitHub Gist");
+    hooks?.showToast(err?.message || "Could not save to GitHub Gist");
   }
 }
 
 export async function saveCurrentDocument() {
-  const text = hooks.getMarkdownSource();
+  const text = hooks?.getMarkdownSource();
   const suggestedName = suggestedUntitledName(text);
   try {
     if (state.currentGistFile?.gistId || hooks.isGistFilesSource()) {
@@ -199,7 +199,7 @@ export async function saveCurrentDocument() {
     if (state.currentFileHandle) {
       const file = await state.currentFileHandle.getFile();
       if (
-        !hooks.confirmOverwriteIfRemoteChanged(
+        !hooks?.confirmOverwriteIfRemoteChanged(
           state.currentFileName || state.currentFileHandle.name || "This file",
           String(file.lastModified),
         )
@@ -209,9 +209,9 @@ export async function saveCurrentDocument() {
       hooks.noteOwnFileWrite?.();
       await writeTextFile(state.currentFileHandle, text);
       const after = await state.currentFileHandle.getFile();
-      hooks.setCurrentFileRevision("fs", after.lastModified);
-      hooks.markCleanFromEditor();
-      hooks.showToast(
+      hooks?.setCurrentFileRevision("fs", after.lastModified);
+      hooks?.markCleanFromEditor();
+      hooks?.showToast(
         `Saved ${state.currentFileName || state.currentFileHandle.name}`,
       );
       return;
@@ -232,42 +232,42 @@ export async function saveCurrentDocument() {
       if (basePath) expandedPaths.add(basePath);
       await hooks.refreshFilesTree();
       const createdPath = joinFsPath(basePath, name);
-      const fromKey = hooks.currentDocKey();
-      hooks.bindCurrentFile(handle, name, createdPath);
+      const fromKey = hooks?.currentDocKey();
+      hooks?.bindCurrentFile(handle, name, createdPath);
       const createdMeta = await readTextFileMeta(handle);
-      hooks.setCurrentFileRevision("fs", createdMeta.lastModified);
-      const toKey = hooks.currentDocKey();
+      hooks?.setCurrentFileRevision("fs", createdMeta.lastModified);
+      const toKey = hooks?.currentDocKey();
       if (fromKey !== toKey) {
         void moveDraft(fromKey, toKey);
-        hooks.moveSavedSnapshot(fromKey, toKey);
+        hooks?.moveSavedSnapshot(fromKey, toKey);
       }
-      hooks.markCleanFromEditor();
+      hooks?.markCleanFromEditor();
       hooks.selectFsPath(createdPath);
-      hooks.showToast(`Saved ${name}`);
+      hooks?.showToast(`Saved ${name}`);
       return;
     }
 
     hooks.noteOwnFileWrite?.();
     const handle = await saveWithPicker(suggestedName, text);
     if (!handle) {
-      hooks.showToast("Open a folder to save, or use a supported browser");
+      hooks?.showToast("Open a folder to save, or use a supported browser");
       return;
     }
-    const fromKey = hooks.currentDocKey();
-    hooks.bindCurrentFile(handle, handle.name, "");
+    const fromKey = hooks?.currentDocKey();
+    hooks?.bindCurrentFile(handle, handle.name, "");
     const savedMeta = await readTextFileMeta(handle);
-    hooks.setCurrentFileRevision("fs", savedMeta.lastModified);
-    const toKey = hooks.currentDocKey();
+    hooks?.setCurrentFileRevision("fs", savedMeta.lastModified);
+    const toKey = hooks?.currentDocKey();
     if (fromKey !== toKey) {
       void moveDraft(fromKey, toKey);
-      hooks.moveSavedSnapshot(fromKey, toKey);
+      hooks?.moveSavedSnapshot(fromKey, toKey);
     }
-    hooks.markCleanFromEditor();
-    hooks.showToast(`Saved ${handle.name}`);
+    hooks?.markCleanFromEditor();
+    hooks?.showToast(`Saved ${handle.name}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast("Could not save");
+    hooks?.showToast("Could not save");
   }
 }
 

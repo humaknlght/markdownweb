@@ -45,7 +45,7 @@ export async function renderGistTree() {
   for (const gist of gists) {
     const files = editableGistFiles(gist);
     for (const file of files) {
-      const id = hooks.gistEntryId(gist.id, file.filename);
+      const id = hooks?.gistEntryId(gist.id, file.filename);
       const label = gist.description
         ? `${file.filename} — ${gist.description}`
         : file.filename;
@@ -90,10 +90,10 @@ export async function refreshGistTree() {
       clearGistAccessToken();
       state.gistConnected = false;
       gistEntries.clear();
-      hooks.showToast("GitHub Gist session expired — connect again");
+      hooks?.showToast("GitHub Gist session expired — connect again");
       return;
     }
-    hooks.showToast(err?.message || "Could not refresh Gists");
+    hooks?.showToast(err?.message || "Could not refresh Gists");
   } finally {
     endGistFilesLoading();
   }
@@ -181,7 +181,7 @@ export async function connectGithubGist() {
   if (!state.gistConfigured) return;
   if (!hooks.isBrowserOnline()) {
     hooks.updateFilesChrome();
-    hooks.showToast("You need to be online to connect GitHub Gist");
+    hooks?.showToast("You need to be online to connect GitHub Gist");
     return;
   }
   try {
@@ -189,7 +189,7 @@ export async function connectGithubGist() {
       if (hasSealedGistSession()) {
         const unlocked = await unlockGistAccessTokenSafe();
         if (!unlocked) {
-          hooks.showToast(
+          hooks?.showToast(
             "Unlock cancelled — connect again to paste a new token",
           );
           return;
@@ -197,7 +197,7 @@ export async function connectGithubGist() {
       } else {
         const gate = await gatePatConnectVault();
         if (!gate.ok) {
-          hooks.showToast(
+          hooks?.showToast(
             gate.reason === "declined"
               ? "Connect cancelled"
               : "Passkey sealing is required in this browser — try again",
@@ -226,11 +226,11 @@ export async function connectGithubGist() {
       endGistFilesLoading();
     }
     if (isGistSessionMemoryOnly()) {
-      hooks.showToast(
+      hooks?.showToast(
         "Connected — Gists (memory-only; lost on refresh or closing this tab)",
       );
     } else {
-      hooks.showToast("Connected — Gists");
+      hooks?.showToast("Connected — Gists");
     }
   } catch (err) {
     if (err?.name === "AbortError" || err?.name === "NotAllowedError") return;
@@ -243,7 +243,7 @@ export async function connectGithubGist() {
       /Failed to fetch|NetworkError|ERR_INTERNET/i.test(
         String(err?.message || ""),
       );
-    hooks.showToast(
+    hooks?.showToast(
       offlineish
         ? "You need to be online to connect GitHub Gist"
         : err?.message || "Could not connect GitHub Gist",
@@ -255,15 +255,15 @@ export async function connectGithubGist() {
 export async function disconnectGithubGist() {
   if (!state.gistConfigured) return;
   if (state.currentGistFile) {
-    if (!hooks.confirmDiscardIfDirty()) return;
+    if (!hooks?.confirmDiscardIfDirty()) return;
     state.openDocumentSeq += 1;
-    await hooks.persistDraft(hooks.getMarkdownSource());
-    hooks.setEditorValue("");
-    hooks.clearCurrentFileBinding();
-    await hooks.persistDraft("");
-    hooks.renderMarkdown("");
-    hooks.markDirtyBaseline();
-    hooks.setContentExternal(false);
+    await hooks?.persistDraft(hooks?.getMarkdownSource());
+    hooks?.setEditorValue("");
+    hooks?.clearCurrentFileBinding();
+    await hooks?.persistDraft("");
+    hooks?.renderMarkdown("");
+    hooks?.markDirtyBaseline();
+    hooks?.setContentExternal(false);
   }
   clearGistAccessToken();
   state.gistConnected = false;
@@ -274,7 +274,7 @@ export async function disconnectGithubGist() {
     filesTree.hidden = true;
   }
   hooks.updateFilesChrome();
-  hooks.showToast("Disconnected from GitHub Gist");
+  hooks?.showToast("Disconnected from GitHub Gist");
 }
 
 export function setFilesSource(next) {

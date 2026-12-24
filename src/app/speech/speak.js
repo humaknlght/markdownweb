@@ -9,6 +9,8 @@ import {
 import { hooks } from "../hooks.js";
 import { cloudSpeechModal, panes, previewPane, state } from "../state.js";
 import { wordEndOffset } from "../vendor-deps.js";
+import { loadPhononApp } from "./phonon-load.js";
+import { isPhononVoice } from "./phonon-voice.js";
 import { setSpeechWaveVoice } from "./wave.js";
 
 /** Rough speaking time per speechWordWeight unit, in ms. */
@@ -98,7 +100,7 @@ export function stopSpeaking() {
   state.speechMap = null;
   clearSpeechKeepalive();
   hooks.clearSpeechHighlight();
-  hooks.stopPhononPlayback?.();
+  void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
   hooks.stopSpeechSessionAudio();
   clearBrowserPauseTimer();
   setSpeechWaveVoice(false);
@@ -117,8 +119,8 @@ export function pauseSpeaking() {
   state.speechPaused = true;
   clearBrowserPauseTimer();
   setSpeechWaveVoice(false);
-  if (hooks.isPhononVoice?.(hooks.preferredVoice())) {
-    hooks.pausePhononPlayback?.();
+  if (isPhononVoice(hooks.preferredVoice())) {
+    void loadPhononApp().then((phonon) => phonon.pausePhononPlayback());
   } else {
     window.speechSynthesis.pause();
   }
@@ -132,8 +134,8 @@ export function resumeSpeaking() {
   // Resume does not fire another start event; the next word or audio frame
   // will settle the wave again if the voice is actually in a pause.
   setSpeechWaveVoice(true);
-  if (hooks.isPhononVoice?.(hooks.preferredVoice())) {
-    hooks.resumePhononPlayback?.();
+  if (isPhononVoice(hooks.preferredVoice())) {
+    void loadPhononApp().then((phonon) => phonon.resumePhononPlayback());
   } else {
     window.speechSynthesis.resume();
   }
@@ -209,9 +211,9 @@ export function speakTrackAt(index) {
   void hooks.startSpeechSessionAudio();
   hooks.updateSpeakButton();
 
-  const usingPhonon = hooks.isPhononVoice?.(hooks.preferredVoice());
+  const usingPhonon = isPhononVoice(hooks.preferredVoice());
   if (usingPhonon) {
-    hooks.stopPhononPlayback?.();
+    void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
     speakNextChunk(generation);
     return;
   }
@@ -253,7 +255,7 @@ export function restartSpeechWithVoice() {
     });
     state.speechChunk = null;
   }
-  hooks.stopPhononPlayback?.();
+  void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
   const wasSpeaking =
     window.speechSynthesis.speaking ||
     window.speechSynthesis.pending ||
@@ -277,7 +279,7 @@ export function restartSpeechWithVoice() {
   const kickoff = () => {
     if (!state.speechActive || state.speechGeneration !== generation) return;
     // cancel() can leave the engine paused, or a Phonon pause never set it.
-    if (!hooks.isPhononVoice?.(hooks.preferredVoice())) {
+    if (!isPhononVoice(hooks.preferredVoice())) {
       if (state.speechPaused) window.speechSynthesis.pause();
       else window.speechSynthesis.resume();
     }
@@ -302,7 +304,7 @@ export function speakNextChunk(generation = state.speechGeneration) {
     state.speechGeneration += 1;
     clearSpeechKeepalive();
     hooks.clearSpeechHighlight();
-    hooks.stopPhononPlayback?.();
+    void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
     hooks.stopSpeechSessionAudio();
     hooks.updateSpeakButton();
     return;
@@ -312,8 +314,10 @@ export function speakNextChunk(generation = state.speechGeneration) {
   state.speechChunk = chunk;
   state.speechWordStart = -1;
   const voice = hooks.preferredVoice();
-  if (hooks.isPhononVoice?.(voice)) {
-    void hooks.speakPhononChunk(chunk, generation);
+  if (isPhononVoice(voice)) {
+    void loadPhononApp().then((phonon) =>
+      phonon.speakPhononChunk(chunk, generation),
+    );
     return;
   }
 
@@ -400,13 +404,13 @@ export function speakNextChunk(generation = state.speechGeneration) {
  */
 export function isDefaultedToCloudVoice() {
   const voice = hooks.preferredVoice();
-  if (!voice || voice.localService || hooks.isPhononVoice?.(voice)) {
+  if (!voice || voice.localService || isPhononVoice(voice)) {
     return false;
   }
   // Own statement so the formatter cannot split `hooks.listVoices` across
   // lines; the build only rewrites contiguous `hooks.name` access.
   const voices = hooks.listVoices();
-  return !voices.some((v) => v.localService || hooks.isPhononVoice?.(v));
+  return !voices.some((v) => v.localService || isPhononVoice(v));
 }
 
 /**
@@ -443,8 +447,10 @@ export function confirmCloudSpeechIfNeeded() {
 
 export function requestStartSpeaking() {
   const voice = hooks.preferredVoice();
-  if (hooks.isPhononVoice?.(voice)) {
-    const phononOk = hooks.confirmPhononDownloadIfNeeded?.();
+  if (isPhononVoice(voice)) {
+    const phononOk = loadPhononApp().then((phonon) =>
+      phonon.confirmPhononDownloadIfNeeded(),
+    );
     if (phononOk && typeof phononOk.then === "function") {
       void phononOk.then((ok) => {
         if (ok) startSpeaking();

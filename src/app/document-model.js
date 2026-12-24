@@ -1,4 +1,5 @@
 import { SAVED_SNAPSHOT_MAX_KEYS, STORAGE_KEYS } from "./constants.js";
+import { loadedFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
 import {
   currentFileEl,
@@ -279,9 +280,9 @@ export function clearCurrentFileBinding() {
   clearCurrentFileRevision();
   updateDocumentTitle();
   hooks.updateSaveButton();
-  hooks.highlightActiveFileInTree();
+  loadedFilesHost()?.highlightActiveFileInTree();
   persistCurrentFileBinding();
-  hooks.syncFileChangeWatch?.();
+  void loadedFilesHost()?.syncFileChangeWatch();
 }
 
 /**
@@ -312,9 +313,9 @@ export function bindCurrentFile(fileHandle, name, path = "") {
   // look dirty via the same confirmDiscardIfDirty() check.
   updateDocumentTitle();
   hooks.updateSaveButton();
-  hooks.highlightActiveFileInTree();
+  loadedFilesHost()?.highlightActiveFileInTree();
   persistCurrentFileBinding();
-  hooks.syncFileChangeWatch?.();
+  void loadedFilesHost()?.syncFileChangeWatch();
 }
 
 /**
@@ -336,9 +337,9 @@ export function bindCurrentDriveFile(file) {
     clearCurrentFileRevision();
   updateDocumentTitle();
   hooks.updateSaveButton();
-  hooks.highlightActiveFileInTree();
+  loadedFilesHost()?.highlightActiveFileInTree();
   persistCurrentFileBinding();
-  hooks.syncFileChangeWatch?.();
+  void loadedFilesHost()?.syncFileChangeWatch();
 }
 
 /**
@@ -356,9 +357,9 @@ export function bindCurrentGistFile(file) {
     clearCurrentFileRevision();
   updateDocumentTitle();
   hooks.updateSaveButton();
-  hooks.highlightActiveFileInTree();
+  loadedFilesHost()?.highlightActiveFileInTree();
   persistCurrentFileBinding();
-  hooks.syncFileChangeWatch?.();
+  void loadedFilesHost()?.syncFileChangeWatch();
 }
 
 /**
@@ -375,9 +376,9 @@ export function bindCurrentUrlDocument(name = "Shared document") {
   clearCurrentFileRevision();
   updateDocumentTitle();
   hooks.updateSaveButton();
-  hooks.highlightActiveFileInTree();
+  loadedFilesHost()?.highlightActiveFileInTree();
   persistCurrentFileBinding();
-  hooks.syncFileChangeWatch?.();
+  void loadedFilesHost()?.syncFileChangeWatch();
 }
 
 /** True after we have prompted for notification permission for Dock badging. */
