@@ -53,6 +53,8 @@ import {
   buildSkillZip,
   resolveSkillSourceFile,
   SKILL_ZIP_PUBLIC_PATH,
+  SKILL_ZIP_SHA256_PUBLIC_PATH,
+  skillZipSha256,
 } from "./skill-pack.mjs";
 import { guideSourcePath } from "./sync-guide.mjs";
 import { PHONON_PACKAGE_DIR, PHONON_VENDOR_REL } from "./vendor-phonon.mjs";
@@ -342,6 +344,15 @@ async function tryServeSkill(logicalPath, res) {
     const headers = headersFor(logicalPath, null);
     headers["Content-Disposition"] =
       'attachment; filename="review-markdown.zip"';
+    headers["Cache-Control"] = "no-cache";
+    res.writeHead(200, headers);
+    res.end(data);
+    return true;
+  }
+  if (rel === SKILL_ZIP_SHA256_PUBLIC_PATH) {
+    const data = `${skillZipSha256(await buildSkillZip())}\n`;
+    const headers = headersFor(logicalPath, null);
+    headers["Content-Type"] = "text/plain; charset=utf-8";
     headers["Cache-Control"] = "no-cache";
     res.writeHead(200, headers);
     res.end(data);

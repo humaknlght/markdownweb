@@ -124,6 +124,18 @@
   display: inline-flex;
 }
 
+.skill-install-hash {
+  display: block;
+  margin: 0.45rem 0 0;
+  overflow-wrap: anywhere;
+  font:
+    0.75rem / 1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
 .ai-field {
   display: flex;
   flex-direction: column;

@@ -10,6 +10,7 @@ export const MIME = {
   ".markdown": "text/markdown; charset=utf-8",
   ".py": "text/plain; charset=utf-8",
   ".zip": "application/zip",
+  ".sha256": "text/plain; charset=utf-8",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".avif": "image/avif",

@@ -65,7 +65,7 @@ If you can run commands:
 python3 scripts/open_markdown.py open path/to/document.md
 ```
 
-The helper opens the file in the production app when it is installed. If the app is missing, it opens the install page, prints a share URL, and exits with status 2.
+The helper opens the file in the production app when it is installed. If the app is missing, it opens the install page and exits with status 2. Use `share` only when a temporary share URL is needed.
 
 If you cannot run the helper:
 
