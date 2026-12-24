@@ -208,4 +208,27 @@ describe("hooks registration (production build safety)", () => {
       ].join("\n"),
     );
   });
+
+  it("no src/app module looks up hooks with bracket access", async () => {
+    const files = await walkJs(appDir);
+    /** @type {string[]} */
+    const offenders = [];
+    for (const file of files) {
+      const src = await fs.readFile(file, "utf8");
+      if (/\bhooks\s*\[/.test(src)) {
+        offenders.push(path.relative(root, file));
+      }
+    }
+    assert.deepEqual(
+      offenders,
+      [],
+      [
+        "The production build rewrites only contiguous hooks.name access.",
+        'hooks["name"] stays a runtime lookup after the registration is dropped.',
+        "Use hooks.name, or import the function directly.",
+        "Offenders:",
+        ...offenders,
+      ].join("\n"),
+    );
+  });
 });
