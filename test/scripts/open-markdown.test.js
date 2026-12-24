@@ -38,10 +38,16 @@ ${body}
 }
 
 function runHelper(args, env = process.env) {
-  return execFileSync("python3", [script, ...args], {
-    encoding: "utf8",
-    env,
-  });
+  try {
+    return execFileSync("python3", [script, ...args], {
+      encoding: "utf8",
+      env,
+    });
+  } catch (err) {
+    // `open` exits 2 when the production app is missing and install starts.
+    if (err.status === 2 && err.stdout) return err.stdout;
+    throw err;
+  }
 }
 
 describe("open_markdown.py production URL checks", () => {
@@ -249,6 +255,9 @@ print(json.dumps([
       const opened = JSON.parse(runHelper(["--dry-run", "open", markdown]));
       assert.equal(opened.share_url, undefined);
       assert.ok(Array.isArray(opened.command));
+      assert.ok(
+        opened.action === "open" || opened.action === "install-then-open",
+      );
       if (process.platform === "darwin") {
         assert.equal(opened.command[0], "/usr/bin/open");
       } else if (process.platform !== "win32") {
