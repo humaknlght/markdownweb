@@ -17,9 +17,8 @@ import { trustedScriptURL } from "../../lib/trusted-html.js";
 import { loadVerifiedBytes } from "../../lib/verified-download.js";
 import { hooks } from "../hooks.js";
 import { phononDownloadModal, state } from "../state.js";
-import { showToast } from "../ui-feedback.js";
-import { highlightSpeechOffsets } from "./highlight.js";
 import { phononWorkerBootstrapSource } from "./phonon-bootstrap.js";
+import { phononHost } from "./phonon-host.js";
 import { PHONON_MODEL_FILES } from "./phonon-model.js";
 import {
   isPhononVoice,
@@ -27,7 +26,6 @@ import {
   PHONON_VOICE_URI,
   phononRuntimeSupported,
 } from "./phonon-voice.js";
-import { speakNextChunk, stopSpeaking } from "./speak.js";
 import { setSpeechWaveVoice } from "./wave.js";
 
 export {
@@ -182,14 +180,14 @@ export async function ensurePhononLoaded() {
   if (phononLoadPromise) return phononLoadPromise;
 
   phononLoadPromise = (async () => {
-    showToast("Loading Phonon…");
+    phononHost.showToast("Loading Phonon…");
     const { PhononTTS } = await import("phonon-tts");
     let lastToast = 0;
     const model = await verifiedPhononModel((progress) => {
       const now = Date.now();
       if (now - lastToast < 400 && !progress.cached) return;
       lastToast = now;
-      showToast(formatDownloadProgress(progress));
+      phononHost.showToast(formatDownloadProgress(progress));
     });
     let tts;
     try {
@@ -205,7 +203,7 @@ export async function ensurePhononLoaded() {
       model.revoke();
     }
     phononInstance = tts;
-    showToast("Phonon voice ready");
+    phononHost.showToast("Phonon voice ready");
     return tts;
   })().catch((err) => {
     phononLoadPromise = null;
@@ -281,8 +279,8 @@ export async function speakPhononChunk(chunk, generation) {
     tts = await ensurePhononLoaded();
   } catch (err) {
     if (state.speechGeneration !== generation) return;
-    stopSpeaking();
-    showToast(err?.message || "Could not load Phonon");
+    phononHost.stopSpeaking();
+    phononHost.showToast(err?.message || "Could not load Phonon");
     return;
   }
 
@@ -410,7 +408,10 @@ export async function speakPhononChunk(chunk, generation) {
     }
     if (word) {
       lastHighlightWord = word;
-      highlightSpeechOffsets(chunk.start + word.start, chunk.start + word.end);
+      phononHost.highlightSpeechOffsets(
+        chunk.start + word.start,
+        chunk.start + word.end,
+      );
     }
     if (
       state.speechActive &&
@@ -465,12 +466,12 @@ export async function speakPhononChunk(chunk, generation) {
 
     if (!state.speechActive || state.speechGeneration !== generation) return;
     setSpeechWaveVoice(false);
-    speakNextChunk(generation);
+    phononHost.speakNextChunk(generation);
   } catch (err) {
     if (signal.aborted || err?.name === "AbortError") return;
     if (state.speechGeneration !== generation) return;
-    stopSpeaking();
-    showToast(err?.message || "Could not read aloud");
+    phononHost.stopSpeaking();
+    phononHost.showToast(err?.message || "Could not read aloud");
   }
 }
 

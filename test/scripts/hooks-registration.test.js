@@ -231,4 +231,16 @@ describe("hooks registration (production build safety)", () => {
       ].join("\n"),
     );
   });
+
+  it("lazy Phonon module does not import the eager speech graph", async () => {
+    const src = await fs.readFile(
+      path.join(appDir, "speech", "phonon.js"),
+      "utf8",
+    );
+    assert.doesNotMatch(
+      src,
+      /from\s+["']\.\/(?:speak|highlight)\.js["']/,
+      "phonon.js is loaded with import(); a static import of speak.js or highlight.js cycles back through phonon-load.js and collapses the production entry bundle.",
+    );
+  });
 });

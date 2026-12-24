@@ -9,6 +9,7 @@ import {
 import { hooks } from "../hooks.js";
 import { cloudSpeechModal, panes, previewPane, state } from "../state.js";
 import { wordEndOffset } from "../vendor-deps.js";
+import { bindPhononHost } from "./phonon-host.js";
 import { loadPhononApp } from "./phonon-load.js";
 import { isPhononVoice } from "./phonon-voice.js";
 import { setSpeechWaveVoice } from "./wave.js";
@@ -541,3 +542,4 @@ hooks.confirmCloudSpeechIfNeeded = confirmCloudSpeechIfNeeded;
 hooks.requestStartSpeaking = requestStartSpeaking;
 hooks.startSpeaking = startSpeaking;
 hooks.toggleSpeaking = toggleSpeaking;
+bindPhononHost({ speakNextChunk, stopSpeaking });

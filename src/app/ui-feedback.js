@@ -1,6 +1,7 @@
 import { trustedStaticHtml } from "../lib/trusted-html.js";
 import { RENDER_LOADING_DELAY_MS } from "./constants.js";
 import { hooks } from "./hooks.js";
+import { bindPhononHost } from "./speech/phonon-host.js";
 import {
   preview,
   previewLoadingCursor,
@@ -178,6 +179,7 @@ export function endRenderLoading() {
 }
 
 hooks.showToast = showToast;
+bindPhononHost({ showToast });
 hooks.setContentExternal = setContentExternal;
 hooks.stashPreExternalState = stashPreExternalState;
 hooks.clearUntrustedPreview = clearUntrustedPreview;
