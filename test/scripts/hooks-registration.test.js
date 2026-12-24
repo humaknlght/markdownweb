@@ -208,4 +208,39 @@ describe("hooks registration (production build safety)", () => {
       ].join("\n"),
     );
   });
+
+  it("no src/app module looks up hooks with bracket access", async () => {
+    const files = await walkJs(appDir);
+    /** @type {string[]} */
+    const offenders = [];
+    for (const file of files) {
+      const src = await fs.readFile(file, "utf8");
+      if (/\bhooks\s*\[/.test(src)) {
+        offenders.push(path.relative(root, file));
+      }
+    }
+    assert.deepEqual(
+      offenders,
+      [],
+      [
+        "The production build rewrites only contiguous hooks.name access.",
+        'hooks["name"] stays a runtime lookup after the registration is dropped.',
+        "Use hooks.name, or import the function directly.",
+        "Offenders:",
+        ...offenders,
+      ].join("\n"),
+    );
+  });
+
+  it("lazy Phonon module does not import the eager speech graph", async () => {
+    const src = await fs.readFile(
+      path.join(appDir, "speech", "phonon.js"),
+      "utf8",
+    );
+    assert.doesNotMatch(
+      src,
+      /from\s+["']\.\/(?:speak|highlight)\.js["']/,
+      "phonon.js is loaded with import(); a static import of speak.js or highlight.js cycles back through phonon-load.js and collapses the production entry bundle.",
+    );
+  });
 });

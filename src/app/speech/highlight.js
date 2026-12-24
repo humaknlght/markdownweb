@@ -12,6 +12,7 @@ import {
   voiceKey,
   voiceQualityScore,
 } from "../vendor-deps.js";
+import { bindPhononHost } from "./phonon-host.js";
 import { loadPhononApp } from "./phonon-load.js";
 import {
   isPhononVoice,
@@ -272,6 +273,7 @@ hooks.listVoices = listVoices;
 hooks.rangeFromSpeechOffsets = rangeFromSpeechOffsets;
 hooks.clearSpeechHighlight = clearSpeechHighlight;
 hooks.highlightSpeechOffsets = highlightSpeechOffsets;
+bindPhononHost({ highlightSpeechOffsets });
 hooks.preferredVoice = preferredVoice;
 hooks.setVoice = setVoice;
 hooks.renderVoiceMenu = renderVoiceMenu;
