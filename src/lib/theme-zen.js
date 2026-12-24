@@ -219,6 +219,49 @@ vec3 waveAt(vec2 p) {
   return vec3(h, grad);
 }
 
+/*
+ * Soft 2-octave noise offset for curving Voronoi cell borders into fluid,
+ * organic arcs without high-frequency jaggedness.
+ */
+vec2 organicWarp(vec2 p, float t) {
+  float a = valueNoise(p + vec2(0.0, t)) * 0.65
+    + valueNoise(p * 2.1 + vec2(3.7, -t * 1.1)) * 0.35;
+  float b = valueNoise(p + vec2(5.2, 1.3 - t * 0.9)) * 0.65
+    + valueNoise(p * 2.1 + vec2(-2.4, 4.1 + t * 1.05)) * 0.35;
+  return vec2(a, b) - 0.5;
+}
+
+/* Smooth hash for animated Voronoi feature points. */
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+/*
+ * Rounded Voronoi (Worley) F1 distance field.
+ * Using F1 directly (rather than perpendicular-bisector edges) avoids
+ * straight polygonal lines and sharp angular vertices, giving fluid pool
+ * caustic cells that naturally swell at junctions.
+ */
+float voronoiF1(vec2 x, float t) {
+  vec2 n = floor(x);
+  vec2 f = fract(x);
+  float md = 8.0;
+
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash22(n + g);
+      o = 0.5 + 0.44 * sin(t + 6.2831853 * o);
+      vec2 r = g + o - f;
+      md = min(md, dot(r, r));
+    }
+  }
+
+  return sqrt(md);
+}
+
 void main() {
   vec2 uv = vUv;
   float aspect = uRes.x / max(uRes.y, 1.0);
@@ -237,13 +280,58 @@ void main() {
   vec2 refractUv = uv + N.xy * 0.045;
   vec3 floorCol = poolFloor(refractUv);
 
-  // Slow caustics projected onto the floor.
-  vec2 cauUv = refractUv * 6.5 + grad * 0.8;
-  float cau =
-    sin(cauUv.x * 3.1 + uTime * 0.15 + h * 6.0) *
-    sin(cauUv.y * 2.7 - uTime * 0.11 - h * 5.0);
-  cau = pow(max(cau, 0.0), 2.2);
-  floorCol += vec3(0.15, 0.28, 0.26) * cau * 0.55;
+  // Organic Voronoi pool caustics: slow, fluid noise-warped F1 cellular layers
+  // that smoothly bend, morph, focus, and brighten as ripples sweep across.
+  vec2 floorP = vec2((refractUv.x - 0.5) * aspect, refractUv.y - 0.5);
+  // Softly compress strong gradients near fresh impacts so warping stays fluid.
+  float gradMag = length(grad);
+  vec2 rippleShift = grad / (1.0 + gradMag * 0.35);
+  float rippleEnergy = min(length(rippleShift), 1.6);
+  float rippleCrest = clamp(max(h, 0.0) * 5.0, 0.0, 1.0);
+  float rippleTrough = clamp(max(-h, 0.0) * 5.0, 0.0, 1.0);
+
+  vec2 warpA = organicWarp(floorP * 2.6, uTime * 0.045 + h * 2.2);
+  vec2 warpB = organicWarp(
+    floorP * 3.3 + vec2(8.3, -3.1),
+    -uTime * 0.036 - h * 1.8
+  );
+
+  vec2 cauUv1 = floorP * 5.2 + warpA * 1.45 + rippleShift * 0.62;
+  vec2 cauUv2 = floorP * 6.8 + warpB * 1.45 + vec2(3.7, -2.1) + rippleShift * 0.48;
+
+  // Ripples temporarily advance/shift Voronoi phase so cells morph as rings pass.
+  float f1 = voronoiF1(cauUv1, uTime * 0.14 + h * 3.8 + rippleEnergy * 0.65);
+  float f2 = voronoiF1(
+    cauUv2,
+    -uTime * 0.10 + 2.7 - h * 3.2 - rippleEnergy * 0.5
+  );
+
+  // Shape F1 hills into graceful curved light webs; crests tighten focus slightly.
+  float focusShift = rippleCrest * 0.07;
+  float r1 = pow(smoothstep(0.30 + focusShift, 0.82, f1), 2.5);
+  float r2 = pow(smoothstep(0.32 + focusShift, 0.84, f2), 2.6);
+  float web = max(r1, r2 * 0.74) + r1 * r2 * 0.38;
+
+  // Delicate sunlit core where light concentrates most strongly.
+  float core = pow(smoothstep(0.48, 0.84, f1), 2.1) * 0.38
+    + pow(smoothstep(0.52, 0.86, f2), 2.3) * 0.22
+    + r1 * r2 * 0.22;
+
+  // Slow low-frequency sunlight drift so intensity breathes naturally.
+  float env = fbm(floorP * 2.2 + vec2(uTime * 0.022, -uTime * 0.018));
+  float drift = mix(0.78, 1.12, smoothstep(0.22, 0.80, env));
+
+  float cau = (web * 0.80 + core * 0.48) * drift;
+  // Brighten ribbons under passing wave crests and gently soften troughs.
+  cau *= 1.0 + rippleCrest * 0.52 - rippleTrough * 0.22;
+  cau = cau / (1.0 + cau * 0.36);
+
+  vec3 cauColor = mix(
+    vec3(0.24, 0.68, 0.76),
+    vec3(0.90, 0.99, 0.97),
+    clamp(core * 0.82 + rippleCrest * 0.32, 0.0, 1.0)
+  );
+  floorCol += cauColor * cau * 1.08;
 
   // Leaf contact shadow on the floor, sampled in refracted UV so ripples
   // distort it the same way they distort the tiles.
@@ -256,8 +344,8 @@ void main() {
   vec3 deep = vec3(0.03, 0.10, 0.14);
   vec3 mid = vec3(0.06, 0.22, 0.28);
   float depth = clamp(0.35 + uv.y * 0.35 - h * 0.4, 0.15, 0.85);
-  vec3 throughWater = mix(floorCol, mid, depth * 0.72);
-  throughWater = mix(throughWater, deep, depth * 0.35);
+  vec3 throughWater = mix(floorCol, mid, depth * 0.56);
+  throughWater = mix(throughWater, deep, depth * 0.28);
 
   float diff = max(dot(N, L), 0.0);
   float spec = pow(max(dot(R, V), 0.0), 64.0);
