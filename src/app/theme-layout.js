@@ -11,6 +11,7 @@ import {
   loadZenCss,
   loadZenModule,
 } from "./lazy-modules.js";
+import { loadMermaidHost } from "./mermaid-load.js";
 import {
   editor,
   mermaidLookSelect,
@@ -156,7 +157,9 @@ export function setPreviewWidth(width, { persist = true } = {}) {
     }
   }
   // Fluid Mermaid diagrams (gantt) need a width sync / possible re-layout.
-  if (changed) hooks.scheduleMermaidScale();
+  if (changed) {
+    void loadMermaidHost().then((mermaid) => mermaid.scheduleMermaidScale());
+  }
 }
 
 /**
@@ -179,8 +182,9 @@ export function setMermaidLook(look, { persist = true, rerender = true } = {}) {
   }
   if (changed && rerender) {
     void (async () => {
-      if (next === "handDrawn") await hooks.ensureExcalifontLoaded();
-      await hooks.rerenderAllMermaidDiagrams();
+      const mermaid = await loadMermaidHost();
+      if (next === "handDrawn") await mermaid.ensureExcalifontLoaded();
+      await mermaid.rerenderAllMermaidDiagrams();
     })();
   }
 }

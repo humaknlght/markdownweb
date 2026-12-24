@@ -47,8 +47,13 @@ describe("file change watch", () => {
     );
     assert.match(save, /noteOwnFileWrite/);
 
-    const app = await fs.readFile(path.join(root, "src/app/app.js"), "utf8");
-    assert.match(app, /file-change-watch\.js/);
+    const host = await fs.readFile(
+      path.join(root, "src/app/files/host.js"),
+      "utf8",
+    );
+    assert.match(host, /file-change-watch\.js/);
+    const boot = await fs.readFile(path.join(root, "src/app/boot.js"), "utf8");
+    assert.match(boot, /loadFilesHost/);
   });
 
   it("restores the disk revision so a reloaded last file still watches", async () => {

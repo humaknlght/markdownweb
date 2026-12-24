@@ -1,5 +1,7 @@
-import { DRIVE_DEFAULT_FOLDER_NAME } from "../drive/google-drive.js";
 import { isFsAccessSupported } from "../lib/fs.js";
+
+/** Keep in sync with `DRIVE_DEFAULT_FOLDER_NAME` in drive/google-drive-api.js. */
+const DRIVE_DEFAULT_FOLDER_NAME = "markdown-editor";
 
 export const editor = document.getElementById("editor");
 export const editorHighlight = document.getElementById("editor-highlight");

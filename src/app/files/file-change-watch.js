@@ -107,7 +107,7 @@ async function ensureFileChangeNotificationPermission() {
   if (fileChangeNotificationPermissionPrompted) return;
   fileChangeNotificationPermissionPrompted = true;
   try {
-    hooks.showToast?.(
+    hooks?.showToast?.(
       "Allow notifications for alerts when this file changes outside the app",
     );
     await Notification.requestPermission();
@@ -326,12 +326,12 @@ export async function syncFileChangeWatch() {
  * the updated disk content in the history-style diff pane.
  */
 async function reloadOpenFileAndDiff() {
-  const previous = hooks.getMarkdownSource?.() ?? "";
+  const previous = hooks?.getMarkdownSource?.() ?? "";
   const name = state.currentFileName || "File";
   hideFileChangedToast();
   const reloaded = await hooks.reloadCurrentDocument();
   if (!reloaded) return;
-  hooks.showDiffPreviewPane?.(previous, hooks.getMarkdownSource?.() ?? "", {
+  hooks?.showDiffPreviewPane?.(previous, hooks?.getMarkdownSource?.() ?? "", {
     ariaLabel: `Disk comparison: ${name}`,
     mode: "history",
     title: name,

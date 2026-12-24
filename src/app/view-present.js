@@ -1,5 +1,6 @@
 import { THEMES, VIEWS } from "./constants.js";
 import { hooks } from "./hooks.js";
+import { loadMermaidHost } from "./mermaid-load.js";
 import {
   editor,
   presentChrome,
@@ -108,7 +109,7 @@ export function showPresentSection(index) {
   hooks.schedulePreviewFrameHeight?.();
   state.outlineScrollSource = "preview";
   hooks.scheduleOutlineHighlight();
-  void hooks.renderMermaidDiagrams();
+  void loadMermaidHost().then((mermaid) => mermaid.renderMermaidDiagrams());
 }
 
 /** First 1-based source line covered by a present/slides section. */

@@ -1,4 +1,5 @@
 import { hooks } from "../hooks.js";
+import { loadMermaidHost } from "../mermaid-load.js";
 import {
   driveEntries,
   editor,
@@ -28,8 +29,8 @@ import { clearStoredOsRootPaths } from "./local-os.js";
 
 /** Blank the previous preview and show the spinner while a drawer file loads. */
 function armDocumentOpenLoading() {
-  hooks.clearPreviewContent();
-  hooks.beginRenderLoading({ eager: true });
+  hooks?.clearPreviewContent();
+  hooks?.beginRenderLoading({ eager: true });
 }
 
 /**
@@ -45,70 +46,72 @@ export async function finishOpenDocument(
   if (seq !== state.openDocumentSeq) return;
   // The IndexedDB commit takes tens of ms with the main thread idle; render
   // meanwhile and only order it before the history push.
-  const draftSaved = hooks.persistDraft(hooks.getMarkdownSource());
+  const draftSaved = hooks?.persistDraft(hooks?.getMarkdownSource());
   // setEditorValue leaves the caret at EOF; start a freshly opened doc at the
   // top so sync-scroll / caret reveal cannot yank the preview to the bottom.
   if (editor) {
     editor.setSelectionRange(0, 0);
     editor.scrollTop = 0;
-    hooks.invalidateCaretLineCache?.();
+    hooks?.invalidateCaretLineCache?.();
   }
   if (previewPane) previewPane.scrollTop = 0;
   // File switches keep the prior preview DOM; clear + eager spinner so the
   // loading icon shows (renderMarkdown only eager-loads on an empty preview).
   armDocumentOpenLoading();
-  await hooks.renderMarkdown(hooks.getMarkdownSource());
+  await hooks?.renderMarkdown(hooks?.getMarkdownSource());
   await draftSaved;
   if (seq !== state.openDocumentSeq) return;
-  await hooks.pushHistory(hooks.getMarkdownSource());
+  await hooks?.pushHistory(hooks?.getMarkdownSource());
   if (seq !== state.openDocumentSeq) return;
-  hooks.markCleanFromEditor();
-  hooks.setContentExternal(false);
+  hooks?.markCleanFromEditor();
+  hooks?.setContentExternal(false);
   hooks.highlightActiveFileInTree();
-  hooks.showToast(`${opts.toastVerb || "Loaded"} ${name}`);
+  hooks?.showToast(`${opts.toastVerb || "Loaded"} ${name}`);
 }
 
 export async function openDriveTreeFile(fileId) {
   const entry = driveEntries.get(fileId);
   if (entry?.kind !== "file") return;
-  if (state.currentDriveFile?.id === fileId && !hooks.isDirty()) {
+  if (state.currentDriveFile?.id === fileId && !hooks?.isDirty()) {
     hooks.highlightActiveFileInTree();
     return;
   }
-  if (!hooks.confirmDiscardIfDirty()) return;
+  if (!hooks?.confirmDiscardIfDirty()) return;
   const seq = ++state.openDocumentSeq;
   armDocumentOpenLoading();
   try {
-    await hooks.persistDraft(hooks.getMarkdownSource());
+    await hooks?.persistDraft(hooks?.getMarkdownSource());
     if (seq !== state.openDocumentSeq) return;
     const token = await ensureDriveAccessToken();
     if (seq !== state.openDocumentSeq) return;
     const { text: content, meta } = await readDriveFileWithMeta(token, fileId);
     if (seq !== state.openDocumentSeq) return;
-    hooks.prewarmMermaidSandboxForSource?.(content);
-    hooks.setEditorValue(content);
-    const fromKey = hooks.currentDocKey();
-    hooks.bindCurrentDriveFile({
+    void loadMermaidHost().then((mermaid) =>
+      mermaid.prewarmMermaidSandboxForSource(content),
+    );
+    hooks?.setEditorValue(content);
+    const fromKey = hooks?.currentDocKey();
+    hooks?.bindCurrentDriveFile({
       id: entry.id,
       name: entry.name,
       mimeType: entry.mimeType,
       modifiedTime: meta.modifiedTime,
     });
-    const toKey = hooks.currentDocKey();
+    const toKey = hooks?.currentDocKey();
     if (fromKey !== toKey) {
       void moveDraft(fromKey, toKey);
-      hooks.moveSavedSnapshot(fromKey, toKey);
+      hooks?.moveSavedSnapshot(fromKey, toKey);
     }
     // Mark clean under the new doc key before any further awaits so the same
-    // hooks.confirmDiscardIfDirty() used by switch/disconnect is not a false positive.
-    hooks.markCleanFromEditor();
+    // hooks?.confirmDiscardIfDirty() used by switch/disconnect is not a false positive.
+    hooks?.markCleanFromEditor();
     await finishOpenDocument(entry.name, seq);
   } catch (err) {
     if (err?.name === "AbortError") return;
     if (seq !== state.openDocumentSeq) return;
-    hooks.endRenderLoading();
+    hooks?.endRenderLoading();
     console.error(err);
-    hooks.showToast(err?.message || "Could not open Drive file");
+    hooks?.showToast(err?.message || "Could not open Drive file");
   }
 }
 
@@ -118,16 +121,16 @@ export async function openGistTreeFile(entryId) {
   if (
     state.currentGistFile?.gistId === entry.gistId &&
     state.currentGistFile?.filename === entry.filename &&
-    !hooks.isDirty()
+    !hooks?.isDirty()
   ) {
     hooks.highlightActiveFileInTree();
     return;
   }
-  if (!hooks.confirmDiscardIfDirty()) return;
+  if (!hooks?.confirmDiscardIfDirty()) return;
   const seq = ++state.openDocumentSeq;
   armDocumentOpenLoading();
   try {
-    await hooks.persistDraft(hooks.getMarkdownSource());
+    await hooks?.persistDraft(hooks?.getMarkdownSource());
     if (seq !== state.openDocumentSeq) return;
     const token = await ensureGistAccessToken();
     if (seq !== state.openDocumentSeq) return;
@@ -137,27 +140,29 @@ export async function openGistTreeFile(entryId) {
       entry.filename,
     );
     if (seq !== state.openDocumentSeq) return;
-    hooks.prewarmMermaidSandboxForSource?.(content);
-    hooks.setEditorValue(content);
-    const fromKey = hooks.currentDocKey();
-    hooks.bindCurrentGistFile({
+    void loadMermaidHost().then((mermaid) =>
+      mermaid.prewarmMermaidSandboxForSource(content),
+    );
+    hooks?.setEditorValue(content);
+    const fromKey = hooks?.currentDocKey();
+    hooks?.bindCurrentGistFile({
       gistId: entry.gistId,
       filename: entry.filename,
       updatedAt,
     });
-    const toKey = hooks.currentDocKey();
+    const toKey = hooks?.currentDocKey();
     if (fromKey !== toKey) {
       void moveDraft(fromKey, toKey);
-      hooks.moveSavedSnapshot(fromKey, toKey);
+      hooks?.moveSavedSnapshot(fromKey, toKey);
     }
-    hooks.markCleanFromEditor();
+    hooks?.markCleanFromEditor();
     await finishOpenDocument(entry.filename, seq);
   } catch (err) {
     if (err?.name === "AbortError") return;
     if (seq !== state.openDocumentSeq) return;
-    hooks.endRenderLoading();
+    hooks?.endRenderLoading();
     console.error(err);
-    hooks.showToast(err?.message || "Could not open Gist file");
+    hooks?.showToast(err?.message || "Could not open Gist file");
   }
 }
 
@@ -168,8 +173,8 @@ export async function openGistTreeFile(entryId) {
  * @returns {Promise<boolean>} true when the bound file was re-read into the editor
  */
 export async function reloadCurrentDocument() {
-  if (!hooks.canReloadDocument()) return false;
-  if (!hooks.confirmDiscardIfDirty()) return false;
+  if (!hooks?.canReloadDocument()) return false;
+  if (!hooks?.confirmDiscardIfDirty()) return false;
 
   const seq = ++state.openDocumentSeq;
   armDocumentOpenLoading();
@@ -181,8 +186,8 @@ export async function reloadCurrentDocument() {
       ).catch(() => "denied");
       if (permission !== "granted") {
         if (seq !== state.openDocumentSeq) return false;
-        hooks.endRenderLoading();
-        hooks.showToast("Permission needed to reload this file");
+        hooks?.endRenderLoading();
+        hooks?.showToast("Permission needed to reload this file");
         return false;
       }
       if (seq !== state.openDocumentSeq) return false;
@@ -193,10 +198,12 @@ export async function reloadCurrentDocument() {
       const name =
         state.currentFileName || state.currentFileHandle.name || "file";
       hooks.noteOwnFileWrite?.();
-      hooks.prewarmMermaidSandboxForSource?.(text);
-      hooks.setEditorValue(text);
-      hooks.setCurrentFileRevision("fs", lastModified);
-      hooks.markCleanFromEditor();
+      void loadMermaidHost().then((mermaid) =>
+        mermaid.prewarmMermaidSandboxForSource(text),
+      );
+      hooks?.setEditorValue(text);
+      hooks?.setCurrentFileRevision("fs", lastModified);
+      hooks?.markCleanFromEditor();
       await finishOpenDocument(name, seq, { toastVerb: "Reloaded" });
       return true;
     }
@@ -211,15 +218,17 @@ export async function reloadCurrentDocument() {
       if (seq !== state.openDocumentSeq) return false;
       const name =
         state.currentDriveFile.name || state.currentFileName || "file";
-      hooks.prewarmMermaidSandboxForSource?.(content);
-      hooks.setEditorValue(content);
-      hooks.bindCurrentDriveFile({
+      void loadMermaidHost().then((mermaid) =>
+        mermaid.prewarmMermaidSandboxForSource(content),
+      );
+      hooks?.setEditorValue(content);
+      hooks?.bindCurrentDriveFile({
         id: state.currentDriveFile.id,
         name,
         mimeType: state.currentDriveFile.mimeType,
         modifiedTime: meta.modifiedTime,
       });
-      hooks.markCleanFromEditor();
+      hooks?.markCleanFromEditor();
       await finishOpenDocument(name, seq, { toastVerb: "Reloaded" });
       return true;
     }
@@ -234,27 +243,29 @@ export async function reloadCurrentDocument() {
       );
       if (seq !== state.openDocumentSeq) return false;
       const name = state.currentGistFile.filename;
-      hooks.prewarmMermaidSandboxForSource?.(content);
-      hooks.setEditorValue(content);
-      hooks.bindCurrentGistFile({
+      void loadMermaidHost().then((mermaid) =>
+        mermaid.prewarmMermaidSandboxForSource(content),
+      );
+      hooks?.setEditorValue(content);
+      hooks?.bindCurrentGistFile({
         gistId: state.currentGistFile.gistId,
         filename: name,
         updatedAt,
       });
-      hooks.markCleanFromEditor();
+      hooks?.markCleanFromEditor();
       await finishOpenDocument(name, seq, { toastVerb: "Reloaded" });
       return true;
     }
 
     if (seq !== state.openDocumentSeq) return false;
-    hooks.endRenderLoading();
+    hooks?.endRenderLoading();
     return false;
   } catch (err) {
     if (err?.name === "AbortError") return false;
     if (seq !== state.openDocumentSeq) return false;
-    hooks.endRenderLoading();
+    hooks?.endRenderLoading();
     console.error(err);
-    hooks.showToast(err?.message || "Could not reload file");
+    hooks?.showToast(err?.message || "Could not reload file");
     return false;
   }
 }
@@ -350,7 +361,7 @@ export async function refreshFilesTree() {
     await renderFilesTree();
   } catch (err) {
     console.error(err);
-    hooks.showToast("Could not refresh folder");
+    hooks?.showToast("Could not refresh folder");
   }
 }
 
@@ -374,11 +385,11 @@ export async function pickOpenFolder() {
     const handle = await openDirectory();
     clearStoredOsRootPaths();
     await setRootDirectory(handle, { permissionOk: true });
-    hooks.showToast(`Opened ${handle.name}`);
+    hooks?.showToast(`Opened ${handle.name}`);
   } catch (err) {
     if (err?.name === "AbortError") return;
     console.error(err);
-    hooks.showToast("Could not open folder");
+    hooks?.showToast("Could not open folder");
   }
 }
 
@@ -390,7 +401,7 @@ export async function regrantFolderPermission() {
       "readwrite",
     );
     if (permission !== "granted") {
-      hooks.showToast("Permission denied");
+      hooks?.showToast("Permission denied");
       return;
     }
     state.awaitingFsPermission = false;
@@ -418,49 +429,51 @@ export async function regrantFolderPermission() {
         hooks.selectFsPath(state.currentFilePath);
       }
     }
-    hooks.showToast(`Opened ${state.rootDirHandle.name}`);
+    hooks?.showToast(`Opened ${state.rootDirHandle.name}`);
   } catch (err) {
     console.error(err);
-    hooks.showToast("Could not access folder");
+    hooks?.showToast("Could not access folder");
   }
 }
 
 export async function openFsFile(path) {
   const entry = fsEntries.get(path);
   if (entry?.kind !== "file") return;
-  if (state.currentFileHandle === entry.handle && !hooks.isDirty()) {
+  if (state.currentFileHandle === entry.handle && !hooks?.isDirty()) {
     hooks.selectFsPath(path);
     return;
   }
-  if (!hooks.confirmDiscardIfDirty()) return;
+  if (!hooks?.confirmDiscardIfDirty()) return;
   const seq = ++state.openDocumentSeq;
   // Show the preview spinner for the whole read+render, not only after content
   // lands — otherwise switching local files keeps the prior doc on screen.
   armDocumentOpenLoading();
   try {
     // Persist the outgoing document under its own key before switching.
-    await hooks.persistDraft(hooks.getMarkdownSource());
+    await hooks?.persistDraft(hooks?.getMarkdownSource());
     if (seq !== state.openDocumentSeq) return;
     const { text, lastModified } = await readTextFileMeta(
       /** @type {FileSystemFileHandle} */ (entry.handle),
     );
     if (seq !== state.openDocumentSeq) return;
-    hooks.prewarmMermaidSandboxForSource?.(text);
-    hooks.setEditorValue(text);
-    hooks.bindCurrentFile(
+    void loadMermaidHost().then((mermaid) =>
+      mermaid.prewarmMermaidSandboxForSource(text),
+    );
+    hooks?.setEditorValue(text);
+    hooks?.bindCurrentFile(
       /** @type {FileSystemFileHandle} */ (entry.handle),
       entry.handle.name,
       path,
     );
-    hooks.setCurrentFileRevision("fs", lastModified);
+    hooks?.setCurrentFileRevision("fs", lastModified);
     hooks.selectFsPath(path);
-    hooks.markCleanFromEditor();
+    hooks?.markCleanFromEditor();
     await finishOpenDocument(entry.handle.name, seq);
   } catch (err) {
     if (seq !== state.openDocumentSeq) return;
-    hooks.endRenderLoading();
+    hooks?.endRenderLoading();
     console.error(err);
-    hooks.showToast("Could not open file");
+    hooks?.showToast("Could not open file");
   }
 }
 
@@ -500,7 +513,7 @@ export async function toggleFsDirectory(path) {
   } catch (err) {
     expandedPaths.delete(path);
     console.error(err);
-    hooks.showToast("Could not open folder");
+    hooks?.showToast("Could not open folder");
   }
 }
 

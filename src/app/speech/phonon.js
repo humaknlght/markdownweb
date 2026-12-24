@@ -19,8 +19,21 @@ import { hooks } from "../hooks.js";
 import { phononDownloadModal, state } from "../state.js";
 import { phononWorkerBootstrapSource } from "./phonon-bootstrap.js";
 import { PHONON_MODEL_FILES } from "./phonon-model.js";
+import {
+  isPhononVoice,
+  PHONON_VOICE,
+  PHONON_VOICE_URI,
+  phononRuntimeSupported,
+} from "./phonon-voice.js";
+import { setSpeechWaveVoice } from "./wave.js";
 
-export const PHONON_VOICE_URI = "phonon:31m-en";
+export {
+  isPhononVoice,
+  PHONON_VOICE,
+  PHONON_VOICE_URI,
+  phononRuntimeSupported,
+};
+
 /** Same-origin package root (build copies here; src/dev is served from node_modules). */
 export const PHONON_VENDOR_BASE = "./vendor/phonon-tts/";
 
@@ -46,15 +59,6 @@ export function phononWorkerBootstrapUrl() {
   return trustedScriptURL(phononWorkerBootstrapObjectUrl);
 }
 
-/** Synthetic SpeechSynthesisVoice-shaped entry for the voice picker. */
-export const PHONON_VOICE = Object.freeze({
-  name: "Phonon 31M",
-  lang: "en-US",
-  voiceURI: PHONON_VOICE_URI,
-  localService: true,
-  default: false,
-});
-
 /** phonon-tts Cache API name — keep in sync with the package's CACHE_NAME. */
 const PHONON_CACHE_NAME = "phonon-tts-v1";
 
@@ -69,20 +73,6 @@ let phononAudioCtx = null;
 /** @type {import("phonon-tts").SpeechStream | null} */
 let phononStream = null;
 let phononHighlightFrame = 0;
-
-export function isPhononVoice(voice) {
-  return Boolean(voice && voiceKeyOf(voice) === PHONON_VOICE_URI);
-}
-
-function voiceKeyOf(voice) {
-  return voice?.voiceURI || `${voice?.name || ""}::${voice?.lang || ""}`;
-}
-
-export function phononRuntimeSupported() {
-  // E2E can set this to exercise cloud-voice fallbacks without Phonon.
-  if (globalThis.__MD_DISABLE_PHONON__) return false;
-  return typeof WebAssembly === "object" && typeof Worker === "function";
-}
 
 /** True when Phonon model bytes are already in the Cache API. */
 export async function phononModelCached() {
@@ -189,14 +179,14 @@ export async function ensurePhononLoaded() {
   if (phononLoadPromise) return phononLoadPromise;
 
   phononLoadPromise = (async () => {
-    hooks.showToast("Loading Phonon…");
+    hooks["showToast"]("Loading Phonon…");
     const { PhononTTS } = await import("phonon-tts");
     let lastToast = 0;
     const model = await verifiedPhononModel((progress) => {
       const now = Date.now();
       if (now - lastToast < 400 && !progress.cached) return;
       lastToast = now;
-      hooks.showToast(formatDownloadProgress(progress));
+      hooks["showToast"](formatDownloadProgress(progress));
     });
     let tts;
     try {
@@ -212,7 +202,7 @@ export async function ensurePhononLoaded() {
       model.revoke();
     }
     phononInstance = tts;
-    hooks.showToast("Phonon voice ready");
+    hooks["showToast"]("Phonon voice ready");
     return tts;
   })().catch((err) => {
     phononLoadPromise = null;
@@ -259,6 +249,7 @@ export function stopPhononPlayback() {
     void phononAudioCtx.close().catch(() => {});
   }
   phononAudioCtx = null;
+  setSpeechWaveVoice(false);
 }
 
 // Not gated on `state`: it lags a suspend() / resume() that is still in flight.
@@ -287,8 +278,8 @@ export async function speakPhononChunk(chunk, generation) {
     tts = await ensurePhononLoaded();
   } catch (err) {
     if (state.speechGeneration !== generation) return;
-    hooks.stopSpeaking();
-    hooks.showToast(err?.message || "Could not load Phonon");
+    hooks["stopSpeaking"]();
+    hooks["showToast"](err?.message || "Could not load Phonon");
     return;
   }
 
@@ -389,6 +380,14 @@ export async function speakPhononChunk(chunk, generation) {
       word = speechWordAt(chunk.text, charPos) || words[0];
     }
     const segments = currentSegments();
+    // Silence in the generated clip is a real pause: line ends, sentences.
+    const speaking =
+      elapsed < generatedDuration &&
+      (!segments.length ||
+        segments.some(
+          (segment) => elapsed + 1e-4 >= segment.start && elapsed < segment.end,
+        ));
+    setSpeechWaveVoice(speaking);
     word = holdSpeechWordDuringPause(word, segments, elapsed, wordTimings);
     // Streaming estimates have no timings yet, so keep the previous word
     // while the generated waveform is in a pause. Also never step back: audio
@@ -408,7 +407,7 @@ export async function speakPhononChunk(chunk, generation) {
     }
     if (word) {
       lastHighlightWord = word;
-      hooks.highlightSpeechOffsets(
+      hooks["highlightSpeechOffsets"](
         chunk.start + word.start,
         chunk.start + word.end,
       );
@@ -465,12 +464,13 @@ export async function speakPhononChunk(chunk, generation) {
     }
 
     if (!state.speechActive || state.speechGeneration !== generation) return;
-    hooks.speakNextChunk(generation);
+    setSpeechWaveVoice(false);
+    hooks["speakNextChunk"](generation);
   } catch (err) {
     if (signal.aborted || err?.name === "AbortError") return;
     if (state.speechGeneration !== generation) return;
-    hooks.stopSpeaking();
-    hooks.showToast(err?.message || "Could not read aloud");
+    hooks["stopSpeaking"]();
+    hooks["showToast"](err?.message || "Could not read aloud");
   }
 }
 

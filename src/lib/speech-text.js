@@ -326,7 +326,7 @@ export function speechWordWeight(token) {
  * @param {{ start: number, end: number }} word
  * @param {{ start: number, end: number }} next
  */
-function speechPauseLikelihood(text, word, next) {
+export function speechPauseLikelihood(text, word, next) {
   const token = text.slice(word.start, word.end).replace(/["')\]]+$/g, "");
   if (/[.!?…:;]$/.test(token)) return 1;
   if (text.slice(word.end, next.start).includes("\n")) return 1;

@@ -1,12 +1,60 @@
 import {
   originalSpeechOffset,
   speakableSpeechText,
+  speechPauseLikelihood,
   speechSentenceStart,
   speechWordRanges,
+  speechWordWeight,
 } from "../../lib/speech-text.js";
 import { hooks } from "../hooks.js";
 import { cloudSpeechModal, panes, previewPane, state } from "../state.js";
 import { wordEndOffset } from "../vendor-deps.js";
+import { loadPhononApp } from "./phonon-load.js";
+import { isPhononVoice } from "./phonon-voice.js";
+import { setSpeechWaveVoice } from "./wave.js";
+
+/** Rough speaking time per speechWordWeight unit, in ms. */
+const MS_PER_WORD_WEIGHT = 70;
+let browserPauseTimer = 0;
+
+function clearBrowserPauseTimer() {
+  if (!browserPauseTimer) return;
+  window.clearTimeout(browserPauseTimer);
+  browserPauseTimer = 0;
+}
+
+/** Browser voices expose no audio, so pauses are inferred from the text. */
+function noteBrowserSpeechWord(chunk, localStart, localEnd) {
+  setSpeechWaveVoice(true);
+  clearBrowserPauseTimer();
+  const ranges = speechWordRanges(chunk.text);
+  const word = ranges.find(
+    (range) => localStart >= range.start && localStart < range.end,
+  ) ||
+    ranges.find((range) => range.end > localStart) || {
+      start: localStart,
+      end: localEnd,
+    };
+  const next = ranges.find((range) => range.start >= word.end);
+  // The last word's pause is the gap before the next chunk, handled on end.
+  if (!next || speechPauseLikelihood(chunk.text, word, next) < 0.8) return;
+  const holdMs = Math.max(
+    220,
+    speechWordWeight(chunk.text.slice(word.start, word.end)) *
+      MS_PER_WORD_WEIGHT,
+  );
+  const generation = state.speechGeneration;
+  browserPauseTimer = window.setTimeout(() => {
+    browserPauseTimer = 0;
+    if (
+      !state.speechActive ||
+      state.speechPaused ||
+      state.speechGeneration !== generation
+    )
+      return;
+    setSpeechWaveVoice(false);
+  }, holdMs);
+}
 
 export function speakPreviousTrack() {
   if (!state.speechActive || !state.speechTracks.length) return;
@@ -52,8 +100,10 @@ export function stopSpeaking() {
   state.speechMap = null;
   clearSpeechKeepalive();
   hooks.clearSpeechHighlight();
-  hooks.stopPhononPlayback?.();
+  void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
   hooks.stopSpeechSessionAudio();
+  clearBrowserPauseTimer();
+  setSpeechWaveVoice(false);
   if (
     window.speechSynthesis?.speaking ||
     window.speechSynthesis?.pending ||
@@ -67,8 +117,10 @@ export function stopSpeaking() {
 export function pauseSpeaking() {
   if (!state.speechActive || state.speechPaused) return;
   state.speechPaused = true;
-  if (hooks.isPhononVoice?.(hooks.preferredVoice())) {
-    hooks.pausePhononPlayback?.();
+  clearBrowserPauseTimer();
+  setSpeechWaveVoice(false);
+  if (isPhononVoice(hooks.preferredVoice())) {
+    void loadPhononApp().then((phonon) => phonon.pausePhononPlayback());
   } else {
     window.speechSynthesis.pause();
   }
@@ -79,8 +131,11 @@ export function pauseSpeaking() {
 export function resumeSpeaking() {
   if (!state.speechActive || !state.speechPaused) return;
   state.speechPaused = false;
-  if (hooks.isPhononVoice?.(hooks.preferredVoice())) {
-    hooks.resumePhononPlayback?.();
+  // Resume does not fire another start event; the next word or audio frame
+  // will settle the wave again if the voice is actually in a pause.
+  setSpeechWaveVoice(true);
+  if (isPhononVoice(hooks.preferredVoice())) {
+    void loadPhononApp().then((phonon) => phonon.resumePhononPlayback());
   } else {
     window.speechSynthesis.resume();
   }
@@ -144,6 +199,8 @@ export function speakTrackAt(index) {
   state.speechTrackIndex = index;
   state.speechPaused = false;
   state.speechChunk = null;
+  clearBrowserPauseTimer();
+  setSpeechWaveVoice(false);
   state.speechQueue = track.chunks.map((chunk) => ({
     text: chunk.text,
     start: chunk.start,
@@ -154,9 +211,9 @@ export function speakTrackAt(index) {
   void hooks.startSpeechSessionAudio();
   hooks.updateSpeakButton();
 
-  const usingPhonon = hooks.isPhononVoice?.(hooks.preferredVoice());
+  const usingPhonon = isPhononVoice(hooks.preferredVoice());
   if (usingPhonon) {
-    hooks.stopPhononPlayback?.();
+    void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
     speakNextChunk(generation);
     return;
   }
@@ -198,7 +255,7 @@ export function restartSpeechWithVoice() {
     });
     state.speechChunk = null;
   }
-  hooks.stopPhononPlayback?.();
+  void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
   const wasSpeaking =
     window.speechSynthesis.speaking ||
     window.speechSynthesis.pending ||
@@ -222,7 +279,7 @@ export function restartSpeechWithVoice() {
   const kickoff = () => {
     if (!state.speechActive || state.speechGeneration !== generation) return;
     // cancel() can leave the engine paused, or a Phonon pause never set it.
-    if (!hooks.isPhononVoice?.(hooks.preferredVoice())) {
+    if (!isPhononVoice(hooks.preferredVoice())) {
       if (state.speechPaused) window.speechSynthesis.pause();
       else window.speechSynthesis.resume();
     }
@@ -247,7 +304,7 @@ export function speakNextChunk(generation = state.speechGeneration) {
     state.speechGeneration += 1;
     clearSpeechKeepalive();
     hooks.clearSpeechHighlight();
-    hooks.stopPhononPlayback?.();
+    void loadPhononApp().then((phonon) => phonon.stopPhononPlayback());
     hooks.stopSpeechSessionAudio();
     hooks.updateSpeakButton();
     return;
@@ -257,8 +314,10 @@ export function speakNextChunk(generation = state.speechGeneration) {
   state.speechChunk = chunk;
   state.speechWordStart = -1;
   const voice = hooks.preferredVoice();
-  if (hooks.isPhononVoice?.(voice)) {
-    void hooks.speakPhononChunk(chunk, generation);
+  if (isPhononVoice(voice)) {
+    void loadPhononApp().then((phonon) =>
+      phonon.speakPhononChunk(chunk, generation),
+    );
     return;
   }
 
@@ -304,9 +363,18 @@ export function speakNextChunk(generation = state.speechGeneration) {
       );
     }
     hooks.highlightSpeechOffsets(absoluteStart, absoluteEnd);
+    noteBrowserSpeechWord(chunk, localStart, absoluteEnd - chunk.start);
   });
 
-  utterance.onend = () => speakNextChunk(generation);
+  utterance.onstart = () => {
+    if (!state.speechActive || state.speechGeneration !== generation) return;
+    setSpeechWaveVoice(true);
+  };
+  utterance.onend = () => {
+    clearBrowserPauseTimer();
+    setSpeechWaveVoice(false);
+    speakNextChunk(generation);
+  };
   utterance.onerror = (event) => {
     if (event.error === "interrupted" || event.error === "canceled") return;
     if (state.speechGeneration !== generation) return;
@@ -319,6 +387,8 @@ export function speakNextChunk(generation = state.speechGeneration) {
     clearSpeechKeepalive();
     hooks.clearSpeechHighlight();
     hooks.stopSpeechSessionAudio();
+    clearBrowserPauseTimer();
+    setSpeechWaveVoice(false);
     hooks.updateSpeakButton();
     hooks.showToast("Could not read aloud");
   };
@@ -334,13 +404,13 @@ export function speakNextChunk(generation = state.speechGeneration) {
  */
 export function isDefaultedToCloudVoice() {
   const voice = hooks.preferredVoice();
-  if (!voice || voice.localService || hooks.isPhononVoice?.(voice)) {
+  if (!voice || voice.localService || isPhononVoice(voice)) {
     return false;
   }
   // Own statement so the formatter cannot split `hooks.listVoices` across
   // lines; the build only rewrites contiguous `hooks.name` access.
   const voices = hooks.listVoices();
-  return !voices.some((v) => v.localService || hooks.isPhononVoice?.(v));
+  return !voices.some((v) => v.localService || isPhononVoice(v));
 }
 
 /**
@@ -377,8 +447,10 @@ export function confirmCloudSpeechIfNeeded() {
 
 export function requestStartSpeaking() {
   const voice = hooks.preferredVoice();
-  if (hooks.isPhononVoice?.(voice)) {
-    const phononOk = hooks.confirmPhononDownloadIfNeeded?.();
+  if (isPhononVoice(voice)) {
+    const phononOk = loadPhononApp().then((phonon) =>
+      phonon.confirmPhononDownloadIfNeeded(),
+    );
     if (phononOk && typeof phononOk.then === "function") {
       void phononOk.then((ok) => {
         if (ok) startSpeaking();

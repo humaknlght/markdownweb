@@ -10,16 +10,13 @@ import {
   state,
   voiceMenuBtn,
 } from "../state.js";
+import { loadPhononApp } from "./phonon-load.js";
 
 export function setupSpeech() {
-  if (
-    !speakBtn ||
-    !speakDropdown ||
-    !speechSupported ||
-    !window.speechSynthesis
-  )
-    return;
+  if (!speechSupported || !window.speechSynthesis) return;
   speakDropdown.hidden = false;
+  // Voice-list setup is the startup moment that needs Phonon playback code.
+  void loadPhononApp();
   state.selectedVoiceURI = localStorage.getItem(STORAGE_KEYS.voice) || "";
   hooks.setupSpeechMediaSession();
   hooks.updateSpeakButton();

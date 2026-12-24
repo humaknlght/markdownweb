@@ -119,6 +119,18 @@ async function resolveCspConfig() {
         scriptSrc: parsed.scriptSrc,
         guideUrl:
           typeof parsed.guideUrl === "string" ? parsed.guideUrl : "./GUIDE.md",
+        phononUrl:
+          typeof parsed.phononUrl === "string"
+            ? parsed.phononUrl
+            : "./app/speech/phonon.js",
+        mermaidUrl:
+          typeof parsed.mermaidUrl === "string"
+            ? parsed.mermaidUrl
+            : "./app/mermaid/host.js",
+        filesUrl:
+          typeof parsed.filesUrl === "string"
+            ? parsed.filesUrl
+            : "./app/files/host.js",
         driveHelperCsp:
           typeof parsed.driveHelperCsp === "string"
             ? parsed.driveHelperCsp
@@ -149,6 +161,9 @@ async function resolveCspConfig() {
   return {
     scriptSrc: buildScriptSrc(hashes),
     guideUrl: "./GUIDE.md",
+    phononUrl: "./app/speech/phonon.js",
+    mermaidUrl: "./app/mermaid/host.js",
+    filesUrl: "./app/files/host.js",
     driveHelperCsp: buildDriveHelperContentSecurityPolicy(
       buildDriveHelperScriptSrc([]),
     ),
@@ -158,8 +173,15 @@ async function resolveCspConfig() {
   };
 }
 
-const { scriptSrc, guideUrl, driveHelperCsp, urlFetchHelperCsp } =
-  await resolveCspConfig();
+const {
+  scriptSrc,
+  guideUrl,
+  phononUrl,
+  mermaidUrl,
+  filesUrl,
+  driveHelperCsp,
+  urlFetchHelperCsp,
+} = await resolveCspConfig();
 const contentSecurityPolicy = buildContentSecurityPolicy(scriptSrc);
 
 // Main app only: speech autoplay, present fullscreen, WebAuthn PRF vault,
@@ -177,7 +199,7 @@ const HTML_HEADERS = {
   "Permissions-Policy": MAIN_PERMISSIONS_POLICY,
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": contentSecurityPolicy,
-  Link: `<${guideUrl}>;rel=prefetch`,
+  Link: `<${guideUrl}>;rel=prefetch,<${phononUrl}>;rel=preload;as=script;crossorigin,<${mermaidUrl}>;rel=preload;as=script;crossorigin,<${filesUrl}>;rel=preload;as=script;crossorigin`,
   "X-Frame-Options": "DENY",
   "Cross-Origin-Embedder-Policy": "require-corp",
   "X-Content-Type-Options": "nosniff",

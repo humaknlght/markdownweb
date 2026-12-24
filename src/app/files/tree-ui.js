@@ -353,7 +353,7 @@ export function highlightActiveFileInTree() {
       el.classList.remove("is-active-file");
     });
   if (hooks.isGistFilesSource() && state.currentGistFile?.gistId) {
-    const id = hooks.gistEntryId(
+    const id = hooks?.gistEntryId(
       state.currentGistFile.gistId,
       state.currentGistFile.filename,
     );

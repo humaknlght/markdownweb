@@ -1,5 +1,6 @@
 import { trustedStaticHtml } from "../lib/trusted-html.js";
 import { hooks } from "./hooks.js";
+import { loadMermaidHost } from "./mermaid-load.js";
 import { collapsedSections, preview, previewPane, state } from "./state.js";
 
 export function animateSectionFold(heading, collapsing) {
@@ -100,7 +101,9 @@ export function applySectionCollapse({ renderMermaid = true } = {}) {
   if (hooks.isSlideNavView()) return;
 
   hooks.applyFoldClassesFromSet();
-  if (renderMermaid) void hooks.renderMermaidDiagrams();
+  if (renderMermaid) {
+    void loadMermaidHost().then((mermaid) => mermaid.renderMermaidDiagrams());
+  }
   hooks.invalidateScrollAnchors();
 }
 

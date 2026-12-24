@@ -103,7 +103,7 @@ export function setFilesDrawerOpen(
     if (!preserveDragWidth) clearRule(FILES_DRAWER_WIDTH_SELECTOR);
   }
   // Preview iframe cannot see parent `.panes *` touch-action; mirror classes.
-  hooks.syncPreviewFrameDrawerGesture?.();
+  hooks?.syncPreviewFrameDrawerGesture?.();
   if (persist) {
     try {
       localStorage.setItem(
@@ -125,7 +125,7 @@ export function onDrawerCloseDragPointerDown(e) {
   if (!state.filesDrawerOpen || !filesDrawer) return;
   // Mouse included so narrow desktop / DevTools can exercise the same gesture.
   if (e.pointerType === "pen") return;
-  if (!hooks.isStackedLayout()) return;
+  if (!hooks?.isStackedLayout()) return;
   // Don't steal the splitter resize gesture.
   if (e.target.closest?.("#splitter")) return;
   state.drawerCloseDrag = {
@@ -156,7 +156,7 @@ export function onDrawerCloseDragPointerMove(e) {
     }
     state.drawerCloseDrag.active = true;
     document.body.classList.add("files-drawer-dragging");
-    hooks.syncPreviewFrameDrawerGesture?.();
+    hooks?.syncPreviewFrameDrawerGesture?.();
     try {
       panes.setPointerCapture(e.pointerId);
     } catch {
@@ -184,7 +184,7 @@ export function finishDrawerCloseDrag(e, { cancelled = false } = {}) {
 
   if (!filesDrawer || !active || cancelled) {
     document.body.classList.remove("files-drawer-dragging");
-    hooks.syncPreviewFrameDrawerGesture?.();
+    hooks?.syncPreviewFrameDrawerGesture?.();
     clearRule(FILES_DRAWER_WIDTH_SELECTOR);
     return;
   }
@@ -195,7 +195,7 @@ export function finishDrawerCloseDrag(e, { cancelled = false } = {}) {
   // Re-enable transitions while still at the dragged width, then settle.
   setRule(FILES_DRAWER_WIDTH_SELECTOR, { width: `${currentWidth}px` });
   document.body.classList.remove("files-drawer-dragging");
-  hooks.syncPreviewFrameDrawerGesture?.();
+  hooks?.syncPreviewFrameDrawerGesture?.();
   void filesDrawer.offsetWidth;
 
   if (shouldClose) {

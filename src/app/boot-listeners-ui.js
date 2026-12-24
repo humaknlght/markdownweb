@@ -1,4 +1,5 @@
 import { NARROW_MQ } from "./constants.js";
+import { loadedFilesHost, loadFilesHost } from "./files-load.js";
 import { hooks } from "./hooks.js";
 import {
   editor,
@@ -51,7 +52,7 @@ export function handleAppKeydown(e) {
   ) {
     if (hooks.canSaveDocument() && hooks.isAuthoringView()) {
       e.preventDefault();
-      void hooks.saveCurrentDocument();
+      void loadFilesHost().then((files) => files.saveCurrentDocument());
     }
     return;
   }
@@ -64,8 +65,8 @@ export function handleAppKeydown(e) {
     !e.shiftKey &&
     !e.repeat &&
     (e.code === "KeyO" || e.key.toLowerCase() === "o") &&
-    !hooks.isDriveFilesSource() &&
-    !hooks.isGistFilesSource()
+    !loadedFilesHost()?.isDriveFilesSource() &&
+    !loadedFilesHost()?.isGistFilesSource()
   ) {
     e.preventDefault();
     hooks.openUnifiedOpenDialog();
@@ -235,8 +236,7 @@ export function setupBootUiListeners() {
 
   document.addEventListener("click", (e) => {
     if (!historyDropdown.contains(e.target)) hooks.closeHistory();
-    if (speakDropdown && !speakDropdown.contains(e.target))
-      hooks.closeVoiceMenu();
+    if (!speakDropdown.contains(e.target)) hooks.closeVoiceMenu();
     if (shareDropdown && !shareDropdown.contains(e.target))
       hooks.closeShareMenu();
     if (exportDropdown && !exportDropdown.contains(e.target))
@@ -261,7 +261,7 @@ export function setupBootUiListeners() {
       hooks.closeOverflowMenu();
     }
     if (filesContextMenu && !filesContextMenu.contains(e.target))
-      hooks.closeFilesContextMenu();
+      loadedFilesHost()?.closeFilesContextMenu();
   });
 
   document.addEventListener("keydown", (e) => {

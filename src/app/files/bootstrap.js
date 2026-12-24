@@ -279,7 +279,7 @@ export function setupFilesDrawer() {
   }
   hooks.setFilesDrawerOpen(savedOpen, { persist: false });
   hooks.updateFilesChrome();
-  hooks.updateSaveButton();
+  hooks?.updateSaveButton();
   hooks.setupFileChangeWatch?.();
 }
 
@@ -309,14 +309,14 @@ export async function restoreFilesDirectoryOnLoad() {
  * @param {string} [path]
  */
 export async function bindRestoredLocalFile(handle, name, path = "") {
-  const persisted = hooks.readPersistedCurrentFileRevision?.() ?? null;
-  hooks.bindCurrentFile(handle, name, path);
+  const persisted = hooks?.readPersistedCurrentFileRevision?.() ?? null;
+  hooks?.bindCurrentFile(handle, name, path);
   if (persisted?.source === "fs" && persisted.value) {
-    hooks.setCurrentFileRevision("fs", persisted.value);
+    hooks?.setCurrentFileRevision("fs", persisted.value);
   } else {
     try {
       const file = await handle.getFile();
-      hooks.setCurrentFileRevision("fs", file.lastModified);
+      hooks?.setCurrentFileRevision("fs", file.lastModified);
     } catch {
       /* permission or a stale handle — watching waits until a later stamp */
     }
@@ -383,7 +383,7 @@ export async function restoreCurrentFileBindingOnLoad() {
   }
 
   if (savedName) {
-    hooks.bindCurrentFile(null, savedName, savedPath);
+    hooks?.bindCurrentFile(null, savedName, savedPath);
   }
 }
 

@@ -53,6 +53,40 @@ export async function fillEditor(page, text) {
     }, text);
     await expect(editor).toHaveValue(text);
   }).toPass();
+  // The preview paints asynchronously. A bare `p` assertion can otherwise
+  // land on the previous document, and a strict match then fails at once.
+  await page.waitForFunction(() => {
+    const pane = document.getElementById("preview-pane");
+    return pane?.getAttribute("aria-busy") !== "true";
+  });
+  const needle = previewNeedle(text);
+  if (needle) {
+    await expect(previewLocator(page)).toContainText(needle);
+  }
+}
+
+/** First source line that should appear as preview text, if any. */
+function previewNeedle(text) {
+  let inFence = false;
+  let inFrontmatter = text.startsWith("---\n") || text === "---";
+  for (const [index, raw] of text.split("\n").entries()) {
+    const line = raw.trim();
+    if (inFrontmatter) {
+      if (index > 0 && line === "---") inFrontmatter = false;
+      continue;
+    }
+    if (line.startsWith("```")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence || !line || /^[-|:]+$/.test(line)) continue;
+    return line
+      .replace(/^#{1,6}\s+/, "")
+      .replace(/^>\s?/, "")
+      .replace(/^[-*+]\s+/, "")
+      .replace(/^\d+\.\s+/, "");
+  }
+  return "";
 }
 
 /**
@@ -442,16 +476,63 @@ export async function openFreshApp(page, path = "/", speechOptions = {}) {
   await page.goto(path);
   await waitForAppReady(page);
   // Empty draft so GUIDE is not re-fetched (null → GUIDE; "" stays empty).
-  // A savedSnapshot from an earlier seed may remain; that is fine and avoids a GUIDE fetch.
-  await page.evaluate(() => {
-    localStorage.setItem(
-      "md-editor:draft",
-      JSON.stringify({ v: 1, docKey: "untitled", content: "" }),
-    );
+  // IndexedDB wins over the localStorage mirror, and the previous load saved
+  // the GUIDE there, so both stores have to be cleared. pagehide flushes the
+  // live GUIDE after this write, so draft writes stay pinned to "" until unload.
+  await page.evaluate(async () => {
+    const content = "";
+    const mirror = JSON.stringify({ v: 1, docKey: "untitled", content });
+    const setItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (key, value) => {
+      setItem(key, key === "md-editor:draft" ? mirror : value);
+    };
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === "kv" && key === "drafts") {
+        value = {
+          v: 1,
+          byKey: { untitled: { content, updatedAt: Date.now() } },
+        };
+      }
+      return put.call(this, value, key);
+    };
+    setItem("md-editor:draft", mirror);
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open("md-editor-history", 1);
+      open.onupgradeneeded = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+      };
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction("kv", "readwrite");
+        const store = tx.objectStore("kv");
+        const get = store.get("drafts");
+        get.onsuccess = () => {
+          const raw = get.result;
+          const map =
+            raw && raw.v === 1 && raw.byKey && typeof raw.byKey === "object"
+              ? raw
+              : { v: 1, byKey: {} };
+          map.byKey.untitled = { content, updatedAt: Date.now() };
+          store.put(map, "drafts");
+          store.delete("draft");
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
   });
   await page.goto(path);
   await waitForAppReady(page);
-  await page.locator("#editor").fill("");
+  await expect(page.locator("#editor")).toHaveValue("");
+  await expect(previewLocator(page)).not.toContainText(
+    "How to use Markdown Editor",
+  );
 }
 
 /**
