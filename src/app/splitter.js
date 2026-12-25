@@ -1,5 +1,17 @@
 import { setRootVars } from "../lib/dynamic-style.js";
-import { NARROW_MQ, STORAGE_KEYS } from "./constants.js";
+import {
+  FLAT_POSTURE_MQ,
+  FOLD_BOOK_MQ,
+  FOLD_LAPTOP_MQ,
+  FOLD_POSTURE_MQ,
+  NARROW_MQ,
+  STORAGE_KEYS,
+} from "./constants.js";
+import {
+  foldSeamSplitPercent,
+  foldSplitAxis,
+  readViewportSegments,
+} from "./fold-layout.js";
 import { hooks } from "./hooks.js";
 import {
   collapseEditorBtn,
@@ -43,8 +55,14 @@ export function applyCollapseState() {
 }
 
 export function isStackedLayout() {
+  const axis = foldSplitAxis();
+  if (axis === "book") return false;
+  if (axis === "laptop") return true;
   return window.matchMedia(NARROW_MQ).matches;
 }
+
+/** True while the splitter is pinned to a fold seam. */
+let foldSplitActive = false;
 
 export function applySplit(percent, { persist = true } = {}) {
   state.splitPercent = clampSplit(Number(percent) || 50);
@@ -55,13 +73,39 @@ export function applySplit(percent, { persist = true } = {}) {
   );
   hooks.invalidateScrollAnchors();
   hooks.syncCompareWrapWidth?.();
-  if (persist) {
+  if (persist && !foldSplitActive) {
     try {
       localStorage.setItem(STORAGE_KEYS.split, String(state.splitPercent));
     } catch {
       /* storage may be unavailable */
     }
   }
+}
+
+/** Pin the splitter to the fold seam, or restore the saved split when flat. */
+export function syncFoldSplit() {
+  const axis = foldSplitAxis();
+  if (!axis) {
+    if (foldSplitActive) {
+      foldSplitActive = false;
+      loadSplit();
+    }
+    syncSplitterOrientation();
+    return;
+  }
+  const segments = readViewportSegments();
+  const rect = panes.getBoundingClientRect();
+  const percent = foldSeamSplitPercent(axis, rect, segments) ?? 50;
+  foldSplitActive = true;
+  applySplit(percent, { persist: false });
+  syncSplitterOrientation();
+}
+
+function syncSplitterOrientation() {
+  splitter.setAttribute(
+    "aria-orientation",
+    isStackedLayout() ? "horizontal" : "vertical",
+  );
 }
 
 export function loadSplit() {
@@ -153,13 +197,27 @@ export function setupSplitter() {
   });
 
   const syncOrientation = () => {
-    splitter.setAttribute(
-      "aria-orientation",
-      isStackedLayout() ? "horizontal" : "vertical",
-    );
+    syncFoldSplit();
   };
   syncOrientation();
   window.matchMedia(NARROW_MQ).addEventListener("change", syncOrientation);
+  for (const query of [
+    FOLD_BOOK_MQ,
+    FOLD_LAPTOP_MQ,
+    FOLD_POSTURE_MQ,
+    FLAT_POSTURE_MQ,
+  ]) {
+    try {
+      window.matchMedia(query).addEventListener("change", syncOrientation);
+    } catch {
+      /* media feature may be unsupported */
+    }
+  }
+  window.addEventListener("resize", syncOrientation);
+  navigator.devicePosture?.addEventListener?.("change", syncOrientation);
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(syncOrientation).observe(panes);
+  }
 }
 
 export function toggleEditorCollapse() {

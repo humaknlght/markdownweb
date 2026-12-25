@@ -1,0 +1,134 @@
+/* Folded / spanning dual-segment viewports. Imported last so book posture can
+   override the ≤800px stacked split, and laptop posture can stack a wide pane. */
+
+@media (device-posture: folded) and (horizontal-viewport-segments: 2) {
+  .panes {
+    --splitter-track: 6px;
+    grid-template-columns: minmax(0, var(--editor-track)) var(--splitter-track) minmax(
+        0,
+        var(--preview-track)
+      );
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .splitter {
+    cursor: col-resize;
+    min-height: 0;
+  }
+
+  .splitter::after {
+    inset: 0 -10px;
+  }
+
+  .panes.is-resizing {
+    cursor: col-resize;
+  }
+
+  .collapse-btn .stacked-collapse,
+  .collapse-btn .stacked-expand,
+  .collapse-btn[aria-pressed="true"] .stacked-collapse,
+  .collapse-btn[aria-pressed="true"] .stacked-expand,
+  .toolbar-actions .collapse-btn .stacked-collapse,
+  .toolbar-actions .collapse-btn .stacked-expand,
+  .toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse,
+  .toolbar-actions .collapse-btn[aria-pressed="true"] .stacked-expand {
+    display: none;
+  }
+
+  .collapse-btn .side-collapse,
+  .collapse-btn[aria-pressed="true"] .side-expand {
+    display: inline;
+  }
+
+  .collapse-btn[aria-pressed="true"] .side-collapse {
+    display: none;
+  }
+
+  /* Overflow hides every .arrow, then re-shows stacked glyphs. Book posture
+     needs the side arrows, sized like the stacked overflow icons. */
+  .toolbar-actions .collapse-btn:not([aria-pressed="true"]) .side-collapse,
+  .toolbar-actions .collapse-btn[aria-pressed="true"] .side-expand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    flex-shrink: 0;
+  }
+
+  .toolbar-actions .collapse-btn[aria-pressed="true"] .side-collapse,
+  .toolbar-actions .collapse-btn:not([aria-pressed="true"]) .side-expand {
+    display: none;
+  }
+
+  html[data-theme="fancy"] .panes {
+    column-gap: var(--fancy-margin);
+    row-gap: 0;
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+@media (device-posture: folded) and (vertical-viewport-segments: 2) {
+  .panes {
+    --splitter-track: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, var(--editor-track)) var(--splitter-track) minmax(
+        0,
+        var(--preview-track)
+      );
+  }
+
+  .splitter {
+    cursor: row-resize;
+    min-height: 10px;
+  }
+
+  .splitter::after {
+    inset: -10px 0;
+  }
+
+  .panes.is-resizing {
+    cursor: row-resize;
+  }
+
+  .collapse-btn .side-collapse,
+  .collapse-btn .side-expand,
+  .collapse-btn[aria-pressed="true"] .side-collapse,
+  .collapse-btn[aria-pressed="true"] .side-expand,
+  .toolbar-actions .collapse-btn .side-collapse,
+  .toolbar-actions .collapse-btn .side-expand {
+    display: none;
+  }
+
+  .collapse-btn .stacked-collapse,
+  .collapse-btn[aria-pressed="true"] .stacked-expand {
+    display: inline;
+  }
+
+  .collapse-btn[aria-pressed="true"] .stacked-collapse {
+    display: none;
+  }
+
+  .toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse,
+  .toolbar-actions .collapse-btn[aria-pressed="true"] .stacked-expand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    flex-shrink: 0;
+  }
+
+  .toolbar-actions .collapse-btn[aria-pressed="true"] .stacked-collapse,
+  .toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-expand {
+    display: none;
+  }
+
+  html[data-theme="fancy"] .panes {
+    column-gap: 0;
+    row-gap: var(--fancy-margin);
+  }
+}

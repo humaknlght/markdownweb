@@ -85,6 +85,7 @@ Privacy details (local drafts, optional Google Drive / Gist, and what is not col
 - History, disk, and writing-tool **comparisons** show line numbers on both documents and keep matching lines side by side.
 - On supported Chrome, after AI features are enabled, **AI Explain** floats over the top-right of the right comparison pane and uses on-device AI to write a TLDR and a short summary of how the two documents differ.
 - Drag the **splitter** between panes (or focus it and use arrow keys) to resize. `Home` / `End` snap to the extremes.
+- On a folding device held partly folded, the editor sits on one side of the fold seam and the preview on the other: left and right in book posture, editor above and preview below in laptop posture.
 - Collapse the editor or preview with the pane buttons for more space.
 - Optional **sync scroll** keeps editor and preview scroll positions aligned.
 - Choose **Readable** or **Full** preview width from the toolbar.
