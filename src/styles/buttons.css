@@ -198,9 +198,9 @@ a.btn {
 }
 
 /* Each button carries all four arrows; exactly one is shown. The axis follows
-   the split (horizontal, or vertical below 800px) and a collapsed pane points
-   the way it reopens. Swapping glyphs rather than rotating one keeps every
-   arrow on the same baseline. */
+   the split (horizontal, vertical below 800px, or the fold seam) and a
+   collapsed pane points the way it reopens. Swapping glyphs rather than
+   rotating one keeps every arrow on the same baseline. */
 .collapse-btn .arrow {
   display: none;
 }

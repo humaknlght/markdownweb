@@ -50,6 +50,34 @@ describe("styles.css cascade order", () => {
     );
   });
 
+  it("keeps fold-layout pane rules after the narrow stacked split", async () => {
+    const css = readMainCss();
+    const narrow = css.indexOf(
+      "grid-template-rows: minmax(0, var(--editor-track)) var(--splitter-track) minmax(",
+    );
+    const fold = css.lastIndexOf(
+      "@media (device-posture: folded) and (horizontal-viewport-segments: 2)",
+    );
+    assert.ok(narrow >= 0, "narrow stacked panes rule missing");
+    assert.ok(fold >= 0, "folded book posture rule missing");
+    assert.ok(
+      fold > narrow,
+      "fold-layout must follow the narrow stacked split so book posture can restore columns",
+    );
+    const overflowStacked = css.indexOf(
+      '.toolbar-actions .collapse-btn:not([aria-pressed="true"]) .stacked-collapse',
+    );
+    const foldSide = css.lastIndexOf(
+      '.toolbar-actions .collapse-btn:not([aria-pressed="true"]) .side-collapse',
+    );
+    assert.ok(overflowStacked >= 0, "overflow stacked collapse missing");
+    assert.ok(foldSide >= 0, "folded book overflow side collapse missing");
+    assert.ok(
+      foldSide > overflowStacked,
+      "book-posture overflow side arrows must follow the stacked overflow glyphs",
+    );
+  });
+
   it("keeps toolbar-actions stacked collapse after base stacked collapse", async () => {
     const css = readMainCss();
     const base = css.search(
