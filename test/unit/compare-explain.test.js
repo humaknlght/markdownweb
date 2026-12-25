@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   buildCompareExplainPrompt,
   compareExplainAnswerIsGrounded,
@@ -12,6 +14,16 @@ import {
   normalizeCompareExplainAnswer,
   truncateCompareExplainText,
 } from "../../src/lib/compare-explain.js";
+
+const compareExplainFixtures = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../fixtures/compare-explain",
+);
+
+/** @param {string} name */
+function readCompareExplainFixture(name) {
+  return readFileSync(path.join(compareExplainFixtures, name), "utf8");
+}
 
 describe("compare explain helpers", () => {
   it("formatCompareChanges lists left-only and right-only hunks", () => {
@@ -99,14 +111,9 @@ describe("compare explain helpers", () => {
   });
 
   it("describeCompareChanges summarizes the sample rewrite as prose", () => {
-    const leftText = readFileSync(
-      "skills/review-markdown/test/current.txt",
-      "utf8",
-    );
-    const rightText = readFileSync(
-      "skills/review-markdown/test/prev.txt",
-      "utf8",
-    );
+    const leftText = readCompareExplainFixture("current.txt");
+    const rightText = readCompareExplainFixture("prev.txt");
+    const swappedAnswer = readCompareExplainFixture("diff.txt");
     const described = describeCompareChanges({
       leftText,
       rightText,
@@ -130,25 +137,19 @@ describe("compare explain helpers", () => {
     assert.doesNotMatch(built.prompt, /\[Diff truncated\]/);
     assert.ok(built.prompt.indexOf("seagull") < built.prompt.indexOf("crow"));
     assert.equal(
-      compareExplainAnswerSwapsVersions(
-        'TLDR: The revised version of the text shifts the tone from slightly whimsical and observational to more grounded and subtly melancholic.\n\nThe original uses more evocative language ("dramatic energy," "moody violet"). The revised version opts for a more muted and realistic tone ("faint, metallic scent," "bruised shade of violet"). Content-wise, some specific details are subtly altered, such as the crow being replaced by a seagull.',
-        {
-          leftText,
-          rightText,
-          ...compareExplainContext("history"),
-        },
-      ),
+      compareExplainAnswerSwapsVersions(swappedAnswer, {
+        leftText,
+        rightText,
+        ...compareExplainContext("history"),
+      }),
       true,
     );
     assert.equal(
-      compareExplainAnswerIsGrounded(
-        'TLDR: The revised version of the text shifts the tone from slightly whimsical and observational to more grounded and subtly melancholic.\n\nThe original uses more evocative language ("dramatic energy," "moody violet"). The revised version opts for a more muted and realistic tone ("faint, metallic scent," "bruised shade of violet"). Content-wise, some specific details are subtly altered, such as the crow being replaced by a seagull.',
-        {
-          leftText,
-          rightText,
-          ...compareExplainContext("history"),
-        },
-      ),
+      compareExplainAnswerIsGrounded(swappedAnswer, {
+        leftText,
+        rightText,
+        ...compareExplainContext("history"),
+      }),
       false,
     );
     assert.equal(
