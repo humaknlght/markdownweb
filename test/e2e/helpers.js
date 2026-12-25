@@ -4,27 +4,40 @@ import { expect } from "playwright/test";
 /**
  * Shared Playwright helpers for Markdown Editor e2e tests.
  * @param {import('playwright/test').Page} page
- * @param {{ cloudOnly?: boolean }} [speechOptions]
+ * @param {{ cloudOnly?: boolean, aiFeatures?: "on" | "prompt" }} [options]
  */
-export async function preparePage(page, speechOptions = {}) {
-  await stubSpeechSynthesis(page, speechOptions);
-  await page.addInitScript(() => {
-    // Playwright runs init scripts in every frame. Preview / zoom / Mermaid
-    // sandbox frames must not touch serviceWorker (opaque or scriptless).
-    if (window !== window.top) return;
-    if (navigator.serviceWorker?.getRegistrations) {
-      navigator.serviceWorker.getRegistrations().then((regs) => {
-        for (const reg of regs) reg.unregister();
-      });
-    }
-    // Headless Chromium may lack File System Access; stub so `.fs-only` chrome
-    // (Save dirty styling) matches desktop where showDirectoryPicker exists.
-    if (typeof window.showDirectoryPicker !== "function") {
-      window.showDirectoryPicker = async () => {
-        throw new Error("stub");
-      };
-    }
-  });
+export async function preparePage(page, options = {}) {
+  await stubSpeechSynthesis(page, options);
+  await page.addInitScript(
+    (opts) => {
+      // Playwright runs init scripts in every frame. Preview / zoom / Mermaid
+      // sandbox frames must not touch serviceWorker (opaque or scriptless).
+      if (window !== window.top) return;
+      if (navigator.serviceWorker?.getRegistrations) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          for (const reg of regs) reg.unregister();
+        });
+      }
+      // Headless Chromium may lack File System Access; stub so `.fs-only` chrome
+      // (Save dirty styling) matches desktop where showDirectoryPicker exists.
+      if (typeof window.showDirectoryPicker !== "function") {
+        window.showDirectoryPicker = async () => {
+          throw new Error("stub");
+        };
+      }
+      // Existing specs assume AI tools are already opted in when APIs exist.
+      if (opts.aiFeatures !== "prompt") {
+        try {
+          localStorage.setItem("md-editor:ai-features", "1");
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    {
+      aiFeatures: options.aiFeatures === "prompt" ? "prompt" : "on",
+    },
+  );
 }
 
 /**
@@ -466,10 +479,10 @@ export async function stubSpeechSynthesis(page, options = {}) {
  * Open a fresh app with empty storage (no GUIDE seed).
  * @param {import('playwright/test').Page} page
  * @param {string} [path]
- * @param {{ cloudOnly?: boolean }} [speechOptions]
+ * @param {{ cloudOnly?: boolean, aiFeatures?: "on" | "prompt" }} [options]
  */
-export async function openFreshApp(page, path = "/", speechOptions = {}) {
-  await preparePage(page, speechOptions);
+export async function openFreshApp(page, path = "/", options = {}) {
+  await preparePage(page, options);
   await page.goto(path);
   await waitForAppReady(page);
   await clearAppStorage(page);

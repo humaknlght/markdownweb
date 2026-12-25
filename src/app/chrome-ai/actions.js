@@ -17,6 +17,7 @@ export function installAiActions(s, api) {
     createPromptSession,
     destroyAiSession,
     formatAiError,
+    modelDownloadStatus,
     PROMPT_TEXT_OPTIONS,
     promptSystemFor,
     runProofreadDocument,
@@ -129,7 +130,7 @@ export function installAiActions(s, api) {
         outputLanguage: "en",
       };
       const session = await ensureSession("Writer", options, (loaded) => {
-        s.setStatus(status, `Downloading model… ${Math.round(loaded * 100)}%`);
+        s.setStatus(status, modelDownloadStatus(loaded));
       });
       s.setStatus(status, "Writing…");
       const context = contextEl?.value?.trim() || undefined;
@@ -235,7 +236,7 @@ export function installAiActions(s, api) {
         outputLanguage: "en",
       };
       const session = await ensureSession("Rewriter", options, (loaded) => {
-        s.setStatus(status, `Downloading model… ${Math.round(loaded * 100)}%`);
+        s.setStatus(status, modelDownloadStatus(loaded));
       });
       await assertInputFitsQuota(session, source);
       s.setStatus(status, "Rewriting…");
@@ -335,7 +336,7 @@ export function installAiActions(s, api) {
     try {
       const options = { expectedInputLanguages: ["en"] };
       const session = await ensureSession("Proofreader", options, (loaded) => {
-        s.setStatus(status, `Downloading model… ${Math.round(loaded * 100)}%`);
+        s.setStatus(status, modelDownloadStatus(loaded));
       });
       s.setStatus(status, "Proofreading…");
       const result = await runProofreadDocument(session, source, {

@@ -135,6 +135,21 @@ export function availabilityLabel(status) {
   }
 }
 
+/**
+ * Status copy for Chrome `downloadprogress`. `loaded` is 0–1; 1 means the
+ * bytes are in and the browser is still unpacking and loading the model.
+ * @param {unknown} loaded
+ * @returns {string}
+ */
+export function modelDownloadStatus(loaded) {
+  const value = Number(loaded);
+  if (Number.isFinite(value) && value >= 1) return "Loading model…";
+  const pct = Number.isFinite(value)
+    ? Math.round(Math.max(0, Math.min(1, value)) * 100)
+    : 0;
+  return `Downloading model… ${pct}%`;
+}
+
 /** User-facing hint when the model rejects oversized input. */
 export const INPUT_TOO_LARGE_MESSAGE =
   "Text is too long for the on-device model. Select a smaller section (a few paragraphs) and try again.";

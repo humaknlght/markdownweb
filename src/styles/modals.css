@@ -73,6 +73,23 @@
   overflow: auto;
 }
 
+.ai-opt-in-list {
+  margin: 0 0 1.15rem;
+  padding: 0 0 0 1.15rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--chrome-muted, var(--chrome-text));
+}
+
+.ai-opt-in-list li + li {
+  margin-top: 0.4rem;
+}
+
+.ai-opt-in-list strong {
+  color: var(--chrome-text);
+  font-weight: 650;
+}
+
 .skill-install-modal {
   width: min(36rem, calc(100% - 2.5rem));
 }

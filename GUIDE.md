@@ -12,6 +12,7 @@ This guide covers how to use the app and every Markdown feature it supports.
 2. Type Markdown in the editor, or load a file (see [Opening files](#opening-files)).
 3. Watch the preview update as you type.
 4. Use the toolbar for themes, export, share links, present mode, and more. Open **Help** (?) to load this guide here, or right-click / middle-click to open a reader preview in a new tab.
+5. On supported Chrome, the first launch asks whether to enable on-device **AI features**: **Write**, **Rewrite**, **Proofread**, and **AI Explain**. Your text stays in this browser. If you choose **Not now**, **Enable AI features** in the toolbar menu turns them on later.
 
 ### Opening files
 
@@ -82,6 +83,7 @@ Privacy details (local drafts, optional Google Drive / Gist, and what is not col
 
 - The Markdown **editor** is syntax-highlighted (see [Editor highlighting](#editor-highlighting)) and shows **line numbers** in a gutter on the left.
 - History, disk, and writing-tool **comparisons** show line numbers on both documents and keep matching lines side by side.
+- On supported Chrome, after AI features are enabled, **AI Explain** floats over the top-right of the right comparison pane and uses on-device AI to write a TLDR and a short summary of how the two documents differ.
 - Drag the **splitter** between panes (or focus it and use arrow keys) to resize. `Home` / `End` snap to the extremes.
 - Collapse the editor or preview with the pane buttons for more space.
 - Optional **sync scroll** keeps editor and preview scroll positions aligned.
