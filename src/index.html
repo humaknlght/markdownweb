@@ -661,6 +661,28 @@
           </svg>
           <span class="btn-text">Install AI skill</span>
         </button>
+        <button
+          type="button"
+          class="btn svg-btn"
+          id="enable-ai-features-btn"
+          title="Enable AI features"
+          aria-label="Enable AI features"
+          aria-haspopup="dialog"
+          aria-controls="ai-opt-in-dialog"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 3v3" />
+            <path d="M12 18v3" />
+            <path d="M3 12h3" />
+            <path d="M18 12h3" />
+            <path d="m5.6 5.6 2.1 2.1" />
+            <path d="m16.3 16.3 2.1 2.1" />
+            <path d="m16.3 7.7 2.1-2.1" />
+            <path d="m5.6 18.4 2.1-2.1" />
+          </svg>
+          <span class="btn-text">Enable AI features</span>
+        </button>
         <a
           class="btn svg-btn"
           id="report-bug-btn"
@@ -1062,6 +1084,26 @@
               Close
             </button>
           </div>
+          <button
+            type="button"
+            class="btn compare-explain-btn"
+            id="compare-explain-btn"
+            title="Explain differences with AI"
+            aria-label="Explain differences with AI"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M12 3v3" />
+              <path d="M12 18v3" />
+              <path d="M3 12h3" />
+              <path d="M18 12h3" />
+              <path d="m5.6 5.6 2.1 2.1" />
+              <path d="m16.3 16.3 2.1 2.1" />
+              <path d="m16.3 7.7 2.1-2.1" />
+              <path d="m5.6 18.4 2.1-2.1" />
+            </svg>
+            AI Explain
+          </button>
           <div class="editor-gutter" id="ai-proof-gutter" aria-hidden="true">
             <div class="editor-gutter-inner" id="ai-proof-gutter-inner"></div>
           </div>
@@ -1331,6 +1373,35 @@
 
   <dialog
     class="external-modal ai-modal"
+    id="ai-opt-in-dialog"
+    aria-labelledby="ai-opt-in-title"
+    aria-describedby="ai-opt-in-desc"
+  >
+    <h2 class="external-modal-title" id="ai-opt-in-title">Enable AI features?</h2>
+    <p class="external-modal-desc" id="ai-opt-in-desc">
+      Chrome’s on-device AI can help with the document you are editing. Your text stays in this browser.
+    </p>
+    <ul class="ai-opt-in-list">
+      <li><strong>Write</strong> — generate Markdown from a prompt.</li>
+      <li><strong>Rewrite</strong> — rewrite the selection, or the whole document if nothing is selected.</li>
+      <li><strong>Proofread</strong> — check spelling and grammar, with a side-by-side review of the edits.</li>
+      <li><strong>AI Explain</strong> — while comparing two documents, write a TLDR and a short summary of the differences.</li>
+    </ul>
+    <p class="external-modal-desc">
+      The first use may download Chrome’s on-device model. If you skip this, you can turn AI features on later from the toolbar menu.
+    </p>
+    <form method="dialog" class="external-modal-actions">
+      <button type="submit" class="btn external-modal-reject" value="decline">
+        Not now
+      </button>
+      <button type="submit" class="btn external-modal-accept" value="enable">
+        Enable AI features
+      </button>
+    </form>
+  </dialog>
+
+  <dialog
+    class="external-modal ai-modal"
     id="ai-write-dialog"
     aria-labelledby="ai-write-title"
   >
@@ -1441,6 +1512,27 @@
       <button type="button" class="btn" id="ai-proofread-stop" hidden>Stop</button>
       <button type="button" class="btn external-modal-accept" id="ai-proofread-run">Proofread</button>
       <button type="button" class="btn external-modal-accept" id="ai-proofread-apply" hidden disabled>Apply</button>
+    </div>
+  </dialog>
+
+  <dialog
+    class="external-modal ai-modal"
+    id="compare-explain-dialog"
+    aria-labelledby="compare-explain-title"
+  >
+    <h2 class="external-modal-title" id="compare-explain-title">Explain differences with AI</h2>
+    <p class="external-modal-desc" id="compare-explain-desc">
+      Chrome’s on-device AI writes a TLDR and a short summary of how the two compared documents differ. The documents stay in this browser.
+    </p>
+    <p class="ai-status" id="compare-explain-status" role="status">
+      <span class="ai-spinner" hidden aria-hidden="true"></span>
+      <span class="ai-status-text"></span>
+    </p>
+    <div class="ai-preview compare-explain-body" id="compare-explain-body" hidden aria-live="polite"></div>
+    <div class="external-modal-actions ai-modal-actions">
+      <button type="button" class="btn" id="compare-explain-close">Close</button>
+      <button type="button" class="btn" id="compare-explain-stop" hidden>Stop</button>
+      <button type="button" class="btn external-modal-accept" id="compare-explain-run" hidden>Explain with AI</button>
     </div>
   </dialog>
 

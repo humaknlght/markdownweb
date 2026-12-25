@@ -76,6 +76,29 @@
   box-shadow: var(--chrome-shadow, 0 4px 16px rgba(0, 0, 0, 0.18));
 }
 
+.compare-explain-btn {
+  position: absolute;
+  top: calc(var(--ai-diff-titlebar-height, 2.75rem) + 0.45rem);
+  right: 0.55rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+  box-shadow: var(--chrome-shadow, 0 4px 16px rgba(0, 0, 0, 0.18));
+}
+
+.compare-explain-btn svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: 0 0 auto;
+}
+
+.compare-explain-body {
+  max-height: 18rem;
+}
+
 /* Leave room for the compare / writing-tools titlebar. */
 body[data-diff-titlebar="1"] #ai-proof-editor,
 body[data-diff-titlebar="1"] #ai-proof-highlight,

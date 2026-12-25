@@ -21,6 +21,7 @@ A fast, client-side Markdown editor. Paste upload, or open Markdown and see rend
 - Print / Save as PDF styles that hide chrome and keep the article clean
 - Read aloud with high-quality voice picking, optional Phonon 31M offline neural TTS, and word highlighting (in supported browsers)
 - **Writing tools** (Chrome on-device AI, when available): Write, Rewrite, and Proofread via Writer/Rewriter/Proofreader or the Prompt API
+- **AI Explain** (Chrome Prompt API, when available): while comparing, a floating button on the right pane opens an on-device AI TLDR and short written summary of the two documents
 - Theme dropdown: GitHub Light, GitHub Dark, Sepia, Terminal, Salesforce Cosmos, Fancy
 - Syntax highlighting in the Markdown editor and for fenced code blocks in the preview
 - Emoji shortcodes (`:wink:`) and emoticons (`:-)`, `;)`)
@@ -149,7 +150,9 @@ Use the share control to copy a link. After Accept, **Present**, **Print**, and 
 
 ## Chrome Writing tools
 
-On supported Chrome builds, the toolbar **Writing tools** menu offers on-device Write, Rewrite, and Proofread (Gemini Nano). Dedicated Writer / Rewriter / Proofreader APIs are used when present; otherwise the [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) (`LanguageModel`, Chrome 148+) powers the same flows. The menu stays hidden when none of these APIs are available.
+On supported Chrome builds, the first launch asks whether to enable on-device AI features and explains Write, Rewrite, Proofread, and AI Explain. After you enable them, the toolbar **Writing tools** menu offers on-device Write, Rewrite, and Proofread (Gemini Nano). Dedicated Writer / Rewriter / Proofreader APIs are used when present; otherwise the [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) (`LanguageModel`, Chrome 148+) powers the same flows. The menu stays hidden when none of these APIs are available, or until AI features are enabled. If you skip the first-launch prompt, **Enable AI features** in the toolbar menu opens it again.
+
+While a history, disk, or writing-tool comparison is open, **AI Explain** floats over the top-right of the right pane when the Prompt API is available and AI features are enabled. It opens a dialog that says the summary is written by Chrome’s on-device AI. The button stays hidden when `LanguageModel` is missing.
 
 ### Local (`127.0.0.1`)
 

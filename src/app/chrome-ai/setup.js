@@ -1,3 +1,9 @@
+import {
+  aiFeaturesEnabled,
+  readAiFeaturesPreference,
+  writeAiFeaturesPreference,
+} from "../../lib/ai-features.js";
+import { STORAGE_KEYS } from "../constants.js";
 import { hooks } from "../hooks.js";
 import {
   anyWritingAiGlobalPresent,
@@ -11,18 +17,88 @@ import {
   aiWriteDialog,
   aiWriteMenuBtn,
   editor,
+  state,
   writingToolsBtn,
   writingToolsDropdown,
   writingToolsMenu,
 } from "../state.js";
 import { installAiActions } from "./actions.js";
+import {
+  installCompareExplain,
+  isCompareExplainDialogOpen,
+} from "./compare-explain.js";
 import { installAiDialogs } from "./dialogs.js";
 
-export async function setupChromeAi() {
-  if (!writingToolsDropdown || !writingToolsBtn || !writingToolsMenu) return;
+const aiOptInDialog = document.getElementById("ai-opt-in-dialog");
+const enableAiFeaturesBtn = document.getElementById("enable-ai-features-btn");
+
+let chromeAiInstalled = false;
+let optInBound = false;
+/** @type {(() => boolean) | null} */
+let writingDialogsOpen = null;
+
+function isAiOptInDialogOpen() {
+  return Boolean(aiOptInDialog?.open);
+}
+
+function preference() {
+  return readAiFeaturesPreference(localStorage, STORAGE_KEYS.aiFeatures);
+}
+
+function persistPreference(enabled) {
+  writeAiFeaturesPreference(enabled, localStorage, STORAGE_KEYS.aiFeatures);
+}
+
+function syncEnableAiFeaturesBtn() {
+  if (!enableAiFeaturesBtn) return;
+  const show =
+    anyWritingAiGlobalPresent() &&
+    preference() === "off" &&
+    !state.guideSession;
+  enableAiFeaturesBtn.hidden = !show;
+}
+
+function showAiOptInDialog() {
+  if (!aiOptInDialog || aiOptInDialog.open) return;
+  if (state.guideSession) return;
+  const openDialog = document.querySelector("dialog[open]");
+  if (openDialog) {
+    openDialog.addEventListener("close", showAiOptInDialog, { once: true });
+    return;
+  }
+  aiOptInDialog.returnValue = "";
+  aiOptInDialog.showModal();
+}
+
+function bindAiOptInUi() {
+  if (optInBound) return;
+  optInBound = true;
+  enableAiFeaturesBtn?.addEventListener("click", () => {
+    hooks.closeOverflowMenu?.();
+    showAiOptInDialog();
+  });
+  aiOptInDialog?.addEventListener("close", () => {
+    const enabled = aiOptInDialog.returnValue === "enable";
+    persistPreference(enabled);
+    syncEnableAiFeaturesBtn();
+    if (enabled) void installChromeAiFeatures();
+  });
+}
+
+async function installChromeAiFeatures() {
+  if (chromeAiInstalled) return;
   if (!anyWritingAiGlobalPresent()) return;
+  if (!aiFeaturesEnabled(localStorage, STORAGE_KEYS.aiFeatures)) return;
 
   const api = await loadChromeAiModule();
+  installCompareExplain(api);
+
+  if (!writingToolsDropdown || !writingToolsBtn || !writingToolsMenu) {
+    chromeAiInstalled = true;
+    writingDialogsOpen = isCompareExplainDialogOpen;
+    return;
+  }
+
   const { isAiSupported, isPromptApiSupported } = api;
 
   writingToolsDropdown.hidden = false;
@@ -171,7 +247,26 @@ export async function setupChromeAi() {
     s.closeAiDialog(aiProofreadDialog);
   });
 
-  setupChromeAi.isDialogOpen = s.isAiDialogOpen;
+  chromeAiInstalled = true;
+  writingDialogsOpen = () =>
+    Boolean(s.isAiDialogOpen?.() || isCompareExplainDialogOpen());
+}
+
+export async function setupChromeAi() {
+  setupChromeAi.isDialogOpen = () =>
+    Boolean(isAiOptInDialogOpen() || writingDialogsOpen?.());
+
+  if (!anyWritingAiGlobalPresent()) return;
+
+  bindAiOptInUi();
+  syncEnableAiFeaturesBtn();
+
+  const choice = preference();
+  if (choice === "on") {
+    await installChromeAiFeatures();
+    return;
+  }
+  if (choice === "unset") showAiOptInDialog();
 }
 
 setupChromeAi.isDialogOpen = () => false;

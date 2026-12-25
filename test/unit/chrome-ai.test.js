@@ -20,6 +20,7 @@ import {
   isLightProofreadEdit,
   mapWithConcurrency,
   markdownFenceStructureIntact,
+  modelDownloadStatus,
   originalDeleteRanges,
   preserveEdgeWhitespace,
   promptSystemFor,
@@ -232,6 +233,13 @@ describe("chrome-ai helpers", () => {
     assert.match(availabilityLabel("downloadable"), /download/i);
     assert.match(availabilityLabel("downloading"), /Downloading/);
     assert.match(availabilityLabel("unavailable"), /Not available/);
+  });
+
+  it("modelDownloadStatus says loading once download progress hits 100%", () => {
+    assert.equal(modelDownloadStatus(0), "Downloading model… 0%");
+    assert.equal(modelDownloadStatus(0.84), "Downloading model… 84%");
+    assert.equal(modelDownloadStatus(1), "Loading model…");
+    assert.equal(modelDownloadStatus(1.2), "Loading model…");
   });
 
   it("formatAiError maps quota / too-large failures", () => {

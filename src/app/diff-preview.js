@@ -147,6 +147,7 @@ export function showDiffPreviewPane(original, corrected, opts = {}) {
     aiProofEditor.scrollTop = 0;
     hooks.syncProofEditorHighlightScroll();
   }
+  hooks.syncCompareExplainUi?.();
 }
 
 /**
@@ -185,6 +186,7 @@ export function clearDiffPreviewPane({ restoreMarkdown = true } = {}) {
   hooks.syncViewModeDiffAvailability?.();
   if (restoreMarkdown) hooks.renderMarkdown(hooks.getMarkdownSource());
   refreshEditorGutters();
+  hooks.syncCompareExplainUi?.();
 }
 
 export function isDiffPreviewActive() {

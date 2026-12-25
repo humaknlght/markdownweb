@@ -23,6 +23,8 @@ export const STORAGE_KEYS = {
   savedSnapshot: "md-editor:savedSnapshot",
   /** After first visit, early boot hides `.site-intro` before paint. */
   siteIntroSeen: "md-editor:site-intro-seen",
+  /** `"1"` enabled, `"0"` declined; missing means the first-launch prompt is due. */
+  aiFeatures: "md-editor:ai-features",
 };
 
 export const HISTORY_LIMIT = 20;
