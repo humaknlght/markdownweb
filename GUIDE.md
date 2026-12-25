@@ -155,13 +155,13 @@ From **Export**, choose:
 
 The share button copies a link with your Markdown compressed into the URL (`#mdz=…` with theme and `view=edit`). Recipients land in the editor so they can read the source and decide **Accept** or **Reject** before anything is previewed. Long documents may produce links that are too large for some browsers; a toast warns when that happens.
 
-### Read aloud and voice picker
+### Read aloud, voice, and speed
 
 Use the **Read aloud** control to hear the preview. In supported browsers, words are highlighted as they are spoken.
 
 - **Play / Stop** — start or stop reading.
 - **Pause / Resume** — pause mid-document and continue.
-- **Voice picker** (chevron next to the speak control) — choose among high-quality English voices. Your choice is remembered.
+- **Voice and playback speed** (chevron next to the speak control) — choose among high-quality English voices, and set how fast they read. Both choices are remembered.
 - **Playback speed** (top of the same menu) — pick 1.0, 1.1, 1.2, 1.5, 2, 3 or 5, or type a value from 0.5 to 5. Pitch stays natural with Phonon. System voices may top out below the number chosen, and Google’s cloud voices are capped at 2.
 - **Phonon 31M** — optional on-device neural voice (English). The runtime is served with the app; the first use downloads about 65&nbsp;MB of model weights from Hugging Face and caches them. Later reads work offline and never send text to a server. Browser / OS voices remain available too.
 

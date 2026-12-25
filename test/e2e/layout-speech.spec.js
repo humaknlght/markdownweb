@@ -197,9 +197,17 @@ test.describe("layout / speech / print", () => {
 
   test("voice menu lists Phonon 31M offline option", async ({ page }) => {
     await openFreshApp(page);
+    await expect(page.locator("#voice-menu-btn")).toHaveAttribute(
+      "aria-label",
+      "Voice and playback speed",
+    );
     await page.locator("#voice-menu-btn").click();
     const voiceMenu = page.locator("#voice-menu");
     await expect(voiceMenu).toBeVisible();
+    await expect(voiceMenu).toHaveAttribute(
+      "aria-label",
+      "Voice and playback speed",
+    );
     await expect(
       voiceMenu.getByRole("option", { name: /Phonon 31M/i }),
     ).toBeVisible();
