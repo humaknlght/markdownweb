@@ -746,3 +746,28 @@ export function listVoices(voices) {
     });
   });
 }
+
+export const SPEECH_RATE_MIN = 0.5;
+export const SPEECH_RATE_MAX = 5;
+
+/**
+ * Playback speed from typed or stored text such as "1.5" or "2x", kept within
+ * range. Returns null when there is no usable number.
+ * @param {unknown} value
+ * @returns {number | null}
+ */
+export function parseSpeechRate(value) {
+  const rate = Number(
+    String(value ?? "")
+      .trim()
+      .replace(/\s*[x×]$/i, ""),
+  );
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  const clamped = Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, rate));
+  return Math.round(clamped * 100) / 100;
+}
+
+/** @param {number} rate */
+export function formatSpeechRate(rate) {
+  return rate === 1 ? "1.0" : String(rate);
+}

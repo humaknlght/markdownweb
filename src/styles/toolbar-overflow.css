@@ -113,6 +113,30 @@
   outline: none;
 }
 
+.dropdown-menu .speech-rate {
+  position: sticky;
+  top: -0.25rem;
+  background: var(--chrome-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+  padding: 0.35rem 0.55rem 0.5rem;
+  border-bottom: 1px solid var(--chrome-border);
+  font-size: 0.8125rem;
+}
+
+.speech-rate input {
+  width: 5.5rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: 4px;
+  background: var(--chrome-surface);
+  color: inherit;
+  font: inherit;
+}
+
 .dropdown-menu .item-title {
   font-weight: 500;
   overflow: hidden;

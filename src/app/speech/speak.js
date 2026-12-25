@@ -1,11 +1,13 @@
 import {
   originalSpeechOffset,
+  parseSpeechRate,
   speakableSpeechText,
   speechPauseLikelihood,
   speechSentenceStart,
   speechWordRanges,
   speechWordWeight,
 } from "../../lib/speech-text.js";
+import { STORAGE_KEYS } from "../constants.js";
 import { hooks } from "../hooks.js";
 import { cloudSpeechModal, panes, previewPane, state } from "../state.js";
 import { wordEndOffset } from "../vendor-deps.js";
@@ -56,6 +58,9 @@ function noteBrowserSpeechWord(chunk, localStart, localEnd) {
     setSpeechWaveVoice(false);
   }, holdMs);
 }
+
+/** Chrome's Google voices stay silent, with no error, above this speed. */
+const CLOUD_VOICE_RATE_MAX = 2;
 
 export function speakPreviousTrack() {
   if (!state.speechActive || !state.speechTracks.length) return;
@@ -237,8 +242,24 @@ export function speakTrackAt(index) {
 }
 
 /**
- * Continue with the newly selected voice from the current sentence, staying
- * paused if the old voice was.
+ * Set the playback speed. Mid-read, the current sentence starts over at it.
+ * @param {string} value
+ */
+export function setSpeechRate(value) {
+  const rate = parseSpeechRate(value);
+  if (rate === null || rate === state.speechRate) return;
+  state.speechRate = rate;
+  try {
+    localStorage.setItem(STORAGE_KEYS.speechRate, String(rate));
+  } catch {
+    /* storage may be unavailable */
+  }
+  restartSpeechWithVoice();
+}
+
+/**
+ * Continue with the newly selected voice or speed from the current sentence,
+ * staying paused if reading was.
  */
 export function restartSpeechWithVoice() {
   if (!state.speechActive) return;
@@ -327,7 +348,10 @@ export function speakNextChunk(generation = state.speechGeneration) {
   );
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang || document.documentElement.lang || "en-US";
-  utterance.rate = 1;
+  utterance.rate =
+    voice?.localService === false
+      ? Math.min(state.speechRate, CLOUD_VOICE_RATE_MAX)
+      : state.speechRate;
   utterance.pitch = 1;
   utterance.volume = 1;
 
@@ -537,6 +561,7 @@ hooks.syncPreviewToSpeechTrack = syncPreviewToSpeechTrack;
 hooks.speakTrackAt = speakTrackAt;
 hooks.speakNextChunk = speakNextChunk;
 hooks.restartSpeechWithVoice = restartSpeechWithVoice;
+hooks.setSpeechRate = setSpeechRate;
 hooks.isDefaultedToCloudVoice = isDefaultedToCloudVoice;
 hooks.confirmCloudSpeechIfNeeded = confirmCloudSpeechIfNeeded;
 hooks.requestStartSpeaking = requestStartSpeaking;

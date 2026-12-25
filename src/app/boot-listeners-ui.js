@@ -230,7 +230,7 @@ export function setupBootUiListeners() {
   // toggles (share/export/history/voice) call stopPropagation so they stay open.
   toolbarActions?.addEventListener("click", (e) => {
     if (!toolbarMenu.classList.contains("is-open")) return;
-    if (e.target.closest("select, .select-label")) return;
+    if (e.target.closest("select, .select-label, .speech-rate")) return;
     hooks.closeOverflowMenu();
   });
 
