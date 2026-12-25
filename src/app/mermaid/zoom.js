@@ -8,6 +8,7 @@ import {
 } from "../constants.js";
 import { hooks } from "../hooks.js";
 import {
+  mermaidSources,
   mermaidZoomCloseBtn,
   mermaidZoomDialog,
   mermaidZoomInBtn,
@@ -22,12 +23,27 @@ import {
   adoptZoomStageCss,
   clampMermaidZoom,
   mermaidZoomDialogHeightPx,
+  mermaidZoomStageFitWidth,
   mermaidZoomViewBox,
   zoomStageCssText,
   zoomStageVariableDeclarations,
 } from "./zoom-utils.js";
 
-export { clampMermaidZoom, mermaidZoomDialogHeightPx, mermaidZoomViewBox };
+export {
+  clampMermaidZoom,
+  mermaidZoomDialogHeightPx,
+  mermaidZoomStageFitWidth,
+  mermaidZoomViewBox,
+};
+
+/** Mermaid source for the open diagram, used to re-layout at the stage width. */
+let zoomSource = "";
+/** Bumps on close / new open so a stale sandbox render cannot remount. */
+let zoomRelayoutGen = 0;
+/** Last stage width used for a successful zoom re-layout. */
+let zoomRenderedW = 0;
+/** @type {ReturnType<typeof setTimeout> | 0} */
+let zoomResizeTimer = 0;
 
 /** @returns {Document | null} */
 function zoomStageDocument() {
@@ -133,6 +149,29 @@ export function syncMermaidZoomDialogHeight() {
 }
 
 /**
+ * Stage content width used as 100% zoom. Independent of the preview pane.
+ * @returns {number}
+ */
+export function measureMermaidZoomFitWidth() {
+  const stageW = mermaidZoomStage?.clientWidth || 0;
+  const doc = zoomStageDocument();
+  let padX = 0;
+  if (doc?.body && doc.defaultView) {
+    const cs = doc.defaultView.getComputedStyle(doc.body);
+    padX =
+      (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  }
+  return mermaidZoomStageFitWidth(stageW, padX);
+}
+
+/** Point 100% zoom at the current stage width. */
+export function syncMermaidZoomBaseToStage() {
+  const fitW = measureMermaidZoomFitWidth();
+  if (fitW > 0) state.mermaidZoomBaseW = fitW;
+  return state.mermaidZoomBaseW;
+}
+
+/**
  * Scale by SVG viewport width (keep viewBox; height:auto). Avoid CSS
  * transform: scale — browsers often rasterize that layer and the diagram
  * looks blurry when zoomed. Use constructable decls: `element.style` is
@@ -159,18 +198,93 @@ export function applyMermaidZoom() {
   syncMermaidZoomDialogHeight();
 }
 
-/** Fit the zoomed SVG to the dialog stage width. */
+/** Reset to 100%: the diagram fills the zoom stage / window width. */
 export function fitMermaidZoom() {
-  if (!(state.mermaidZoomBaseW > 0) || !mermaidZoomStage) return;
-  const stageW = mermaidZoomStage.clientWidth;
-  if (!(stageW > 0)) {
-    state.mermaidZoomFactor = 1;
-  } else {
-    state.mermaidZoomFactor = clampMermaidZoom(
-      (stageW * 0.92) / state.mermaidZoomBaseW,
-    );
-  }
+  if (!mermaidZoomStage) return;
+  syncMermaidZoomBaseToStage();
+  if (!(state.mermaidZoomBaseW > 0)) return;
+  state.mermaidZoomFactor = 1;
   applyMermaidZoom();
+}
+
+/**
+ * Install a sanitized SVG into the zoom stage and keep its viewBox.
+ * @param {Document} stageDoc
+ * @param {SVGSVGElement} svg
+ * @param {number} fallbackW
+ * @param {number} fallbackH
+ */
+function mountZoomSvg(stageDoc, svg, fallbackW, fallbackH) {
+  svg.setAttribute("viewBox", mermaidZoomViewBox(svg, fallbackW, fallbackH));
+  const displayW =
+    state.mermaidZoomBaseW > 0 ? state.mermaidZoomBaseW : fallbackW;
+  patchElementDecls(svg, {
+    "max-width": "none !important",
+    width: `${displayW}px !important`,
+    height: "auto !important",
+  });
+  svg.setAttribute("width", String(Math.round(displayW)));
+  svg.removeAttribute("height");
+  const scaler = stageDoc.createElement("div");
+  scaler.className = "mermaid-zoom-scaler";
+  scaler.appendChild(svg);
+  // Replace only the diagram host so a later re-layout cannot wipe other
+  // stage content (dialog-height measurement uses that).
+  const prev = stageDoc.body.querySelector(":scope > .mermaid-zoom-scaler");
+  if (prev) prev.replaceWith(scaler);
+  else stageDoc.body.replaceChildren(scaler);
+}
+
+/**
+ * Re-render the open diagram at the zoom stage width so gantt (etc.) layout
+ * matches the full-width view instead of the preview pane.
+ */
+export async function relayoutMermaidZoomDiagram() {
+  if (!mermaidZoomDialog?.open || !zoomSource) return;
+  const width = Math.round(syncMermaidZoomBaseToStage());
+  if (!(width > 0)) return;
+  if (zoomRenderedW > 0 && Math.abs(width - zoomRenderedW) < 8) return;
+  const gen = ++zoomRelayoutGen;
+  try {
+    const rendered = await hooks.renderMermaidInSandbox(
+      [{ source: zoomSource, width }],
+      { sketch: Boolean(hooks.mermaidNeedsSketch?.()) },
+    );
+    if (gen !== zoomRelayoutGen || !mermaidZoomDialog?.open) return;
+    const stageDoc = zoomStageDocument();
+    if (!stageDoc?.body) return;
+    const result = rendered?.[0];
+    const svg = hooks.adoptSandboxMermaidSvg?.(result, stageDoc);
+    if (!svg) return;
+    mountZoomSvg(stageDoc, svg, width, 0);
+    const live = zoomStageSvg();
+    if (!live) return;
+    if (result?.sourceSize) {
+      hooks.finishSketchedMermaidSvg?.(live, result.sourceSize);
+    }
+    hooks.fitMermaidDiagramTitle?.(live);
+    hooks.adoptMermaidSvgStyles?.(live);
+    hooks.linkMermaidSvgClicks?.(live, zoomSource);
+    zoomRenderedW = width;
+    applyMermaidZoom();
+  } catch {
+    /* keep the cloned preview SVG */
+  }
+}
+
+function scheduleMermaidZoomRelayout() {
+  window.clearTimeout(zoomResizeTimer);
+  zoomResizeTimer = window.setTimeout(() => {
+    zoomResizeTimer = 0;
+    void relayoutMermaidZoomDiagram();
+  }, 220);
+}
+
+function onMermaidZoomViewportResize() {
+  if (!mermaidZoomDialog?.open) return;
+  syncMermaidZoomBaseToStage();
+  applyMermaidZoom();
+  scheduleMermaidZoomRelayout();
 }
 
 /**
@@ -184,9 +298,13 @@ export function openMermaidZoom(host) {
   if (!srcSvg) return;
 
   const pre = srcSvg.getBoundingClientRect();
-  state.mermaidZoomBaseW = pre.width > 0 ? pre.width : 400;
+  const fallbackW = pre.width > 0 ? pre.width : 400;
+  state.mermaidZoomBaseW = fallbackW;
   state.mermaidZoomBaseH = Math.max(pre.height, 0);
   state.mermaidZoomFactor = 1;
+  zoomSource = mermaidSources.get(host) ?? "";
+  zoomRenderedW = 0;
+  zoomRelayoutGen += 1;
 
   const stageDoc = prepareZoomStageDocument();
   if (!stageDoc?.body) return;
@@ -200,28 +318,15 @@ export function openMermaidZoom(host) {
 
   // Keep (or synthesize) viewBox; zoom changes display width/height so the
   // browser re-rasters vectors + foreignObject labels crisply together.
-  clone.setAttribute(
-    "viewBox",
-    mermaidZoomViewBox(srcSvg, state.mermaidZoomBaseW, state.mermaidZoomBaseH),
-  );
-  patchElementDecls(clone, {
-    "max-width": "none !important",
-    width: `${state.mermaidZoomBaseW}px !important`,
-    height: "auto !important",
-  });
-  clone.setAttribute("width", String(Math.round(state.mermaidZoomBaseW)));
-  clone.removeAttribute("height");
-
-  const scaler = stageDoc.createElement("div");
-  scaler.className = "mermaid-zoom-scaler";
-  scaler.appendChild(clone);
-  stageDoc.body.replaceChildren(scaler);
+  mountZoomSvg(stageDoc, clone, fallbackW, state.mermaidZoomBaseH);
 
   // Label margins: ZOOM_STAGE_LAYOUT_CSS sets these via the adopted sheet
   // (`element.style` is a CSP no-op on this frame).
 
-  applyMermaidZoom();
   mermaidZoomDialog.showModal();
+  // showModal is required before the stage has a width. 100% is that width,
+  // not the preview pane size.
+  fitMermaidZoom();
   // showModal is required before sync (it no-ops while closed). Shrink off the
   // CSS 95vh fallback ASAP; rAF below re-measures after layout/fit.
   syncMermaidZoomDialogHeight();
@@ -258,7 +363,8 @@ export function openMermaidZoom(host) {
     }
   });
 
-  // After layout, fit to stage width (viewBox keeps aspect via height:auto).
+  // After layout, lock 100% to the stage width and re-render at that width
+  // so fluid diagrams are not a stretched preview-pane layout.
   requestAnimationFrame(() => {
     if (!mermaidZoomDialog?.open) return;
     const laidOut = zoomStageSvg()?.getBoundingClientRect().height;
@@ -266,6 +372,7 @@ export function openMermaidZoom(host) {
     fitMermaidZoom();
     syncMermaidZoomDialogHeight();
     mermaidZoomStage.focus({ preventScroll: true });
+    void relayoutMermaidZoomDiagram();
   });
 }
 
@@ -275,6 +382,11 @@ export function closeMermaidZoom() {
 }
 
 export function onMermaidZoomDialogClose() {
+  zoomRelayoutGen += 1;
+  zoomSource = "";
+  zoomRenderedW = 0;
+  window.clearTimeout(zoomResizeTimer);
+  zoomResizeTimer = 0;
   const doc = zoomStageDocument();
   doc?.body?.replaceChildren();
   state.mermaidZoomBaseW = 0;
@@ -309,6 +421,7 @@ export function setupMermaidZoom() {
   mermaidZoomResetBtn?.addEventListener("click", () => fitMermaidZoom());
   mermaidZoomCloseBtn?.addEventListener("click", () => closeMermaidZoom());
   mermaidZoomDialog?.addEventListener("close", onMermaidZoomDialogClose);
+  window.addEventListener("resize", onMermaidZoomViewportResize);
   mermaidZoomDialog?.addEventListener("click", (e) => {
     // Click on the dialog frame (not toolbar/stage) closes — same as backdrop intent
     // when the dialog is sized under the viewport.

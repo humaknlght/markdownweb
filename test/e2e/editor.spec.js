@@ -1698,6 +1698,97 @@ test.describe("editor + render", () => {
     await expect(zoomDialog).toBeHidden();
   });
 
+  test("mermaid zoom 100% fills the window regardless of preview width", async ({
+    page,
+  }) => {
+    await openFreshApp(page);
+    await page.setViewportSize({ width: 1400, height: 900 });
+
+    const gantt = [
+      "```mermaid",
+      "gantt",
+      "  dateFormat YYYY-MM-DD",
+      "  title Zoom width",
+      "  section A",
+      "  Task :a1, 2014-01-01, 30d",
+      "```",
+    ].join("\n");
+    await fillEditor(page, gantt);
+    const diagram = previewLocator(page, ".mermaid").first();
+    await expect(diagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
+
+    const measureZoom = () =>
+      page.evaluate(() => {
+        const stage = /** @type {HTMLIFrameElement | null} */ (
+          document.getElementById("mermaid-zoom-stage")
+        );
+        const svg = stage?.contentDocument?.querySelector(
+          ".mermaid-zoom-scaler > svg",
+        );
+        const previewSvg = /** @type {HTMLIFrameElement | null} */ (
+          document.getElementById("preview-frame")
+        )?.contentDocument?.querySelector(".mermaid > svg");
+        const viewBoxW = Number(
+          (svg?.getAttribute("viewBox") || "").trim().split(/\s+/)[2] || 0,
+        );
+        return {
+          level:
+            document.getElementById("mermaid-zoom-level")?.textContent ?? "",
+          svgW: svg?.getBoundingClientRect().width ?? 0,
+          stageW: stage?.clientWidth ?? 0,
+          windowW: window.innerWidth,
+          previewW: previewSvg?.getBoundingClientRect().width ?? 0,
+          viewBoxW,
+        };
+      });
+
+    const expectFullWidthZoom = async () => {
+      await expect
+        .poll(async () => {
+          const m = await measureZoom();
+          return (
+            m.level === "100%" &&
+            m.stageW > 100 &&
+            m.svgW > 100 &&
+            Math.abs(m.svgW - m.stageW) < 24 &&
+            m.svgW > m.windowW * 0.9 &&
+            // Wait for the full-width re-layout; the cloned preview SVG can
+            // already be scaled to the stage before its viewBox updates.
+            Math.abs(m.viewBoxW - m.stageW) < 48
+          );
+        })
+        .toBe(true);
+      return measureZoom();
+    };
+
+    await diagram.locator(".mermaid-zoom-btn").click();
+    await expect(page.locator("#mermaid-zoom-dialog")).toBeVisible();
+    const narrow = await expectFullWidthZoom();
+    await page.locator("#mermaid-zoom-close").click();
+    await expect(page.locator("#mermaid-zoom-dialog")).toBeHidden();
+
+    await page.locator("#collapse-editor").click();
+    await expect(page.locator("#panes")).toHaveClass(/editor-collapsed/);
+    await expect(diagram.locator("> svg")).toBeVisible({ timeout: 20_000 });
+    await expect(diagram.locator(".mermaid-zoom-btn")).toBeVisible();
+    await expect
+      .poll(async () =>
+        diagram.evaluate((host) => {
+          if (host.hasAttribute("data-pending")) return 0;
+          return host.clientWidth;
+        }),
+      )
+      .toBeGreaterThan(narrow.previewW + 80);
+
+    await diagram.locator(".mermaid-zoom-btn").click();
+    await expect(page.locator("#mermaid-zoom-dialog")).toBeVisible();
+    const wide = await expectFullWidthZoom();
+
+    expect(Math.abs(wide.svgW - narrow.svgW)).toBeLessThan(24);
+    expect(Math.abs(wide.viewBoxW - narrow.viewBoxW)).toBeLessThan(40);
+    await page.locator("#mermaid-zoom-close").click();
+  });
+
   test("mermaid zoom dialog height is diagram or 95vh", async ({ page }) => {
     await openFreshApp(page);
     // Tall viewport: old CSS capped at 52rem and clipped taller diagrams.
@@ -1922,6 +2013,11 @@ test.describe("editor + render", () => {
     await diagram.locator(".mermaid-zoom-btn").click();
     const zoomDialog = page.locator("#mermaid-zoom-dialog");
     await expect(zoomDialog).toBeVisible();
+    await expect(
+      zoomDialog
+        .frameLocator("#mermaid-zoom-stage")
+        .locator("span", { hasText: "Square shape" }),
+    ).toBeVisible();
 
     const report = await page.evaluate(() => {
       const stage = document.getElementById("mermaid-zoom-stage");

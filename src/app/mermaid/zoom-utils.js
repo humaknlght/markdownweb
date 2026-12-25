@@ -7,7 +7,7 @@ import { MERMAID_ZOOM_MAX, MERMAID_ZOOM_MIN } from "../constants.js";
  */
 export const ZOOM_STAGE_LAYOUT_CSS =
   "html,body{margin:0;min-height:100%;background:var(--mermaid-bg,#fff);color:var(--mermaid-fg,#333);color-scheme:var(--color-scheme,light);font-family:var(--mermaid-font,system-ui,sans-serif)}" +
-  "body{padding:1rem;box-sizing:border-box}" +
+  "body{padding:0.75rem 0;box-sizing:border-box}" +
   ".mermaid-zoom-scaler{margin:0 auto;width:max-content;max-width:none}" +
   ".mermaid-zoom-scaler > svg{display:block;max-width:none;height:auto;background:var(--mermaid-bg,#fff);font-family:var(--mermaid-font,system-ui,sans-serif)}" +
   "foreignObject,foreignObject div,foreignObject span,foreignObject p{font-family:var(--mermaid-font,system-ui,sans-serif)}" +
@@ -80,6 +80,18 @@ export function adoptZoomStageCss(doc, cssText) {
 
 export function clampMermaidZoom(factor) {
   return Math.min(MERMAID_ZOOM_MAX, Math.max(MERMAID_ZOOM_MIN, factor));
+}
+
+/**
+ * Usable diagram width inside the zoom stage. Horizontal body padding is
+ * subtracted so 100% fills the stage without a horizontal scrollbar.
+ * @param {number} stageW
+ * @param {number} [padX]
+ * @returns {number}
+ */
+export function mermaidZoomStageFitWidth(stageW, padX = 0) {
+  const w = Math.max(0, Number(stageW) || 0) - Math.max(0, Number(padX) || 0);
+  return w > 1 ? w : 0;
 }
 
 /**
