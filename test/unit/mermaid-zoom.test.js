@@ -6,6 +6,7 @@ import {
   adoptZoomStageCss,
   clampMermaidZoom,
   mermaidZoomDialogHeightPx,
+  mermaidZoomStageFitWidth,
   mermaidZoomViewBox,
   zoomStageCssText,
   zoomStageVariableDeclarations,
@@ -16,6 +17,14 @@ describe("mermaid zoom viewport helpers", () => {
     assert.equal(clampMermaidZoom(0), MERMAID_ZOOM_MIN);
     assert.equal(clampMermaidZoom(99), MERMAID_ZOOM_MAX);
     assert.equal(clampMermaidZoom(1.5), 1.5);
+  });
+
+  it("uses the stage width as 100% zoom, minus horizontal padding", () => {
+    assert.equal(mermaidZoomStageFitWidth(1400), 1400);
+    assert.equal(mermaidZoomStageFitWidth(1400, 0), 1400);
+    assert.equal(mermaidZoomStageFitWidth(1400, 32), 1368);
+    assert.equal(mermaidZoomStageFitWidth(0, 0), 0);
+    assert.equal(mermaidZoomStageFitWidth(1, 0), 0);
   });
 
   it("sizes the dialog to the diagram or 95vh, whichever is smaller", () => {

@@ -147,15 +147,15 @@ html[data-mermaid-look="handDrawn"] {
 }
 
 .mermaid-zoom-dialog {
-  width: 96vw;
+  width: 100vw;
   /* JS sets height to min(diagram+toolbar, 95vh); 95vh is the open-before-measure fallback. */
   height: 95vh;
-  max-width: 96vw;
+  max-width: 100vw;
   max-height: 95vh;
   margin: auto;
   padding: 0;
   border: 1px solid var(--chrome-border);
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--mermaid-bg, var(--chrome-surface));
   color: var(--mermaid-fg, var(--chrome-text));
   box-shadow: var(--chrome-shadow, 0 16px 48px rgba(0, 0, 0, 0.28));
@@ -164,11 +164,11 @@ html[data-mermaid-look="handDrawn"] {
 
 /*
  * WCO: the modal is centered in the full viewport, which includes the
- * titlebar overlay. Shrink + offset so rounded corners stay fully visible
+ * titlebar overlay. Shrink + offset so the dialog stays fully visible
  * below env(titlebar-area-height) (via --toolbar-h).
  */
 html[data-wco] .mermaid-zoom-dialog {
-  width: min(96vw, calc(100% - 2rem));
+  width: min(100vw, calc(100% - 2rem));
   max-width: calc(100% - 2rem);
   max-height: calc(100% - var(--toolbar-h) - 1.5rem);
   margin: calc(var(--toolbar-h) + 0.75rem) auto 0.75rem;
