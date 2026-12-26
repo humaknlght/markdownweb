@@ -1,4 +1,7 @@
-import { extractFrontmatter } from "./frontmatter.js";
+import {
+  matchFrontmatterBounds,
+  titleFromFrontmatterYaml,
+} from "./frontmatter-bounds.js";
 
 /** Fence aliases → CDN grammar basename (null = skip / plain text). */
 export const HLJS_LANG_ALIASES = {
@@ -203,89 +206,184 @@ export function highlightFrontmatterYaml(text) {
  * @returns {string}
  */
 export function highlightEditorMarkdown(source, hljs) {
-  if (!source) return "";
+  if (!source) {
+    editorHighlightCache = null;
+    return "";
+  }
+  const parts = buildEditorHighlightParts(source, hljs);
+  editorHighlightCache = { source, parts };
+  return joinEditorHighlightParts(parts);
+}
 
-  /** @param {string} text @param {string} [language] */
-  function highlightChunk(text, language = "markdown") {
-    if (!text) return "";
+/**
+ * Re-highlight only fenced bodies whose language just loaded. Markdown regions
+ * stay as they were on the last full pass for this source.
+ * @param {string} source
+ * @param {{ highlight: Function, getLanguage: Function }} hljs
+ * @param {string[]} langs Canonical highlight.js language ids.
+ * @returns {string}
+ */
+export function rehighlightEditorMarkdownFences(source, hljs, langs) {
+  if (!source) return "";
+  const wanted = new Set(
+    (langs || []).map((lang) => canonicalHljsLang(lang)).filter(Boolean),
+  );
+  if (
+    !editorHighlightCache ||
+    editorHighlightCache.source !== source ||
+    !wanted.size
+  ) {
+    return highlightEditorMarkdown(source, hljs);
+  }
+  for (const part of editorHighlightCache.parts) {
+    if (part.kind !== "fence" || !part.lang || !wanted.has(part.lang)) continue;
+    part.html = renderEditorFenceHtml(part, hljs);
+  }
+  return joinEditorHighlightParts(editorHighlightCache.parts);
+}
+
+/**
+ * @typedef {{
+ *   kind: "html" | "fence",
+ *   html: string,
+ *   lang?: string,
+ *   open?: string,
+ *   body?: string,
+ *   close?: string,
+ * }} EditorHighlightPart
+ */
+
+/** @type {{ source: string, parts: EditorHighlightPart[] } | null} */
+let editorHighlightCache = null;
+
+/** @param {EditorHighlightPart[]} parts */
+function joinEditorHighlightParts(parts) {
+  return parts.map((part) => part.html).join("");
+}
+
+/**
+ * @param {string} text
+ * @param {{ highlight: Function, getLanguage: Function }} hljs
+ * @param {string} [language]
+ */
+function highlightEditorChunk(text, hljs, language = "markdown") {
+  if (!text) return "";
+  try {
+    if (language && hljs.getLanguage(language)) {
+      return hljs.highlight(text, { language, ignoreIllegals: true }).value;
+    }
+  } catch {
+    /* fall through */
+  }
+  if (language !== "markdown") {
     try {
-      if (language && hljs.getLanguage(language)) {
-        return hljs.highlight(text, { language, ignoreIllegals: true }).value;
-      }
+      return hljs.highlight(text, {
+        language: "markdown",
+        ignoreIllegals: true,
+      }).value;
     } catch {
       /* fall through */
     }
-    if (language !== "markdown") {
-      try {
-        return hljs.highlight(text, {
-          language: "markdown",
-          ignoreIllegals: true,
-        }).value;
-      } catch {
-        /* fall through */
-      }
+  }
+  return escapeHtml(text);
+}
+
+/** @param {string} cls @param {string} text */
+function wrapEditorHighlightSpan(cls, text) {
+  const nl = text.match(/\r?\n$/)?.[0] ?? "";
+  const core = nl ? text.slice(0, -nl.length) : text;
+  return `<span class="${cls}">${escapeHtml(core)}</span>${nl}`;
+}
+
+/**
+ * @param {EditorHighlightPart} part
+ * @param {{ highlight: Function, getLanguage: Function }} hljs
+ */
+function renderEditorFenceHtml(part, hljs) {
+  const open = part.open ?? "";
+  const body = part.body ?? "";
+  const close = part.close ?? "";
+  const lang = part.lang || "";
+  let html = `<span class="hljs-code">${escapeHtml(open.slice(0, -1))}</span>\n`;
+  if (lang && hljs.getLanguage(lang)) {
+    html += highlightEditorChunk(body, hljs, lang);
+  } else {
+    html += `<span class="hljs-code">${escapeHtml(body)}</span>`;
+  }
+  html += `<span class="hljs-code">${escapeHtml(close)}</span>`;
+  return html;
+}
+
+/**
+ * @param {string} region
+ * @param {{ highlight: Function, getLanguage: Function }} hljs
+ * @param {EditorHighlightPart[]} parts
+ */
+function pushMarkdownRegionParts(region, hljs, parts) {
+  const fenceRe =
+    /^ {0,3}(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)(^ {0,3}\1[ \t]*$)/gm;
+  let last = 0;
+  for (const match of region.matchAll(fenceRe)) {
+    const full = match[0];
+    const body = match[3];
+    const before = region.slice(last, match.index);
+    if (before) {
+      parts.push({
+        kind: "html",
+        html: highlightEditorChunk(before, hljs, "markdown"),
+      });
     }
-    return escapeHtml(text);
+
+    const openEnd = full.indexOf("\n") + 1;
+    const open = full.slice(0, openEnd);
+    const close = full.slice(openEnd + body.length);
+    const lang = canonicalHljsLang(match[2].trim().split(/\s+/)[0]);
+    /** @type {EditorHighlightPart} */
+    const fence = { kind: "fence", html: "", lang, open, body, close };
+    fence.html = renderEditorFenceHtml(fence, hljs);
+    parts.push(fence);
+    last = match.index + full.length;
   }
 
-  /** @param {string} cls @param {string} text */
-  function wrapSpan(cls, text) {
-    const nl = text.match(/\r?\n$/)?.[0] ?? "";
-    const core = nl ? text.slice(0, -nl.length) : text;
-    return `<span class="${cls}">${escapeHtml(core)}</span>${nl}`;
+  if (last < region.length) {
+    parts.push({
+      kind: "html",
+      html: highlightEditorChunk(region.slice(last), hljs, "markdown"),
+    });
   }
+}
 
-  /**
-   * @param {string} region
-   * @returns {string}
-   */
-  function highlightMarkdownRegion(region) {
-    const fenceRe =
-      /^ {0,3}(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)(^ {0,3}\1[ \t]*$)/gm;
-    let out = "";
-    let last = 0;
-    for (const match of region.matchAll(fenceRe)) {
-      const full = match[0];
-      const body = match[3];
-      const before = region.slice(last, match.index);
-      if (before) out += highlightChunk(before, "markdown");
-
-      const openEnd = full.indexOf("\n") + 1;
-      const open = full.slice(0, openEnd);
-      const close = full.slice(openEnd + body.length);
-      const lang = canonicalHljsLang(match[2].trim().split(/\s+/)[0]);
-
-      out += `<span class="hljs-code">${escapeHtml(open.slice(0, -1))}</span>\n`;
-      if (lang && hljs.getLanguage(lang)) {
-        out += highlightChunk(body, lang);
-      } else {
-        out += `<span class="hljs-code">${escapeHtml(body)}</span>`;
-      }
-      out += `<span class="hljs-code">${escapeHtml(close)}</span>`;
-      last = match.index + full.length;
-    }
-
-    if (last < region.length)
-      out += highlightChunk(region.slice(last), "markdown");
-    return out;
+/**
+ * @param {string} source
+ * @param {{ highlight: Function, getLanguage: Function }} hljs
+ * @returns {EditorHighlightPart[]}
+ */
+function buildEditorHighlightParts(source, hljs) {
+  /** @type {EditorHighlightPart[]} */
+  const parts = [];
+  const fm = matchFrontmatterBounds(source);
+  if (!fm) {
+    pushMarkdownRegionParts(source, hljs, parts);
+    return parts;
   }
-
-  const fm = extractFrontmatter(source);
-  if (!fm) return highlightMarkdownRegion(source);
 
   const prefix = source.slice(0, source.length - fm.body.length);
-  const parts = prefix.match(
+  const fmParts = prefix.match(
     /^(\uFEFF?)(---[ \t]*\r?\n)(?:([\s\S]*?\r?\n))?(---[ \t]*(?:\r?\n|$))/,
   );
-  if (!parts) return highlightMarkdownRegion(source);
+  if (!fmParts) {
+    pushMarkdownRegionParts(source, hljs, parts);
+    return parts;
+  }
 
-  const [, bom, open, yamlBlock = "", close] = parts;
-  let out = bom || "";
-  out += wrapSpan("hljs-meta", open);
-  out += `<span class="md-frontmatter">${highlightFrontmatterYaml(yamlBlock)}</span>`;
-  out += wrapSpan("hljs-meta", close);
-  out += highlightMarkdownRegion(fm.body);
-  return out;
+  const [, bom, open, yamlBlock = "", close] = fmParts;
+  let html = bom || "";
+  html += wrapEditorHighlightSpan("hljs-meta", open);
+  html += `<span class="md-frontmatter">${highlightFrontmatterYaml(yamlBlock)}</span>`;
+  html += wrapEditorHighlightSpan("hljs-meta", close);
+  parts.push({ kind: "html", html });
+  pushMarkdownRegionParts(fm.body, hljs, parts);
+  return parts;
 }
 
 /**
@@ -329,9 +427,9 @@ export function wrapHighlightedLines(html) {
  * @returns {string}
  */
 export function titleFromMarkdown(markdown) {
-  const fm = extractFrontmatter(markdown);
-  if (fm?.data && typeof fm.data.title === "string") {
-    const fromFm = fm.data.title.trim();
+  const fm = matchFrontmatterBounds(markdown);
+  if (fm) {
+    const fromFm = titleFromFrontmatterYaml(fm.rawYaml);
     if (fromFm) return fromFm.slice(0, 80);
   }
   const body = fm ? fm.body : markdown;

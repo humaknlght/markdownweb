@@ -44,6 +44,7 @@ import {
   joinFsPath,
   parentPathOf,
   parseDraftMirror,
+  rehighlightEditorMarkdownFences,
   SPLIT_MAX,
   SPLIT_MIN,
   titleFromMarkdown,
@@ -441,6 +442,29 @@ describe("markdown-utils", () => {
     assert.match(html, /class="hljs-code"/);
     // Overlay text must stay aligned with the textarea source.
     assert.equal(plaintextFromHighlight(html), source);
+  });
+
+  it("rehighlights only fences whose grammar just loaded", () => {
+    const langs = new Set(["markdown"]);
+    const hljs = {
+      getLanguage: (name) => langs.has(name),
+      highlight(text, { language }) {
+        return {
+          value: `<span class="lang-${language}">${escapeHtml(text)}</span>`,
+        };
+      },
+    };
+    const source = "# Hi\n\n```javascript\nconst x = 1;\n```\n\nDone.";
+    const first = highlightEditorMarkdown(source, hljs);
+    assert.match(first, /hljs-code/);
+    assert.doesNotMatch(first, /lang-javascript/);
+    langs.add("javascript");
+    const patched = rehighlightEditorMarkdownFences(source, hljs, [
+      "javascript",
+    ]);
+    assert.match(patched, /lang-javascript/);
+    assert.match(patched, /lang-markdown/);
+    assert.equal(plaintextFromHighlight(patched), source);
   });
 
   it("falls back to plain code spans for unknown fence languages", () => {

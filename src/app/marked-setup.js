@@ -1,13 +1,15 @@
 import { configureDomPurifyTrustedTypes } from "../lib/trusted-html.js";
 import {
+  lazyEmojiExtension,
+  lazyFrontmatterExtension,
+} from "./marked-extras.js";
+import {
   abbrExtension,
   alertExtension,
   applyLinkTargetAttributes,
   DOMPurify,
   defListExtension,
-  emojiExtension,
   footnoteExtension,
-  frontmatterExtension,
   headingIdExtension,
   marked,
   markHighlightExtension,
@@ -22,8 +24,8 @@ marked.setOptions({
 });
 
 marked.use(tablePipesExtension());
-marked.use(frontmatterExtension());
-marked.use(emojiExtension());
+marked.use(lazyFrontmatterExtension());
+marked.use(lazyEmojiExtension());
 marked.use(alertExtension());
 marked.use(defListExtension());
 marked.use(footnoteExtension());

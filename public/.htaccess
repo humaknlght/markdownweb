@@ -239,8 +239,9 @@ FileETag MTime Size
     Header set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" env=!IS_DRIVE_HELPER
     # Filled at build from scripts/csp.mjs buildContentSecurityPolicy (parity with serve.mjs).
     Header always set Content-Security-Policy "__MAIN_CSP__" env=!IS_DRIVE_HELPER
-    # Low-priority hint for first-visit GUIDE seed (app fetches lazily only when needed).
-    Header always set Link "<__GUIDE_URL__>;rel=prefetch,<__PHONON_URL__>;rel=preload;as=script;crossorigin,<__MERMAID_URL__>;rel=preload;as=script;crossorigin,<__FILES_URL__>;rel=preload;as=script;crossorigin" env=!IS_DRIVE_HELPER
+    # Preconnect starts the jsDelivr handshake before HTML parse. GUIDE prefetch
+    # stays low-priority for the first-visit seed (app fetches lazily only when needed).
+    Header always set Link "<https://cdn.jsdelivr.net>;rel=preconnect;crossorigin,<__GUIDE_URL__>;rel=prefetch,<__PHONON_URL__>;rel=preload;as=script;crossorigin,<__MERMAID_URL__>;rel=preload;as=script;crossorigin,<__FILES_URL__>;rel=preload;as=script;crossorigin" env=!IS_DRIVE_HELPER
     Header set X-Frame-Options "DENY" env=!IS_DRIVE_HELPER
     Header always set Cross-Origin-Embedder-Policy "require-corp" env=!IS_DRIVE_HELPER
     # Same files scope as the unset above, so these win for isolated helpers.

@@ -146,7 +146,6 @@ export {
   findCollapsedEmbeds,
   formatEmbedMarkdown,
 } from "../markdown/embeds.js";
-export { emojiExtension } from "../markdown/emoji.js";
 export { footnoteExtension } from "../markdown/footnotes.js";
 export {
   insertCodeBlock,
@@ -157,7 +156,6 @@ export {
   prefixLines,
   wrapInline,
 } from "../markdown/format-markdown.js";
-export { frontmatterExtension } from "../markdown/frontmatter.js";
 export { headingIdExtension } from "../markdown/heading-ids.js";
 export { markHighlightExtension } from "../markdown/mark-highlight.js";
 export {
@@ -172,6 +170,7 @@ export {
   joinFsPath,
   parentPathOf,
   parseDraftMirror,
+  rehighlightEditorMarkdownFences,
   SPLIT_MAX,
   SPLIT_MIN,
   titleFromMarkdown,

@@ -203,11 +203,34 @@ describe("static source invariants", () => {
       firstPreloadAt < 0 || importMapAt < firstPreloadAt,
       "import map must precede modulepreload links",
     );
+    assert.doesNotMatch(
+      html,
+      /rel="preconnect"/,
+      "jsDelivr preconnect belongs on the HTML Link response header",
+    );
+    assert.doesNotMatch(
+      html,
+      /rel="modulepreload"[\s\S]{0,160}gemoji@/,
+      "gemoji must stay off the first-load modulepreload list",
+    );
+    assert.doesNotMatch(
+      html,
+      /rel="modulepreload"[\s\S]{0,160}yaml@/,
+      "yaml must stay off the first-load modulepreload list",
+    );
     assert.match(html, /window\.__MD_SW__="__SW_URL__"/);
     assert.match(
       html,
       /window\.__MD_MERMAID_SANDBOX__="__MERMAID_SANDBOX_URL__"/,
     );
+    assert.match(
+      await fs.readFile(path.join(root, "scripts/build.mjs"), "utf8"),
+      /injectProductionModulePreloads/,
+    );
+    assert.match(html, /__MD_DRIVE_CONFIG_FETCH__/);
+    assert.match(html, /google-drive-config\.json/);
+    assert.match(html, /__MD_GIST_CONFIG_FETCH__/);
+    assert.match(html, /github-gist-config\.json/);
     assert.match(html, /marked@18\.1\.1/);
     assert.match(html, /dompurify@3\.4\.17/);
     assert.match(html, /gemoji@8\.1\.0/);
@@ -234,6 +257,38 @@ describe("static source invariants", () => {
     assert.match(lazy, /import\("\.\.\/lib\/theme-zen\.js"\)/);
     assert.doesNotMatch(lazy, /from ["']\.\.\/lib\/theme-zen\.js["']/);
     assert.match(lazy, /loadZenCss/);
+
+    const vendorDeps = await fs.readFile(
+      path.join(root, "src/app/vendor-deps.js"),
+      "utf8",
+    );
+    const markedSetup = await fs.readFile(
+      path.join(root, "src/app/marked-setup.js"),
+      "utf8",
+    );
+    const markdownUtils = await fs.readFile(
+      path.join(root, "src/markdown/markdown-utils.js"),
+      "utf8",
+    );
+    const markedExtras = await fs.readFile(
+      path.join(root, "src/app/marked-extras.js"),
+      "utf8",
+    );
+    assert.doesNotMatch(
+      vendorDeps,
+      /markdown\/emoji\.js|markdown\/frontmatter\.js/,
+    );
+    assert.doesNotMatch(
+      markedSetup,
+      /from ["'][^"']*markdown\/(?:emoji|frontmatter)\.js["']/,
+    );
+    assert.doesNotMatch(markdownUtils, /from ["']\.\/frontmatter\.js["']/);
+    assert.match(markedExtras, /import\("\.\.\/markdown\/emoji\.js"\)/);
+    assert.match(markedExtras, /import\("\.\.\/markdown\/frontmatter\.js"\)/);
+    assert.doesNotMatch(
+      markedExtras,
+      /from ["']\.\.\/markdown\/(?:emoji|frontmatter)\.js["']/,
+    );
     assert.match(lazy, /zen\.css/);
     const zenCss = await fs.readFile(
       path.join(root, "src/styles/zen.css"),
@@ -501,6 +556,14 @@ describe("static source invariants", () => {
     );
     assert.match(ht, /rel=prefetch/);
     assert.match(ht, /rel=preload;as=script;crossorigin/);
+    assert.match(
+      ht,
+      /<https:\/\/cdn\.jsdelivr\.net>;rel=preconnect;crossorigin/,
+    );
+    assert.match(
+      await fs.readFile(path.join(root, "scripts/serve.mjs"), "utf8"),
+      /<https:\/\/cdn\.jsdelivr\.net>;rel=preconnect;crossorigin/,
+    );
     assert.match(ht, /web-share=\(\)/);
     assert.match(ht, /autoplay=\(self\)/);
     assert.match(ht, /fullscreen=\(self\)/);

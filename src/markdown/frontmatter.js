@@ -4,10 +4,7 @@
  */
 
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-
-/** Opening `---` … closing `---` at the very start of the source (optional BOM). */
-const FRONTMATTER_RE =
-  /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
+import { matchFrontmatterBounds } from "./frontmatter-bounds.js";
 
 const TOKENIZER_RE = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
 
@@ -48,13 +45,10 @@ function parseFrontmatterData(rawYaml) {
  * @returns {{ data: Record<string, unknown>|null, parseError: boolean, rawYaml: string, body: string, raw: string }|null}
  */
 export function extractFrontmatter(source) {
-  const text = String(source ?? "");
-  const match = text.match(FRONTMATTER_RE);
-  if (!match) return null;
+  const bounds = matchFrontmatterBounds(source);
+  if (!bounds) return null;
 
-  const rawYaml = match[1] ?? "";
-  const raw = match[0].replace(/^\uFEFF/, "");
-  const body = text.slice(match[0].length);
+  const { rawYaml, body, raw } = bounds;
   const { data, parseError } = parseFrontmatterData(rawYaml);
   return { data, parseError, rawYaml, body, raw };
 }

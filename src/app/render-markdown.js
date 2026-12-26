@@ -2,6 +2,7 @@ import { trustedSanitizedHtml } from "../lib/trusted-html.js";
 import { RENDER_DEBOUNCE_MS } from "./constants.js";
 import { ensureHljsLanguagesForSource } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
+import { ensureMarkedExtrasForSource } from "./marked-extras.js";
 import { loadMermaidHost, sourceHasMermaid } from "./mermaid-load.js";
 import { afterCursorPaint } from "./preview-loading-cursor.js";
 import { morphPreviewHtml } from "./preview-morph.js";
@@ -40,6 +41,10 @@ export async function renderMarkdown(source, options = {}) {
     );
   }
 
+  // gemoji / yaml stay off the boot graph; start them as soon as this source
+  // needs them so the sync parse below can wait only if they are still in flight.
+  const extrasReady = ensureMarkedExtrasForSource(source).catch(() => {});
+
   // Load missing fence grammars in the background, started before the paint
   // waits so they often land before the parse. Mermaid preview uses its own
   // renderer, so a mermaid-only load only refreshes the editor overlay; other
@@ -47,8 +52,7 @@ export async function renderMarkdown(source, options = {}) {
   void ensureHljsLanguagesForSource(source).then((loadedLangs) => {
     if (!loadedLangs.length || state.contentIsExternal) return;
     if (hooks.getMarkdownSource() !== source) return;
-    hooks.updateEditorHighlight();
-    hooks.scheduleEditorHighlight();
+    hooks.rehighlightEditorFences(loadedLangs);
     const codeLangs = loadedLangs.filter((lang) => lang !== "mermaid");
     if (!codeLangs.length) return;
     // After any paint already parsed (and waiting on its frame) has landed.
@@ -65,6 +69,11 @@ export async function renderMarkdown(source, options = {}) {
     state.editorHighlightRaf = 0;
   }
   hooks.refreshEditorHighlight();
+  // Arm the eager spinner before the first yield so boot paints it with the
+  // editor highlight and does not wait a second pair of frames.
+  if (!skipLoadingUi && preview.childNodes.length === 0) {
+    hooks.beginRenderLoading({ eager: true });
+  }
   // A spinner already up now (file open arms it first) is painted by this
   // yield, so the empty-preview path below need not wait another two frames.
   const spinnerPaintedByFirstYield = isRenderLoadingVisible();
@@ -90,6 +99,9 @@ export async function renderMarkdown(source, options = {}) {
       hooks.beginRenderLoading();
     }
   }
+
+  await extrasReady;
+  if (gen !== state.paintGen) return;
 
   try {
     paintMarkdown(source, gen);
@@ -165,20 +177,28 @@ export function paintMarkdown(source, gen = state.paintGen) {
     hooks.addCodeLineNumbers(preview);
     hooks.enhanceSectionToggles({ renderMermaid: false });
     hooks.bindPreviewMediaHeightSettle?.(preview);
+    // Size the iframe to the laid-out article now so the pane can scroll.
+    // The scheduled follow-up still covers image and Mermaid settle.
+    hooks.syncPreviewFrameHeight?.();
     hooks.schedulePreviewFrameHeight?.();
     if (hooks.isSlideNavView()) {
       hooks.buildPresentSections();
       hooks.showPresentSection(state.presentIndex);
     }
     hooks.invalidateScrollAnchors();
-    hooks.updateDocOutline();
     if (gen === state.paintGen) state.lastRenderedMarkdown = source;
     // Hold the editor as sync driver through any async Mermaid pass so reverse
     // sync cannot yank the textarea while preview height is still settling.
     hooks.beginSyncDriver("editor");
-    hooks.syncPreviewFromEditor();
-    hooks.revealPreviewForEditorCaret();
     if (gen === state.paintGen) hooks.endRenderLoading();
+    performance.mark("md-preview-painted");
+    // Outline and scroll sync force layout; run them after the preview paint.
+    requestAnimationFrame(() => {
+      if (gen !== state.paintGen) return;
+      hooks.updateDocOutline();
+      hooks.syncPreviewFromEditor();
+      hooks.revealPreviewForEditorCaret();
+    });
     // Without diagrams the re-sync below would only repeat the work above.
     if (!preview.querySelector(".mermaid")) return;
     (mermaid ?? (await loadMermaidHost()))

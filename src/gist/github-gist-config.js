@@ -18,6 +18,19 @@ export const GITHUB_GIST = {
 let loadPromise = null;
 
 /**
+ * Reuse the HTML boot fetch when the main app already started it.
+ * @param {string} configUrl
+ * @returns {Promise<Response> | null}
+ */
+function takeEarlyGistConfigFetch(configUrl) {
+  if (configUrl !== GITHUB_GIST_CONFIG_URL) return null;
+  const pending = globalThis.__MD_GIST_CONFIG_FETCH__;
+  if (!pending) return null;
+  globalThis.__MD_GIST_CONFIG_FETCH__ = undefined;
+  return pending;
+}
+
+/**
  * @returns {boolean}
  */
 export function isGithubGistConfigured() {
@@ -45,7 +58,8 @@ export function loadGithubGistConfig(configUrl = GITHUB_GIST_CONFIG_URL) {
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
     try {
-      const res = await fetch(configUrl, { cache: "no-cache" });
+      const res = await (takeEarlyGistConfigFetch(configUrl) ??
+        fetch(configUrl, { cache: "no-cache" }));
       if (!res.ok) return false;
       const data = await res.json();
       return applyGithubGistConfig(data);
@@ -61,4 +75,5 @@ export function loadGithubGistConfig(configUrl = GITHUB_GIST_CONFIG_URL) {
 export function resetGithubGistConfigForTests() {
   loadPromise = null;
   applyGithubGistConfig(null);
+  globalThis.__MD_GIST_CONFIG_FETCH__ = undefined;
 }

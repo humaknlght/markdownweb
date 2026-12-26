@@ -33,6 +33,19 @@ export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 let loadPromise = null;
 
 /**
+ * Reuse the HTML boot fetch when the main app already started it.
+ * @param {string} configUrl
+ * @returns {Promise<Response> | null}
+ */
+function takeEarlyDriveConfigFetch(configUrl) {
+  if (configUrl !== GOOGLE_DRIVE_CONFIG_URL) return null;
+  const pending = globalThis.__MD_DRIVE_CONFIG_FETCH__;
+  if (!pending) return null;
+  globalThis.__MD_DRIVE_CONFIG_FETCH__ = undefined;
+  return pending;
+}
+
+/**
  * @returns {boolean}
  */
 export function isGoogleDriveConfigured() {
@@ -66,7 +79,8 @@ export function loadGoogleDriveConfig(configUrl = GOOGLE_DRIVE_CONFIG_URL) {
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
     try {
-      const res = await fetch(configUrl, { cache: "no-cache" });
+      const res = await (takeEarlyDriveConfigFetch(configUrl) ??
+        fetch(configUrl, { cache: "no-cache" }));
       if (!res.ok) return false;
       const data = await res.json();
       return applyGoogleDriveConfig(data);
@@ -82,4 +96,5 @@ export function loadGoogleDriveConfig(configUrl = GOOGLE_DRIVE_CONFIG_URL) {
 export function resetGoogleDriveConfigForTests() {
   loadPromise = null;
   applyGoogleDriveConfig(null);
+  globalThis.__MD_DRIVE_CONFIG_FETCH__ = undefined;
 }
