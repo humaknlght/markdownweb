@@ -902,7 +902,7 @@ test.describe("editor + render", () => {
       .poll(async () => page.locator("#editor").inputValue(), {
         timeout: 10_000,
       })
-      .toMatch(/How to use Markdown Editor/);
+      .toMatch(/How to use MushinDraft/);
     await expect(page.locator("#save-btn")).not.toHaveClass(/is-dirty/);
   });
 
@@ -934,7 +934,7 @@ test.describe("editor + render", () => {
       .poll(async () => headingText(previewLocator(helpPage, "h1")), {
         timeout: 10_000,
       })
-      .toMatch(/How to use Markdown Editor/);
+      .toMatch(/How to use MushinDraft/);
 
     // Original tab draft is unchanged.
     await expect(page.locator("#editor")).toHaveValue(/Keep working/);
@@ -952,7 +952,7 @@ test.describe("editor + render", () => {
       .poll(async () => page.locator("#editor").inputValue(), {
         timeout: 10_000,
       })
-      .toMatch(/How to use Markdown Editor/);
+      .toMatch(/How to use MushinDraft/);
     await expect
       .poll(async () =>
         page.locator('link[rel="icon"]').first().getAttribute("href"),
@@ -975,7 +975,7 @@ test.describe("editor + render", () => {
       .poll(async () => page.locator("#editor").inputValue(), {
         timeout: 10_000,
       })
-      .toMatch(/How to use Markdown Editor/);
+      .toMatch(/How to use MushinDraft/);
     await expect
       .poll(async () =>
         page.locator('link[rel="icon"]').first().getAttribute("href"),
@@ -1040,7 +1040,7 @@ test.describe("editor + render", () => {
       .poll(async () => page.locator("#editor").inputValue(), {
         timeout: 10_000,
       })
-      .toMatch(/How to use Markdown Editor/);
+      .toMatch(/How to use MushinDraft/);
 
     await page.locator("#editor").fill("# Draft\n\nUnsaved.");
     await expect
@@ -1057,7 +1057,7 @@ test.describe("editor + render", () => {
       .poll(async () => page.locator("#editor").inputValue(), {
         timeout: 10_000,
       })
-      .toMatch(/How to use Markdown Editor/);
+      .toMatch(/How to use MushinDraft/);
     await expect
       .poll(async () =>
         page.evaluate(() => window.__badgeCalls.at(-1) === "clear"),

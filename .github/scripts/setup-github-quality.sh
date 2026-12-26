@@ -59,7 +59,7 @@ else
     --repo "$FULL" \
     --title "v1.0.0" \
     --notes "$(cat <<'NOTES'
-## Markdown Editor v1.0.0
+## MushinDraft v1.0.0
 
 Client-side Markdown editor with live HTML rendering.
 

@@ -1,4 +1,4 @@
-# Markdown Editor
+# MushinDraft
 
 [![CI](https://github.com/humaknlght/markdownweb/actions/workflows/ci.yml/badge.svg)](https://github.com/humaknlght/markdownweb/actions/workflows/ci.yml)
 
@@ -6,7 +6,7 @@ A fast, client-side Markdown editor. Paste upload, or open Markdown and see rend
 
 **Try it:** [https://markdown.ericperret.org/](https://markdown.ericperret.org/)
 
-![Markdown Editor — split editor and live HTML preview with Mermaid and GitHub alerts](docs/screenshot.png)
+![MushinDraft — split editor and live HTML preview with Mermaid and GitHub alerts](docs/screenshot.png)
 
 ## Features
 
@@ -56,8 +56,8 @@ dist/             Optimized build output (deploy this; flat URLs)
 
 In the app, open **More → Install AI skill** to copy the CLI command or download the zip. Compare the zip SHA-256 with [skills/review-markdown/INSTALL.md](skills/review-markdown/INSTALL.md) on GitHub before installing. Current source hashes:
 
-- `skills/review-markdown/scripts/open_markdown.py`: `ee662a9749a514308fa42c3ccd6a1e374f92e4da3c5783bf171b510b81288322`
-- `skills/review-markdown/SKILL.md`: `6c6cd59b13aad2b07777ac090b709189e4568b90a25bf230c9f4b33dead0aeda`
+- `skills/review-markdown/scripts/open_markdown.py`: `ed529bb290131ad6df5a39a7ec64f8a6e6a17537f454b48d04176f98e5d1d654`
+- `skills/review-markdown/SKILL.md`: `2dd7b5936084dcacd7919ff4ffe1bfc27133a44f363c64ae030f13eac5ab6b2b`
 
 Install steps for each assistant are also in that INSTALL.md.
 

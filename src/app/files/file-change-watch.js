@@ -130,7 +130,7 @@ async function showFileChangedOsNotification() {
   const title = "File changed on disk";
   /** @type {NotificationOptions} */
   const options = {
-    body: `${name} was updated outside Markdown Editor. Refresh the open document to load the new content.`,
+    body: `${name} was updated outside MushinDraft. Refresh the open document to load the new content.`,
     tag: FILE_CHANGED_NOTIFICATION_TAG,
     renotify: false,
   };

@@ -158,8 +158,8 @@ export function buildManifest(iconNames) {
   // Lets an installed Chromium PWA appear in “Open with” / default-app lists
   // for Markdown (and related text) files. Requires launchQueue handling in-app.
   return `${formatJsonLikeBiome({
-    name: "Markdown Editor",
-    short_name: "MD Editor",
+    name: "MushinDraft",
+    short_name: "MushinDraft",
     description:
       "Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, and optional Drive or Gist. Everything runs securely in your browser.",
     id: "./",
@@ -415,7 +415,7 @@ export function buildServiceWorker({
   revalidateUnhashed = false,
 }) {
   const urls = JSON.stringify(precacheUrls, null, 2);
-  return `/* Markdown Editor service worker — generated at build time */
+  return `/* MushinDraft service worker — generated at build time */
 /* eslint-disable no-restricted-globals */
 const CACHE = ${JSON.stringify(`md-editor-${version}`)};
 const PRECACHE = ${urls};

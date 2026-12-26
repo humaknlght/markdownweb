@@ -152,7 +152,7 @@ export function buildSpeechTracks() {
 
   return [
     {
-      title: state.currentFileName || "Markdown Editor",
+      title: state.currentFileName || "MushinDraft",
       sectionIndex: 0,
       start: 0,
       end: text.length,

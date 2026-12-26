@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detect, install, open, or share Markdown with the production Markdown Editor PWA."""
+"""Detect, install, open, or share Markdown with the production MushinDraft PWA."""
 
 from __future__ import annotations
 
@@ -18,7 +18,9 @@ import zlib
 from pathlib import Path
 from urllib.parse import urlparse
 
-APP_NAME = "Markdown Editor"
+APP_NAME = "MushinDraft"
+# Copies installed before the rename keep the old name until the browser updates them.
+APP_NAMES = (APP_NAME, "Markdown Editor")
 APP_HOST = "markdown.ericperret.org"
 APP_ORIGIN = f"https://{APP_HOST}"
 APP_URL = f"{APP_ORIGIN}/"
@@ -289,7 +291,8 @@ def macos_app_candidates() -> list[Path]:
         for app in sorted(root.glob("*.app")):
             add(app)
     for root in named_roots:
-        add(root / f"{APP_NAME}.app")
+        for name in APP_NAMES:
+            add(root / f"{name}.app")
     return found
 
 
@@ -366,8 +369,9 @@ def windows_shortcut_candidates() -> list[Path]:
     for root in roots:
         if not root.is_dir() or root.is_symlink():
             continue
-        found.extend(root.rglob(f"{APP_NAME}.lnk"))
-        found.extend(root.rglob(f"{APP_NAME}.url"))
+        for name in APP_NAMES:
+            found.extend(root.rglob(f"{name}.lnk"))
+            found.extend(root.rglob(f"{name}.url"))
     return found
 
 
@@ -557,7 +561,7 @@ def linux_desktop_launch(path: Path) -> dict | None:
         return None
     if entry.get("Type") != "Application":
         return None
-    if entry.get("Name", "").strip() != APP_NAME:
+    if entry.get("Name", "").strip() not in APP_NAMES:
         return None
     exec_line = entry.get("Exec")
     if not exec_line:
@@ -725,7 +729,7 @@ def cmd_install(args: argparse.Namespace) -> int:
         "dry_run": args.dry_run,
         "user_must_confirm_install": not info["installed"],
         "instructions": (
-            "Markdown Editor is already installed."
+            "MushinDraft is already installed."
             if info["installed"]
             else (
                 "Ask the user to install the app from the opened page: "
@@ -801,7 +805,7 @@ def cmd_open(args: argparse.Namespace) -> int:
             "dry_run": args.dry_run,
             "user_must_confirm_install": True,
             "instructions": (
-                "Markdown Editor is not installed. The install page was opened. "
+                "MushinDraft is not installed. The install page was opened. "
                 "Ask the user to install the app, then open this same file in it. "
                 "Use the share command only if a temporary share URL is needed."
             ),
@@ -812,7 +816,7 @@ def cmd_open(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Open Markdown in the production Markdown Editor PWA.",
+        description="Open Markdown in the production MushinDraft PWA.",
     )
     parser.add_argument(
         "--dry-run",

@@ -102,13 +102,25 @@ print(json.dumps([
   it("matches a Linux desktop file only when Exec launches the production host", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "open-markdown-"));
     try {
-      const production = path.join(dir, "markdown-editor.desktop");
+      const production = path.join(dir, "mushindraft.desktop");
+      const legacyName = path.join(dir, "markdown-editor.desktop");
       const spoofed = path.join(dir, "spoofed.desktop");
       const lookalike = path.join(dir, "lookalike.desktop");
       const commentOnly = path.join(dir, "comment.desktop");
       const appIdOnly = path.join(dir, "appid.desktop");
       fs.writeFileSync(
         production,
+        [
+          "[Desktop Entry]",
+          "Type=Application",
+          "Name=MushinDraft",
+          "Exec=google-chrome --app=https://markdown.ericperret.org/",
+          "",
+        ].join("\n"),
+      );
+      // Installs from before the MushinDraft rename keep the old display name.
+      fs.writeFileSync(
+        legacyName,
         [
           "[Desktop Entry]",
           "Type=Application",
@@ -122,7 +134,7 @@ print(json.dumps([
         [
           "[Desktop Entry]",
           "Type=Application",
-          "Name=Markdown Editor",
+          "Name=MushinDraft",
           "Exec=xdg-open https://evil.example/?next=https://markdown.ericperret.org/",
           "",
         ].join("\n"),
@@ -132,7 +144,7 @@ print(json.dumps([
         [
           "[Desktop Entry]",
           "Type=Application",
-          "Name=Markdown Editor",
+          "Name=MushinDraft",
           "Exec=xdg-open https://markdown.ericperret.org.evil.example/",
           "",
         ].join("\n"),
@@ -142,7 +154,7 @@ print(json.dumps([
         [
           "[Desktop Entry]",
           "Type=Application",
-          "Name=Markdown Editor",
+          "Name=MushinDraft",
           "Exec=/tmp/payload",
           "Comment=see https://markdown.ericperret.org/",
           "",
@@ -153,7 +165,7 @@ print(json.dumps([
         [
           "[Desktop Entry]",
           "Type=Application",
-          "Name=Markdown Editor",
+          "Name=MushinDraft",
           "Exec=google-chrome --app-id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "StartupWMClass=crx_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "",
@@ -165,6 +177,7 @@ print(json.dumps([
 import json
 print(json.dumps([
   mod.linux_desktop_is_production(Path(${JSON.stringify(production)})),
+  mod.linux_desktop_is_production(Path(${JSON.stringify(legacyName)})),
   mod.linux_desktop_is_production(Path(${JSON.stringify(spoofed)})),
   mod.linux_desktop_is_production(Path(${JSON.stringify(lookalike)})),
   mod.linux_desktop_is_production(Path(${JSON.stringify(commentOnly)})),
@@ -172,7 +185,7 @@ print(json.dumps([
 ]))
 `),
       );
-      assert.deepEqual(matches, [true, false, false, false, false]);
+      assert.deepEqual(matches, [true, true, false, false, false, false]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -183,7 +196,7 @@ print(json.dumps([
     try {
       const chrome = path.join(dir, "Chrome.app");
       const safari = path.join(dir, "Safari.app");
-      const named = path.join(dir, "Markdown Editor.app");
+      const named = path.join(dir, "MushinDraft.app");
       for (const app of [chrome, safari, named]) {
         fs.mkdirSync(path.join(app, "Contents"), { recursive: true });
       }
@@ -216,7 +229,7 @@ print(json.dumps([
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleName</key>
-<string>Markdown Editor</string>
+<string>MushinDraft</string>
 </dict></plist>`,
       );
 

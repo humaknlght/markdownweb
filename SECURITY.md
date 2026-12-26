@@ -1,6 +1,6 @@
 # Security Policy
 
-Markdown Editor is a client-side app. Markdown is rendered in the browser; this project does not run a server that stores or processes document contents.
+MushinDraft is a client-side Markdown editor. Markdown is rendered in the browser; this project does not run a server that stores or processes document contents.
 
 Accepted Markdown is painted into a sandboxed preview iframe (`allow-same-origin` without `allow-scripts` or `allow-popups`) with its own Content Security Policy that blocks scripts and remote subresources. Leaving links are opened from a parent bridge. The temporary PDF print iframe uses the same base sandbox (plus `allow-modals` so `window.print()` works) and the exported HTML document carries the same CSP. DOMPurify and remote-media stripping remain defense in depth. Same-origin without scripts is intentional so the parent can write/measure the frame; enabling `allow-scripts` on that sandbox would be a security regression. Chrome DevTools may log `Blocked script execution … allow-scripts` for those frames while the inspector is open (it cannot instrument a no-scripts sandbox); that is DevTools-only noise, not an app failure. Main-app CSP names child helpers with `frame-src 'self'` (mermaid-sandbox, url-fetch-helper, preview frames).
 

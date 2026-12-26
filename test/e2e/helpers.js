@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { expect } from "playwright/test";
 
 /**
- * Shared Playwright helpers for Markdown Editor e2e tests.
+ * Shared Playwright helpers for MushinDraft e2e tests.
  * @param {import('playwright/test').Page} page
  * @param {{ cloudOnly?: boolean, aiFeatures?: "on" | "prompt" }} [options]
  */
@@ -546,7 +546,7 @@ export async function openFreshApp(page, path = "/", options = {}) {
   await waitForAppReady(page);
   await expect(page.locator("#editor")).toHaveValue("");
   await expect(previewLocator(page)).not.toContainText(
-    "How to use Markdown Editor",
+    "How to use MushinDraft",
   );
 }
 
