@@ -1,4 +1,4 @@
-# Markdown Editor — Apache production config
+# MushinDraft — Apache production config
 # Deploy the entire dist/ folder to your document root (or VirtualHost Directory).
 
 DirectoryIndex index.html

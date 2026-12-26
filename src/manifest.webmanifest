@@ -1,6 +1,6 @@
 {
-  "name": "Markdown Editor",
-  "short_name": "MD Editor",
+  "name": "MushinDraft",
+  "short_name": "MushinDraft",
   "description": "Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, and optional Drive or Gist. Everything runs securely in your browser.",
   "id": "./",
   "start_url": "./?source=pwa",

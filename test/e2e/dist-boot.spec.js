@@ -40,7 +40,7 @@ test.describe("production bundle (dist)", () => {
     expect(appPreload).toMatch(/app\.[a-f0-9]{8}\.js$/);
 
     await expect(previewLocator(page, "h1").first()).toContainText(
-      "Markdown Editor",
+      "MushinDraft",
     );
     await expect(page.locator("#preview-pane")).not.toHaveAttribute(
       "aria-busy",
@@ -52,7 +52,7 @@ test.describe("production bundle (dist)", () => {
     await waitForAppReady(page);
     expect(await appEntryScript(page)).toMatch(/\/app\.[a-f0-9]{8}\.js$/);
     await expect(previewLocator(page, "h1").first()).toContainText(
-      "Markdown Editor",
+      "MushinDraft",
     );
     await expect(page.locator("#preview-loading-cursor")).toBeHidden();
   });

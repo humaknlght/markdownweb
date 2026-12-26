@@ -324,7 +324,7 @@ export async function createPrfVaultKey() {
         challenge,
         rp: {
           id: location.hostname,
-          name: "Markdown Editor",
+          name: "MushinDraft",
         },
         user: {
           id: userId,

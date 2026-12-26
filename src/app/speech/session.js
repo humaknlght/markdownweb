@@ -167,8 +167,8 @@ export function updateSpeechMediaSession() {
 
     const track = state.speechTracks[state.speechTrackIndex];
     const trackCount = state.speechTracks.length;
-    const title = track?.title || state.currentFileName || "Markdown Editor";
-    const artist = state.currentFileName || "Markdown Editor";
+    const title = track?.title || state.currentFileName || "MushinDraft";
+    const artist = state.currentFileName || "MushinDraft";
     const album =
       trackCount > 1
         ? `${state.speechTrackIndex + 1} / ${trackCount}`

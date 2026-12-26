@@ -1,15 +1,15 @@
 # Install the review-markdown skill
 
-This skill tells Claude, Gemini, Grok, and ChatGPT to open Markdown in [Markdown Editor](https://markdown.ericperret.org/), install the app when it is missing, and send later edits back to the same file so you can **Reload and Diff**.
+This skill tells Claude, Gemini, Grok, and ChatGPT to open Markdown in [MushinDraft](https://markdown.ericperret.org/), install the app when it is missing, and send later edits back to the same file so you can **Reload and Diff**.
 
 The skill folder is `skills/review-markdown/`. Zip that folder so the archive contains `review-markdown/SKILL.md`.
 
-In Markdown Editor, open **More → Install AI skill** to copy the CLI command or download the zip from the app.
+In MushinDraft, open **More → Install AI skill** to copy the CLI command or download the zip from the app.
 
 Verify the download before installing. Compare the zip SHA-256 shown in that dialog with a hash from this GitHub file, not only from the website. The current helper and skill hashes are:
 
-- `scripts/open_markdown.py`: `ee662a9749a514308fa42c3ccd6a1e374f92e4da3c5783bf171b510b81288322`
-- `SKILL.md`: `6c6cd59b13aad2b07777ac090b709189e4568b90a25bf230c9f4b33dead0aeda`
+- `scripts/open_markdown.py`: `ed529bb290131ad6df5a39a7ec64f8a6e6a17537f454b48d04176f98e5d1d654`
+- `SKILL.md`: `2dd7b5936084dcacd7919ff4ffe1bfc27133a44f363c64ae030f13eac5ab6b2b`
 
 ```bash
 shasum -a 256 review-markdown.zip
@@ -48,4 +48,4 @@ Grok Build: copy the folder to `~/.grok/skills/review-markdown/`.
 
 ## After the skill is installed
 
-Ask the assistant for a plan or document in Markdown. It should write a `.md` file, open it in Markdown Editor, and on later edits leave the file in place so you can diff the changes in the app.
+Ask the assistant for a plan or document in Markdown. It should write a `.md` file, open it in MushinDraft, and on later edits leave the file in place so you can diff the changes in the app.

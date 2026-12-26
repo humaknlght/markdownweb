@@ -46,7 +46,7 @@ export function resolveContentSource() {
 }
 
 export function updateDocumentTitle() {
-  const base = "Markdown Editor";
+  const base = "MushinDraft";
   document.title = state.currentFileName
     ? `${state.currentFileName} · ${base}`
     : base;

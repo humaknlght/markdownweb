@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Privacy Policy — Markdown Editor</title>
+  <title>Privacy Policy — MushinDraft</title>
   <meta
     name="description"
-    content="Privacy policy for Markdown Editor: how local drafts, optional Google Drive and GitHub Gist, and analytics-free browsing work."
+    content="Privacy policy for MushinDraft: how local drafts, optional Google Drive and GitHub Gist, and analytics-free browsing work."
   />
   <link rel="canonical" href="https://markdown.ericperret.org/privacy.html" />
   <link rel="stylesheet" href="styles/privacy.css" />
 </head>
 <body>
   <main>
-    <p class="meta"><a href="./">← Markdown Editor</a></p>
+    <p class="meta"><a href="./">← MushinDraft</a></p>
     <h1>Privacy Policy</h1>
     <p class="meta">Last updated: 20 December 2026</p>
 
     <p>
-      Markdown Editor (<a href="https://markdown.ericperret.org/">https://markdown.ericperret.org/</a>)
+      MushinDraft (<a href="https://markdown.ericperret.org/">https://markdown.ericperret.org/</a>)
       is a browser-based Markdown editor. This policy explains what data the app handles and what it does not.
     </p>
 
@@ -61,7 +61,7 @@
       (under the app’s <code>markdown-editor</code> folder), not your entire Drive.
     </p>
     <ul>
-      <li>Access tokens stay in the browser for Drive API calls, held in memory for the current tab only (not written to sessionStorage). Across refresh or a new tab they are sealed with a WebAuthn passkey (PRF) as ciphertext in localStorage and require Unlock; without a passkey seal, refresh requires Connect again. Tokens are not sent to the Markdown Editor operator’s server.</li>
+      <li>Access tokens stay in the browser for Drive API calls, held in memory for the current tab only (not written to sessionStorage). Across refresh or a new tab they are sealed with a WebAuthn passkey (PRF) as ciphertext in localStorage and require Unlock; without a passkey seal, refresh requires Connect again. Tokens are not sent to the MushinDraft operator’s server.</li>
       <li>File names and contents you open or save go between your browser and Google’s Drive API.</li>
       <li>Google’s use of account data is governed by
         <a href="https://policies.google.com/privacy" rel="noopener">Google’s Privacy Policy</a>.</li>
@@ -73,7 +73,7 @@
     <p>
       If the host enables GitHub Gist and you choose <strong>Connect Gist</strong>, you paste a fine-grained personal access token with Gists permission.
       The token stays in the browser (memory, optionally sealed with a WebAuthn passkey) and is sent only to
-      <code>https://api.github.com</code> for listing, opening, and saving gist files. It is not sent to the Markdown Editor operator’s server.
+      <code>https://api.github.com</code> for listing, opening, and saving gist files. It is not sent to the MushinDraft operator’s server.
     </p>
     <ul>
       <li>Gist file names and contents you open or save go between your browser and GitHub’s API.</li>
