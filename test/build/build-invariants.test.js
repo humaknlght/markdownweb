@@ -86,7 +86,7 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       assert.match(ht, /require-trusted-types-for 'script'/);
       assert.match(
         ht,
-        /Link "<\.\/GUIDE\.[a-f0-9]{8}\.md>;rel=prefetch,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin"/,
+        /Link "<https:\/\/cdn\.jsdelivr\.net>;rel=preconnect;crossorigin,<\.\/GUIDE\.[a-f0-9]{8}\.md>;rel=prefetch,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin,<\.\/chunk-[A-Z0-9]+\.js>;rel=preload;as=script;crossorigin"/,
       );
       assert.match(ht, /FileETag MTime Size/);
       assert.match(ht, /FilesMatch "\^sw\\.js/);

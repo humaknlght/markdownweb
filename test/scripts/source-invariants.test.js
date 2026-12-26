@@ -203,12 +203,10 @@ describe("static source invariants", () => {
       firstPreloadAt < 0 || importMapAt < firstPreloadAt,
       "import map must precede modulepreload links",
     );
-    const preconnectAt = html.indexOf(
-      '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>',
-    );
-    assert.ok(
-      preconnectAt > importMapAt,
-      "jsDelivr preconnect must follow the import map",
+    assert.doesNotMatch(
+      html,
+      /rel="preconnect"/,
+      "jsDelivr preconnect belongs on the HTML Link response header",
     );
     assert.doesNotMatch(
       html,
@@ -558,6 +556,14 @@ describe("static source invariants", () => {
     );
     assert.match(ht, /rel=prefetch/);
     assert.match(ht, /rel=preload;as=script;crossorigin/);
+    assert.match(
+      ht,
+      /<https:\/\/cdn\.jsdelivr\.net>;rel=preconnect;crossorigin/,
+    );
+    assert.match(
+      await fs.readFile(path.join(root, "scripts/serve.mjs"), "utf8"),
+      /<https:\/\/cdn\.jsdelivr\.net>;rel=preconnect;crossorigin/,
+    );
     assert.match(ht, /web-share=\(\)/);
     assert.match(ht, /autoplay=\(self\)/);
     assert.match(ht, /fullscreen=\(self\)/);

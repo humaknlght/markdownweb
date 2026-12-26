@@ -201,7 +201,7 @@ const HTML_HEADERS = {
   "Permissions-Policy": MAIN_PERMISSIONS_POLICY,
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": contentSecurityPolicy,
-  Link: `<${guideUrl}>;rel=prefetch,<${phononUrl}>;rel=preload;as=script;crossorigin,<${mermaidUrl}>;rel=preload;as=script;crossorigin,<${filesUrl}>;rel=preload;as=script;crossorigin`,
+  Link: `<https://cdn.jsdelivr.net>;rel=preconnect;crossorigin,<${guideUrl}>;rel=prefetch,<${phononUrl}>;rel=preload;as=script;crossorigin,<${mermaidUrl}>;rel=preload;as=script;crossorigin,<${filesUrl}>;rel=preload;as=script;crossorigin`,
   "X-Frame-Options": "DENY",
   "Cross-Origin-Embedder-Policy": "require-corp",
   "X-Content-Type-Options": "nosniff",
