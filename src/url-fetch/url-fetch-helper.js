@@ -4,8 +4,10 @@
  */
 
 import {
+  authorizationAllowedForFetchUrl,
   fileNameFromUrl,
   isAllowedFetchContentType,
+  isTrustedUrlFetchSender,
   isUrlFetchMessage,
   makeUrlFetchMessage,
   parseHttpsUrl,
@@ -59,7 +61,7 @@ async function fetchText(urlString, authorization) {
     Accept:
       "application/vnd.github.raw, text/*, application/json;q=0.9, */*;q=0.8",
   };
-  if (authorization) {
+  if (authorization && authorizationAllowedForFetchUrl(urlString)) {
     headers.Authorization = authorization;
   }
 
@@ -186,7 +188,7 @@ async function fetchText(urlString, authorization) {
 }
 
 window.addEventListener("message", (event) => {
-  if (event.origin !== window.location.origin) return;
+  if (!isTrustedUrlFetchSender(event, window)) return;
   if (!isUrlFetchMessage(event.data)) return;
   if (event.data.action !== "fetch") return;
   const req = typeof event.data.req === "string" ? event.data.req : "";

@@ -16,10 +16,12 @@ import {
   tokenAllowedFor,
 } from "../../src/url-fetch/github-url.js";
 import {
+  authorizationAllowedForFetchUrl,
   fileNameFromUrl,
   isAllowedFetchContentType,
   isAuthGatedHost,
   isBlockedFetchHost,
+  isTrustedUrlFetchSender,
   isUrlFetchMessage,
   makeUrlFetchMessage,
   parseHttpsUrl,
@@ -71,6 +73,116 @@ describe("url-fetch-api", () => {
     assert.equal(
       parseHttpsUrl("https://[::ffff:169.254.169.254]/latest/meta-data"),
       null,
+    );
+  });
+
+  it("blocks trailing-dot localhost names and extra non-public IPv4 ranges", () => {
+    assert.equal(isBlockedFetchHost("localhost."), true);
+    assert.equal(isBlockedFetchHost("foo.local."), true);
+    assert.equal(isBlockedFetchHost("printer.localhost."), true);
+    assert.equal(parseHttpsUrl("https://localhost./a.md"), null);
+    assert.equal(
+      parseHttpsUrl("https://example.com./a.md")?.hostname,
+      "example.com.",
+    );
+    assert.equal(isBlockedFetchHost("100.64.0.1"), true);
+    assert.equal(isBlockedFetchHost("192.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("198.18.0.1"), true);
+    assert.equal(isBlockedFetchHost("198.19.255.1"), true);
+    assert.equal(isBlockedFetchHost("224.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("255.255.255.255"), true);
+    assert.equal(isBlockedFetchHost("8.8.8.8"), false);
+    assert.equal(isBlockedFetchHost("example.com."), false);
+  });
+
+  it("blocks IPv6 forms that embed loopback or private IPv4", () => {
+    assert.equal(isBlockedFetchHost("::"), true);
+    assert.equal(isBlockedFetchHost("[::]"), true);
+    assert.equal(isBlockedFetchHost("::7f00:1"), true);
+    assert.equal(isBlockedFetchHost("::127.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("64:ff9b::7f00:1"), true);
+    assert.equal(isBlockedFetchHost("64:ff9b::127.0.0.1"), true);
+    assert.equal(isBlockedFetchHost("2002:7f00:1::"), true);
+    assert.equal(isBlockedFetchHost("::ffff:0:7f00:1"), true);
+    assert.equal(isBlockedFetchHost("::ffff:0:127.0.0.1"), true);
+    assert.equal(parseHttpsUrl("https://[::]/a.md"), null);
+    assert.equal(parseHttpsUrl("https://[::7f00:1]/a.md"), null);
+    assert.equal(parseHttpsUrl("https://[64:ff9b::7f00:1]/a.md"), null);
+    assert.equal(parseHttpsUrl("https://[2002:7f00:1::]/a.md"), null);
+    assert.equal(parseHttpsUrl("https://[::ffff:0:127.0.0.1]/a.md"), null);
+    assert.equal(isBlockedFetchHost("2001:4860:4860::8888"), false);
+    assert.equal(isBlockedFetchHost("64:ff9b::808:808"), false);
+    assert.equal(isBlockedFetchHost("2002:808:808::"), false);
+    assert.equal(
+      parseHttpsUrl("https://[2001:4860:4860::8888]/a.md")?.hostname,
+      "[2001:4860:4860::8888]",
+    );
+  });
+
+  it("accepts helper messages only from a framed same-origin parent", () => {
+    const parent = {};
+    const view = {
+      parent,
+      location: { origin: "https://markdown.example" },
+    };
+    assert.equal(
+      isTrustedUrlFetchSender(
+        { source: parent, origin: "https://markdown.example" },
+        view,
+      ),
+      true,
+    );
+    assert.equal(
+      isTrustedUrlFetchSender(
+        { source: {}, origin: "https://markdown.example" },
+        view,
+      ),
+      false,
+    );
+    assert.equal(
+      isTrustedUrlFetchSender(
+        { source: parent, origin: "https://evil.example" },
+        view,
+      ),
+      false,
+    );
+    const top = { location: { origin: "https://markdown.example" } };
+    top.parent = top;
+    assert.equal(
+      isTrustedUrlFetchSender(
+        { source: top, origin: "https://markdown.example" },
+        top,
+      ),
+      false,
+    );
+  });
+
+  it("allows Authorization only on GitHub-style API URLs", () => {
+    assert.equal(
+      authorizationAllowedForFetchUrl(
+        "https://api.github.com/repos/a/b/contents/x.md",
+      ),
+      true,
+    );
+    assert.equal(
+      authorizationAllowedForFetchUrl(
+        "https://git.example.test/api/v3/repos/a/b/contents/x.md",
+      ),
+      true,
+    );
+    assert.equal(
+      authorizationAllowedForFetchUrl("https://example.com/readme.md"),
+      false,
+    );
+    assert.equal(
+      authorizationAllowedForFetchUrl(
+        "https://raw.githubusercontent.com/a/b/main/x.md",
+      ),
+      false,
+    );
+    assert.equal(
+      authorizationAllowedForFetchUrl("https://localhost/api/v3/repos"),
+      false,
     );
   });
 

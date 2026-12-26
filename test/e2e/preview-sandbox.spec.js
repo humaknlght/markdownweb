@@ -136,4 +136,43 @@ test.describe("preview sandbox isolation", () => {
     expect(imgState.src == null || imgState.src === "").toBe(true);
     expect(remoteHits).toEqual([]);
   });
+
+  test("preview leaving links cancel middle-click and auxclick", async ({
+    page,
+  }) => {
+    await openFreshApp(page);
+    await page
+      .locator("#editor")
+      .fill("# Links\n\n[Leave](https://example.com/out)\n");
+    await expect
+      .poll(async () => headingText(previewLocator(page, "h1")))
+      .toBe("Links");
+
+    const result = await page.evaluate(() => {
+      const frame = document.getElementById("preview-frame");
+      const doc = frame?.contentDocument;
+      const anchor = doc?.querySelector(
+        '#preview a[href="https://example.com/out"]',
+      );
+      if (!doc || !anchor) return { found: false };
+      const before = doc.URL;
+      const event = new MouseEvent("auxclick", {
+        bubbles: true,
+        cancelable: true,
+        button: 1,
+      });
+      const dispatched = anchor.dispatchEvent(event);
+      return {
+        found: true,
+        defaultPrevented: event.defaultPrevented,
+        dispatched,
+        sameDocument: doc.URL === before,
+        frameHref: frame?.contentWindow?.location?.href || "",
+      };
+    });
+
+    expect(result.found).toBe(true);
+    expect(result.defaultPrevented).toBe(true);
+    expect(result.sameDocument).toBe(true);
+  });
 });

@@ -232,6 +232,23 @@ describe("security pen: export XSS", () => {
     assert.match(html, /before/);
     assert.match(html, /after/);
   });
+
+  it("strips remote srcset, poster, and CSS url() from exported HTML", () => {
+    const { window: win } = new JSDOM("<!DOCTYPE html>", {
+      url: "https://example.test/",
+    });
+    previousWindow = globalThis.window;
+    globalThis.window = /** @type {Window} */ (/** @type {unknown} */ (win));
+    const el = win.document.createElement("article");
+    el.innerHTML = [
+      `<img alt="set" srcset="https://evil.test/a.png 1x">`,
+      `<video poster="https://evil.test/p.jpg"></video>`,
+      `<div style="background-image:url(https://evil.test/bg.png)">x</div>`,
+    ].join("");
+    const html = cleanPreviewHtml(el);
+    assert.doesNotMatch(html, /https:\/\/evil\.test/);
+    assert.match(html, /md-remote-media-blocked/);
+  });
 });
 
 describe("security pen: safe media URI", () => {

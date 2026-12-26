@@ -211,6 +211,18 @@ describe("DOM exporters", () => {
     assert.match(doc, /--mermaid-exclude:\s*#161b22/);
   });
 
+  it("strips remote srcset and poster URLs from export HTML", () => {
+    try {
+      const el = previewWith(
+        `<img alt="x" srcset="https://evil.test/a.png 2x"><video poster="https://evil.test/p.jpg"></video>`,
+      );
+      const html = cleanPreviewHtml(el);
+      assert.doesNotMatch(html, /https:\/\/evil\.test/);
+    } finally {
+      restoreWindow();
+    }
+  });
+
   it("strips scripts and event handlers from export HTML", () => {
     try {
       const el = previewWith(

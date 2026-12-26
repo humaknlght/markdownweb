@@ -13,7 +13,8 @@ const REMOTE_MEDIA_TAGS = new Set([
   "track",
 ]);
 
-const MEDIA_ATTRS = ["src", "href", "xlink:href"];
+const MEDIA_ATTRS = ["src", "href", "xlink:href", "poster"];
+const SRCSET_ATTRS = ["srcset", "imagesrcset"];
 
 /**
  * @param {string} value
@@ -82,6 +83,34 @@ function clearMediaAttr(node, attr) {
 }
 
 /**
+ * True when every srcset candidate is safe to load without a remote host.
+ * @param {string} value
+ * @returns {boolean}
+ */
+export function isSafeSrcset(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return true;
+  for (const candidate of raw.split(",")) {
+    const url = candidate.trim().split(/\s+/)[0] || "";
+    if (url && !isSafeMediaUri(url)) return false;
+  }
+  return true;
+}
+
+/**
+ * Drop remote `url(...)` values from a CSS declaration list.
+ * @param {string} style
+ * @returns {string}
+ */
+export function stripRemoteCssUrls(style) {
+  return String(style || "").replace(
+    /url\(\s*(['"]?)(.*?)\1\s*\)/gi,
+    (match, _quote, url) =>
+      isSafeMediaUri(String(url).trim()) ? match : "none",
+  );
+}
+
+/**
  * Strip remote media URLs from a DOM node (DOMPurify afterSanitizeAttributes).
  * Adds `md-remote-media-blocked` when an http(s) src/href was removed.
  * @param {Element} node
@@ -89,16 +118,36 @@ function clearMediaAttr(node, attr) {
 export function stripRemoteMediaAttributes(node) {
   if (node?.nodeType !== 1) return;
   const tag = node.tagName?.toLowerCase?.() || "";
-  if (!REMOTE_MEDIA_TAGS.has(tag)) return;
 
   let blocked = false;
-  for (const attr of MEDIA_ATTRS) {
-    const value = readMediaAttr(node, attr);
-    if (value == null) continue;
-    if (isSafeMediaUri(value)) continue;
-    clearMediaAttr(node, attr);
+  if (REMOTE_MEDIA_TAGS.has(tag)) {
+    for (const attr of MEDIA_ATTRS) {
+      const value = readMediaAttr(node, attr);
+      if (value == null) continue;
+      if (isSafeMediaUri(value)) continue;
+      clearMediaAttr(node, attr);
+      blocked = true;
+    }
+  }
+
+  for (const attr of SRCSET_ATTRS) {
+    if (!node.hasAttribute?.(attr)) continue;
+    const value = node.getAttribute(attr);
+    if (value == null || isSafeSrcset(value)) continue;
+    node.removeAttribute(attr);
     blocked = true;
   }
+
+  if (node.hasAttribute?.("style")) {
+    const style = node.getAttribute("style") || "";
+    const next = stripRemoteCssUrls(style);
+    if (next !== style) {
+      if (next.trim()) node.setAttribute("style", next);
+      else node.removeAttribute("style");
+      blocked = true;
+    }
+  }
+
   if (blocked) {
     node.classList?.add?.("md-remote-media-blocked");
     if (tag === "img" && !node.getAttribute("alt")) {

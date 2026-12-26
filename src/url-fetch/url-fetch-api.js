@@ -84,13 +84,130 @@ function isBlockedIpv4(host) {
   if (!v4) return false;
   const octets = v4.slice(1).map((n) => Number(n));
   if (octets.some((n) => n > 255)) return true;
-  const [a, b] = octets;
+  const [a, b, c] = octets;
   if (a === 10) return true;
   if (a === 127) return true;
   if (a === 0) return true;
   if (a === 169 && b === 254) return true;
   if (a === 192 && b === 168) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
+  // CGNAT, IETF protocol assignments, benchmarking, multicast, reserved/broadcast.
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 192 && b === 0 && c === 0) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+/**
+ * Expand a literal IPv6 hostname to eight 16-bit hextets.
+ * Accepts compressed forms and a trailing dotted-IPv4 suffix.
+ * @param {string} host Lowercased hostname without brackets.
+ * @returns {number[] | null}
+ */
+function expandIpv6Hextets(host) {
+  if (!host.includes(":")) return null;
+  let value = host;
+  const dotted = /:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value);
+  if (dotted) {
+    const octets = dotted[1].split(".").map((n) => Number(n));
+    if (octets.some((n) => n > 255)) return null;
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    value = `${value.slice(0, dotted.index + 1)}${hi}:${lo}`;
+  }
+
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  /** @param {string} part */
+  const split = (part) => (part ? part.split(":") : []);
+  const left = split(halves[0] || "");
+  const right = halves.length === 2 ? split(halves[1] || "") : [];
+  if (
+    left.some((part) => !/^[0-9a-f]{1,4}$/.test(part)) ||
+    right.some((part) => !/^[0-9a-f]{1,4}$/.test(part))
+  ) {
+    return null;
+  }
+  if (halves.length === 1) {
+    if (left.length !== 8) return null;
+    return left.map((part) => Number.parseInt(part, 16));
+  }
+  const fill = 8 - left.length - right.length;
+  if (fill < 0) return null;
+  return [
+    ...left.map((part) => Number.parseInt(part, 16)),
+    ...Array.from({ length: fill }, () => 0),
+    ...right.map((part) => Number.parseInt(part, 16)),
+  ];
+}
+
+/**
+ * @param {number[]} hextets
+ * @param {number} hiIndex
+ * @returns {string}
+ */
+function ipv4FromHextets(hextets, hiIndex) {
+  const hi = hextets[hiIndex] ?? 0;
+  const lo = hextets[hiIndex + 1] ?? 0;
+  return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+}
+
+/**
+ * @param {number[]} h Eight IPv6 hextets.
+ * @returns {boolean}
+ */
+function isBlockedIpv6Hextets(h) {
+  if (h.every((part) => part === 0)) return true;
+  if (h.slice(0, 7).every((part) => part === 0) && h[7] === 1) return true;
+  // Link-local fe80::/10 and unique-local fc00::/7.
+  if ((h[0] & 0xffc0) === 0xfe80) return true;
+  if ((h[0] & 0xfe00) === 0xfc00) return true;
+
+  const mapped =
+    h[0] === 0 &&
+    h[1] === 0 &&
+    h[2] === 0 &&
+    h[3] === 0 &&
+    h[4] === 0 &&
+    h[5] === 0xffff;
+  if (mapped) return isBlockedIpv4(ipv4FromHextets(h, 6));
+
+  // Deprecated IPv4-compatible ::/96 (except :: and ::1 handled above).
+  const compatible =
+    h[0] === 0 &&
+    h[1] === 0 &&
+    h[2] === 0 &&
+    h[3] === 0 &&
+    h[4] === 0 &&
+    h[5] === 0;
+  if (compatible) return isBlockedIpv4(ipv4FromHextets(h, 6));
+
+  // IPv4-translated ::ffff:0:0/96.
+  const translated =
+    h[0] === 0 &&
+    h[1] === 0 &&
+    h[2] === 0 &&
+    h[3] === 0 &&
+    h[4] === 0xffff &&
+    h[5] === 0;
+  if (translated) return isBlockedIpv4(ipv4FromHextets(h, 6));
+
+  // NAT64 well-known prefix 64:ff9b::/96.
+  if (
+    h[0] === 0x64 &&
+    h[1] === 0xff9b &&
+    h[2] === 0 &&
+    h[3] === 0 &&
+    h[4] === 0 &&
+    h[5] === 0
+  ) {
+    return isBlockedIpv4(ipv4FromHextets(h, 6));
+  }
+
+  // 6to4 2002::/16 embeds IPv4 in the next 32 bits.
+  if (h[0] === 0x2002) return isBlockedIpv4(ipv4FromHextets(h, 1));
+
   return false;
 }
 
@@ -105,10 +222,11 @@ function isBlockedIpv4(host) {
  * @returns {boolean}
  */
 export function isBlockedFetchHost(hostname) {
-  const host = String(hostname || "")
+  let host = String(hostname || "")
     .trim()
     .toLowerCase()
     .replace(/^\[|\]$/g, "");
+  while (host.endsWith(".")) host = host.slice(0, -1);
   if (!host) return true;
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   if (host === "local" || host.endsWith(".local")) return true;
@@ -120,22 +238,47 @@ export function isBlockedFetchHost(hostname) {
   // IPv4 (including dotted decimals only).
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return isBlockedIpv4(host);
 
-  // IPv6 link-local (fe80::/10), unique-local (fc00::/7), loopback variants.
   if (host.includes(":")) {
-    if (host === "0:0:0:0:0:0:0:1" || host === "0:0:0:0:0:0:0:0") return true;
-    const head = host.split(":", 1)[0] || "";
-    if (/^fe[89ab]/i.test(head)) return true;
-    if (/^f[cd]/i.test(head)) return true;
-    return false;
+    const hextets = expandIpv6Hextets(host);
+    if (!hextets) return true;
+    return isBlockedIpv6Hextets(hextets);
   }
 
   return false;
 }
 
 /**
+ * Helper fetch requests must come from the framing parent on the same origin.
+ * @param {{ source: unknown, origin: string }} event
+ * @param {{ parent: unknown, location: { origin: string } }} view
+ * @returns {boolean}
+ */
+export function isTrustedUrlFetchSender(event, view) {
+  if (!view || view.parent === view) return false;
+  if (event?.source !== view.parent) return false;
+  return event.origin === view.location.origin;
+}
+
+/**
+ * True when a helper Authorization header may be sent with this URL.
+ * Tokens go only to api.github.com or a GitHub-style `/api/v3/` endpoint.
+ * @param {string} urlString
+ * @returns {boolean}
+ */
+export function authorizationAllowedForFetchUrl(urlString) {
+  const url = parseHttpsUrl(urlString);
+  if (!url) return false;
+  let host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  while (host.endsWith(".")) host = host.slice(0, -1);
+  if (host === "api.github.com") return true;
+  return url.pathname === "/api/v3" || url.pathname.startsWith("/api/v3/");
+}
+
+/**
  * Absolute https URLs only (no credentials in the URL userinfo).
- * Blocks localhost / private / link-local / IPv4-mapped hostnames (see
- * {@link isBlockedFetchHost}; DNS rebinding remains a residual browser risk).
+ * Blocks localhost / private / link-local / IPv4-mapped / IPv6-embedded
+ * hostnames (see {@link isBlockedFetchHost}; DNS rebinding remains a residual
+ * browser risk).
  * @param {string} value
  * @returns {URL | null}
  */

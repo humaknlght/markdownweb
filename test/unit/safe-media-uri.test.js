@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import {
   isSafeMediaUri,
+  isSafeSrcset,
+  stripRemoteCssUrls,
   stripRemoteMediaAttributes,
 } from "../../src/lib/safe-media-uri.js";
 
@@ -40,5 +42,39 @@ describe("safe-media-uri", () => {
       use.getAttributeNS("http://www.w3.org/1999/xlink", "href"),
       null,
     );
+  });
+
+  it("strips remote srcset, poster, and CSS url() values", () => {
+    assert.equal(isSafeSrcset("./a.png 1x, ./b.png 2x"), true);
+    assert.equal(isSafeSrcset("./a.png 1x, https://evil.test/b.png 2x"), false);
+    assert.equal(
+      stripRemoteCssUrls("background:url(https://evil.test/x.png) center"),
+      "background:none center",
+    );
+    assert.equal(
+      stripRemoteCssUrls("background:url(./local.png)"),
+      "background:url(./local.png)",
+    );
+
+    const { window: win } = new JSDOM(`<!DOCTYPE html><div id="root"></div>`);
+    const root = win.document.getElementById("root");
+    root.innerHTML =
+      `<img alt="x" srcset="https://evil.test/a.png 1x, ./ok.png 2x">` +
+      `<video poster="https://evil.test/p.jpg"></video>` +
+      `<div style="background:url(https://evil.test/bg.png);color:red"></div>` +
+      `<link rel="preload" as="image" imagesrcset="https://evil.test/c.png 1x">`;
+    const img = root.querySelector("img");
+    const video = root.querySelector("video");
+    const div = root.querySelector("div");
+    const link = root.querySelector("link");
+    assert.ok(img && video && div && link);
+    stripRemoteMediaAttributes(img);
+    stripRemoteMediaAttributes(video);
+    stripRemoteMediaAttributes(div);
+    stripRemoteMediaAttributes(link);
+    assert.equal(img.hasAttribute("srcset"), false);
+    assert.equal(video.hasAttribute("poster"), false);
+    assert.equal(div.getAttribute("style"), "background:none;color:red");
+    assert.equal(link.hasAttribute("imagesrcset"), false);
   });
 });
