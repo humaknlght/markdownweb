@@ -342,12 +342,11 @@ export function initPreviewFrame() {
 /**
  * Open leaving preview links from the parent window.
  * Hash / empty hrefs stay in-frame; only allowlisted schemes are opened.
+ * Cancels click and auxclick so middle-click cannot navigate the frame.
  * @param {MouseEvent} e
  */
 function handlePreviewLinkClick(e) {
   if (e.defaultPrevented) return;
-  // Primary button only; modified clicks still go through the same safe opener.
-  if (typeof e.button === "number" && e.button !== 0) return;
   const rawTarget = /** @type {Element | null} */ (e.target);
   const anchor = rawTarget?.closest?.("a[href]");
   if (!anchor) return;
@@ -416,6 +415,9 @@ function bindPreviewFrameInputBridge(doc) {
   doc.addEventListener("click", (e) => {
     hooks.closeOverflowMenu?.();
     loadedFilesHost()?.closeFilesContextMenu();
+    handlePreviewLinkClick(e);
+  });
+  doc.addEventListener("auxclick", (e) => {
     handlePreviewLinkClick(e);
   });
 

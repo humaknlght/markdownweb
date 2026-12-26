@@ -1,4 +1,8 @@
 import { patchElementDecls } from "../../lib/doc-style.js";
+import {
+  isSameDocumentHref,
+  openSafeExternalUrl,
+} from "../../lib/link-targets.js";
 import { trustedStaticHtml, writeTrustedHtml } from "../../lib/trusted-html.js";
 import {
   buildPreviewFrameCsp,
@@ -103,7 +107,38 @@ function prepareZoomStageDocument() {
     style.textContent = css;
     live.head?.appendChild(style);
   }
+  bindZoomStageLeavingLinks(live);
   return live;
+}
+
+/**
+ * Cancel leaving zoom-stage links and open them from the parent allowlist.
+ * @param {MouseEvent} e
+ */
+function handleZoomStageLinkClick(e) {
+  if (e.defaultPrevented) return;
+  const rawTarget = /** @type {Element | null} */ (e.target);
+  const anchor = rawTarget?.closest?.("a[href]");
+  if (!anchor) return;
+  const href = anchor.getAttribute("href");
+  if (isSameDocumentHref(href)) return;
+  e.preventDefault();
+  openSafeExternalUrl(href, window.location.href);
+}
+
+/**
+ * @param {Document} doc
+ */
+function bindZoomStageLeavingLinks(doc) {
+  if (
+    !doc?.documentElement ||
+    doc.documentElement.dataset.mdLinkBridge === "1"
+  ) {
+    return;
+  }
+  doc.documentElement.dataset.mdLinkBridge = "1";
+  doc.addEventListener("click", handleZoomStageLinkClick);
+  doc.addEventListener("auxclick", handleZoomStageLinkClick);
 }
 
 export function ensureMermaidZoomControls(host) {
