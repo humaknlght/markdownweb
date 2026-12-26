@@ -31,6 +31,13 @@ test.describe("production bundle (dist)", () => {
 
     // Content-hashed entry only exists in dist/. Proves this is not `src/`.
     expect(await appEntryScript(page)).toMatch(/\/app\.[a-f0-9]{8}\.js$/);
+    const appPreload = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('link[rel="modulepreload"]')]
+          .map((link) => link.getAttribute("href") || "")
+          .find((href) => /(?:^|\/)app\.[a-f0-9]{8}\.js$/.test(href)) ?? "",
+    );
+    expect(appPreload).toMatch(/app\.[a-f0-9]{8}\.js$/);
 
     await expect(previewLocator(page, "h1").first()).toContainText(
       "Markdown Editor",

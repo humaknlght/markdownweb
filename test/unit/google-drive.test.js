@@ -84,6 +84,27 @@ describe("google-drive-config", () => {
       resetGoogleDriveConfigForTests();
     }
   });
+
+  it("reuses the HTML boot fetch instead of starting a second request", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = mock.fn(async () => {
+      throw new Error("should reuse the early fetch");
+    });
+    globalThis.__MD_DRIVE_CONFIG_FETCH__ = Promise.resolve({
+      ok: true,
+      json: async () => ({
+        clientId: "early.apps.googleusercontent.com",
+      }),
+    });
+    try {
+      assert.equal(await loadGoogleDriveConfig(), true);
+      assert.equal(GOOGLE_DRIVE.clientId, "early.apps.googleusercontent.com");
+      assert.equal(globalThis.fetch.mock.callCount(), 0);
+    } finally {
+      globalThis.fetch = original;
+      resetGoogleDriveConfigForTests();
+    }
+  });
 });
 
 describe("google-drive-api helpers", () => {

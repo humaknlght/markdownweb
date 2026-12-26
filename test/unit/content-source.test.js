@@ -55,4 +55,21 @@ describe("content source chrome", () => {
     const boot = await fs.readFile(path.join(root, "src/app/boot.js"), "utf8");
     assert.match(boot, /bindCurrentUrlDocument\(\)/);
   });
+
+  it("starts Drive and Gist config loads before preview render waits on them", async () => {
+    const boot = await fs.readFile(path.join(root, "src/app/boot.js"), "utf8");
+    const driveStart = boot.indexOf("loadGoogleDriveConfig()");
+    const gistStart = boot.indexOf("loadGithubGistConfig()");
+    const filesHost = boot.indexOf("await loadFilesHost()");
+    const render = boot.indexOf(
+      "hooks.renderMarkdown(hooks.getMarkdownSource())",
+    );
+    const awaitConfigs = boot.indexOf(
+      "await Promise.all([driveConfigReady, gistConfigReady])",
+    );
+    assert.ok(driveStart >= 0 && gistStart >= 0);
+    assert.ok(driveStart < render && gistStart < render);
+    assert.ok(render >= 0 && filesHost > render);
+    assert.ok(awaitConfigs > render);
+  });
 });

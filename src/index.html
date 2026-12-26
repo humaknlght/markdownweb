@@ -29,6 +29,7 @@
     }
   }
   </script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <title>Markdown Editor: secure live preview in your browser</title>
   <meta
     name="description"
@@ -175,6 +176,20 @@
       }
       // Layout attrs are on <html> before CSS/first paint — safe to show panes.
       root.classList.remove("is-booting");
+      // Start optional Drive/Gist config fetches during HTML parse so boot
+      // does not wait on a cold request after the module graph loads.
+      try {
+        globalThis.__MD_DRIVE_CONFIG_FETCH__ = fetch(
+          "./google-drive-config.json",
+          { cache: "no-cache" },
+        );
+        globalThis.__MD_GIST_CONFIG_FETCH__ = fetch(
+          "./github-gist-config.json",
+          { cache: "no-cache" },
+        );
+      } catch (_e) {
+        /* fetch unavailable */
+      }
     })();
   </script>
   <link rel="stylesheet" href="styles/styles.css" />
@@ -207,18 +222,6 @@
     rel="modulepreload"
     href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/es/languages/xml.min.js"
     integrity="sha384-7lgbaoMNJXxrndTFyw0ll0hq1MZzDLFkFmLhYLibSJNXgcW6xOSU9e+OS2QaAKDP"
-    crossorigin="anonymous"
-  />
-  <link
-    rel="modulepreload"
-    href="https://cdn.jsdelivr.net/npm/gemoji@8.1.0/+esm"
-    integrity="sha384-BxixXuX+Sw/FKnMEyJ+uFfpzgLCYpImf3Wks5yu6wYrASvTTUe4lmI+mXE9kKdAL"
-    crossorigin="anonymous"
-  />
-  <link
-    rel="modulepreload"
-    href="https://cdn.jsdelivr.net/npm/yaml@2.9.1/+esm"
-    integrity="sha384-MVwSuH88MctNNg+3dwLImVhp3/5G1k0NtNYzmuuplV7D/xSlRSidadLxUMGnsGnE"
     crossorigin="anonymous"
   />
 </head>

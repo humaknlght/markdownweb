@@ -79,6 +79,24 @@ function contentHash(buffer) {
   return createHash("sha256").update(buffer).digest("hex").slice(0, 8);
 }
 
+/**
+ * Start the hashed app graph while the HTML body is still parsing.
+ * @param {string} html
+ * @param {string[]} hrefs
+ */
+function injectProductionModulePreloads(html, hrefs) {
+  if (!Array.isArray(hrefs) || !hrefs.length) {
+    throw new Error("production HTML needs app modulepreload hrefs");
+  }
+  const links = hrefs
+    .map((href) => `  <link rel="modulepreload" href="${href}" />`)
+    .join("\n");
+  if (!html.includes("</head>")) {
+    throw new Error("index.html missing </head> for modulepreload injection");
+  }
+  return html.replace("</head>", `${links}\n</head>`);
+}
+
 function hashedName(base, ext, hash) {
   return `${base}.${hash}${ext}`;
 }
@@ -353,13 +371,63 @@ async function buildJs(guideUrl, dropsUrl, zenCssUrl) {
     phononUrl: `./${phononChunk}`,
     mermaidUrl: `./${mermaidChunk}`,
     filesUrl: `./${filesChunk}`,
+    staticModulePreloads: collectStaticAppModulePreloads(
+      result.metafile,
+      entry.name,
+    ),
   };
+}
+
+/**
+ * Hashed app entry plus chunks reached by static `import` from that entry.
+ * Dynamic hosts (Files, Mermaid, Phonon) stay off this list.
+ * @param {import("esbuild").Metafile | undefined} metafile
+ * @param {string} appName
+ * @returns {string[]}
+ */
+function collectStaticAppModulePreloads(metafile, appName) {
+  const outputs = metafile?.outputs || {};
+  /** @type {string | null} */
+  let entryPath = null;
+  for (const [outPath, meta] of Object.entries(outputs)) {
+    const entryPoint = meta.entryPoint?.replaceAll("\\", "/") || "";
+    if (entryPoint.endsWith("app/app.js")) {
+      entryPath = outPath;
+      break;
+    }
+  }
+  if (!entryPath) {
+    throw new Error("esbuild metafile missing app entry for modulepreload");
+  }
+
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {string[]} */
+  const queue = [entryPath];
+  while (queue.length) {
+    const current = queue.pop();
+    if (!current || seen.has(current)) continue;
+    seen.add(current);
+    const meta = outputs[current];
+    if (!meta) continue;
+    for (const imp of meta.imports || []) {
+      if (imp.external || imp.kind !== "import-statement") continue;
+      queue.push(imp.path);
+    }
+  }
+
+  const names = [...seen]
+    .map((outPath) => path.basename(outPath))
+    .filter((name) => name.endsWith(".js") && name !== "app.js")
+    .sort((a, b) => a.localeCompare(b));
+  return [appName, ...names];
 }
 
 async function buildHtml({
   cssName,
   printCssName,
   jsName,
+  staticModulePreloads,
   ogImageName,
   icon192Name,
   icon512Name,
@@ -388,6 +456,7 @@ async function buildHtml({
   }
   html = html.replaceAll(SW_URL_PLACEHOLDER, swUrl);
   html = html.replaceAll(MERMAID_SANDBOX_URL_PLACEHOLDER, mermaidSandboxUrl);
+  html = injectProductionModulePreloads(html, staticModulePreloads);
 
   const minified = await minifyHtml(html, {
     collapseBooleanAttributes: true,
@@ -816,6 +885,7 @@ async function main() {
     cssName: css.styles.name,
     printCssName: css.print.name,
     jsName: js.name,
+    staticModulePreloads: js.staticModulePreloads,
     ogImageName: ogImage.name,
     icon192Name: icon192.name,
     icon512Name: icon512.name,

@@ -325,6 +325,16 @@ export async function bindRestoredLocalFile(handle, name, path = "") {
   void hooks.checkOpenFileChanged?.();
 }
 
+/** Saved Drive/Gist source, even before boot has applied the config flags. */
+function savedCloudFilesSource() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.filesSource);
+    return saved === "drive" || saved === "gist";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Restore the previously open file name / handle after a reload.
  * Keeps the draft in the editor; only re-binds identity for title + Save.
@@ -339,8 +349,13 @@ export async function restoreCurrentFileBindingOnLoad() {
     /* ignore */
   }
 
+  const cloudSource =
+    savedCloudFilesSource() ||
+    hooks.isDriveFilesSource() ||
+    hooks.isGistFilesSource();
+
   if (
-    !hooks.isDriveFilesSource() &&
+    !cloudSource &&
     fsAccessSupported &&
     state.rootDirHandle &&
     !state.awaitingFsPermission &&
@@ -366,7 +381,7 @@ export async function restoreCurrentFileBindingOnLoad() {
     }
   }
 
-  if (fsAccessSupported) {
+  if (fsAccessSupported && !cloudSource) {
     try {
       const handle = await loadStoredCurrentFileHandle();
       if (handle) {

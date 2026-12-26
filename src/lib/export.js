@@ -1,6 +1,6 @@
 import createDOMPurify from "dompurify";
 import { PREVIEW_FRAME_CSP, PRINT_FRAME_SANDBOX } from "../app/constants.js";
-import { extractFrontmatter } from "../markdown/frontmatter.js";
+import { matchFrontmatterBounds } from "../markdown/frontmatter-bounds.js";
 import { installMarkdownLinkHooks } from "./link-targets.js";
 import { sanitizeKeepingForeignObjects } from "./mermaid-svg.js";
 import { installSafeMediaHooks } from "./safe-media-uri.js";
@@ -197,7 +197,7 @@ function cleanupClone(clone) {
  */
 export function buildMarkdownFile(markdown, title) {
   const source = String(markdown ?? "").replace(/^\uFEFF/, "");
-  if (extractFrontmatter(source)) {
+  if (matchFrontmatterBounds(source)) {
     return source;
   }
   const safeTitle = yamlEscape(title || "Untitled");

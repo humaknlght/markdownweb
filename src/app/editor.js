@@ -29,6 +29,7 @@ import {
   findCollapsedEmbeds,
   highlightEditorMarkdown,
   hljs,
+  rehighlightEditorMarkdownFences,
 } from "./vendor-deps.js";
 
 /** Inputs of the last highlight pass, so unchanged re-renders can skip it. */
@@ -83,6 +84,50 @@ export function updateEditorHighlight() {
     )
   );
   if (historyCompare) hooks.refreshHistoryComparePreview?.();
+  syncEditorHighlightScroll({ insets: true });
+  refreshEditorGutters();
+}
+
+/**
+ * Re-highlight only fenced blocks whose grammar just loaded.
+ * Falls back to a full overlay pass when compare/history modes need it.
+ * @param {string[]} langs Canonical highlight.js language ids.
+ */
+export function rehighlightEditorFences(langs) {
+  const value = getEditorDocument();
+  const historyCompare =
+    document.body.dataset.diffPreview === "history" &&
+    state.historyCompareBaseline != null;
+  if (
+    !value ||
+    !langs?.length ||
+    state.contentIsExternal ||
+    value.length > EDITOR_HIGHLIGHT_MAX ||
+    historyCompare ||
+    isCompareAlignActive()
+  ) {
+    updateEditorHighlight();
+    return;
+  }
+  highlightedValue = editor.value;
+  highlightedExternal = state.contentIsExternal;
+  highlightedLangCount = hljs.listLanguages().length;
+  highlightedHistoryBaseline = state.historyCompareBaseline;
+  let html = "";
+  try {
+    html = rehighlightEditorMarkdownFences(value, hljs, langs);
+  } catch {
+    html = escapeHtml(value);
+  }
+  const decorated = decorateEmbedTokens(html);
+  editorHighlightCode.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(
+      DOMPurify.sanitize(`${decorated}\n`, {
+        ALLOWED_TAGS: ["span"],
+        ALLOWED_ATTR: ["class"],
+      }),
+    )
+  );
   syncEditorHighlightScroll({ insets: true });
   refreshEditorGutters();
 }
@@ -324,6 +369,7 @@ export function onEditorBeforeInput(e) {
 }
 
 hooks.updateEditorHighlight = updateEditorHighlight;
+hooks.rehighlightEditorFences = rehighlightEditorFences;
 hooks.refreshEditorHighlight = refreshEditorHighlight;
 hooks.decorateEmbedTokens = decorateEmbedTokens;
 hooks.scheduleEditorHighlight = scheduleEditorHighlight;
