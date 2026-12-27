@@ -141,6 +141,67 @@ function fixMermaidGanttLabels(svg) {
 }
 
 /**
+ * Mermaid labels every axis tick, so long dates run into each other on a narrow
+ * chart. Keep every 2nd, 3rd, … label, using the smallest step that fits. The
+ * grid lines stay.
+ * @param {SVGElement} svg
+ */
+function thinGanttAxisLabels(svg) {
+  if (svg.getAttribute("aria-roledescription") !== "gantt") return;
+  const minGap = 6;
+  // A chart can have a second axis on top.
+  for (const axis of svg.querySelectorAll(".grid")) {
+    const labels = [...axis.querySelectorAll(".tick text")]
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .sort((a, b) => a.box.left - b.box.left);
+    const fits = (step) => {
+      for (let i = step; i < labels.length; i += step) {
+        if (labels[i].box.left < labels[i - step].box.right + minGap) {
+          return false;
+        }
+      }
+      return true;
+    };
+    let step = 1;
+    while (step < labels.length && !fits(step)) step++;
+    labels.forEach(({ el }, i) => {
+      if (i % step) el.remove();
+    });
+  }
+}
+
+/**
+ * Tag each pie legend entry with the slice it belongs to, so the theme CSS can
+ * give both the same color. Position alone is not enough: Mermaid draws no
+ * slice under 1% but still lists it. Mermaid's own colors, which the theme
+ * overrides, are the same for a slice and its entry.
+ * @param {SVGElement} svg
+ */
+function matchPieLegend(svg) {
+  if (svg.getAttribute("aria-roledescription") !== "pie") return;
+  const probe = document.createElement("i");
+  /** @param {string | null | undefined} color */
+  const normalize = (color) => {
+    probe.style.color = "";
+    probe.style.color = color || "";
+    return probe.style.color;
+  };
+  const slices = Array.from(svg.querySelectorAll("path.pieCircle"), (path) =>
+    normalize(path.getAttribute("fill")),
+  );
+  let slice = 0;
+  for (const entry of svg.querySelectorAll("g.legend")) {
+    const color = normalize(entry.querySelector("rect")?.style.fill);
+    const drawn = slice < slices.length && color === slices[slice];
+    // Slice colors repeat after 12 (see PIE_COLOR_CSS in theme-css.js).
+    entry.classList.add(
+      drawn ? `pie-legend-${(slice % 12) + 1}` : "pie-legend-0",
+    );
+    if (drawn) slice++;
+  }
+}
+
+/**
  * Convert a rendered Mermaid SVG into a RoughJS sketch (Excalidraw-like).
  * The app finishes the sketch (theme color remap, viewBox fit, sizing) after
  * inserting it into the preview.
@@ -219,6 +280,8 @@ async function collectResult(host, msg) {
   const svg = diagramSvg(host);
   if (!svg) return { svg: null };
   fixMermaidGanttLabels(svg);
+  thinGanttAxisLabels(svg);
+  matchPieLegend(svg);
   const scopeId = svg.id || "";
   if (msg.sketch) {
     try {
