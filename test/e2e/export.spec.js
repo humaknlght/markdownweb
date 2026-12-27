@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./fixtures.js";
-import { fillEditor, openFreshApp, previewLocator } from "./helpers.js";
+import {
+  closeSettings,
+  fillEditor,
+  openFreshApp,
+  openSettings,
+  previewLocator,
+} from "./helpers.js";
 
 const PNG_SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
 
@@ -98,5 +104,40 @@ test.describe("DOCX and RTF export", () => {
     expect(rtf.match(/\\trowd/g)).toHaveLength(2);
     const hex = rtf.match(/\\pngblip[^\n]*\n([0-9a-f\n]+)\}/)?.[1] ?? "";
     expect(hex.replaceAll("\n", "")).toBe(png.toString("hex"));
+  });
+});
+
+test.describe("hand-drawn diagram export", () => {
+  // The service worker caches the font, which would hide the blocked request.
+  test.use({ serviceWorkers: "block" });
+
+  test("hand-drawn labels keep their font, and export without it", async ({
+    page,
+  }) => {
+    await openFreshApp(page);
+    await fillEditor(page, MARKDOWN);
+    await openSettings(page);
+    await page.locator("#mermaid-look-select").selectOption("handDrawn");
+    await closeSettings(page);
+    await expect(previewLocator(page, ".mermaid > svg")).toBeVisible();
+
+    // The page's own @font-face is already loaded; only block the export's.
+    let blocked = 0;
+    const fontUrl = "**/Excalifont-Regular.woff2";
+    await page.route(fontUrl, (route) => {
+      if (route.request().resourceType() !== "fetch") return route.continue();
+      blocked++;
+      return route.abort();
+    });
+    const fallback = firstPng(await exportAs(page, "docx"));
+    expect(blocked).toBe(1);
+    expect(await countColors(page, fallback)).toBeGreaterThan(10);
+
+    // Sketch strokes are seeded, so only the label font can differ.
+    await page.unroute(fontUrl);
+    const drawn = firstPng(await exportAs(page, "docx"));
+    const again = firstPng(await exportAs(page, "docx"));
+    expect(drawn.equals(fallback)).toBe(false);
+    expect(again.equals(drawn)).toBe(true);
   });
 });
