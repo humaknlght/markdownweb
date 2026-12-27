@@ -854,6 +854,14 @@ function sanitizedPreviewRoot(previewEl) {
   wrap.innerHTML = /** @type {string & TrustedHTML} */ (
     trustedSanitizedHtml(html, doc)
   );
+  // Preview code lines are spans with a line number and no newline between
+  // them. Rebuild the plain source so the text exporters can split on "\n".
+  // They strip one trailing newline, so add it to keep a blank last line.
+  for (const code of wrap.querySelectorAll("pre > code")) {
+    const lines = code.querySelectorAll(":scope > .code-line > .line-src");
+    if (!lines.length) continue;
+    code.textContent = `${Array.from(lines, (l) => l.textContent ?? "").join("\n")}\n`;
+  }
   return wrap;
 }
 

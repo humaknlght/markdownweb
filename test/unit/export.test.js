@@ -309,4 +309,76 @@ describe("DOM exporters", () => {
       restoreWindow();
     }
   });
+
+  const CODE_LINES = ["function hi() {", "  return 1;", "", "}"];
+
+  /** Same shape as the preview: numbered lines with no newline between them. */
+  const NUMBERED_CODE_HTML = `<pre><code class="hljs">${CODE_LINES.map(
+    (line, i) =>
+      `<span class="code-line"><span class="line-num" aria-hidden="true">${i + 1}</span>` +
+      `<span class="line-src">${line.replace("return", '<span class="hljs-keyword">return</span>')}</span></span>`,
+  ).join("")}</code></pre>`;
+
+  /**
+   * The DOCX zip is stored uncompressed, so its XML is readable as UTF-8.
+   * @param {Blob} blob
+   */
+  async function docxTexts(blob) {
+    const xml = new TextDecoder().decode(await blob.arrayBuffer());
+    return Array.from(
+      xml.matchAll(/<w:t xml:space="preserve">([^<]*)<\/w:t>/g),
+      (m) => m[1],
+    );
+  }
+
+  /** @param {string} rtf */
+  function rtfMonoLines(rtf) {
+    return Array.from(
+      rtf.matchAll(/^\{\\f1 \\fs18 (.*)\\par\}$/gm),
+      (m) => m[1],
+    );
+  }
+
+  it("keeps code block lines intact in DOCX exports", async () => {
+    try {
+      const el = previewWith(NUMBERED_CODE_HTML);
+      assert.deepEqual(await docxTexts(buildDocxBlob(el, "Doc")), CODE_LINES);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  it("keeps code block lines intact in RTF exports", () => {
+    try {
+      const el = previewWith(NUMBERED_CODE_HTML);
+      assert.deepEqual(rtfMonoLines(buildRtfDocument(el, "Doc")), [
+        "function hi() \\{",
+        "  return 1;",
+        "",
+        "\\}",
+      ]);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  it("exports plain code blocks without line spans line by line", async () => {
+    try {
+      const el = previewWith("<pre><code>one\n  two\n\nthree\n</code></pre>");
+      const expected = ["one", "  two", "", "three"];
+      assert.deepEqual(await docxTexts(buildDocxBlob(el, "Doc")), expected);
+      assert.deepEqual(rtfMonoLines(buildRtfDocument(el, "Doc")), expected);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  it("keeps code line numbers in HTML exports", () => {
+    try {
+      const html = cleanPreviewHtml(previewWith(NUMBERED_CODE_HTML));
+      assert.equal(html.match(/class="line-num"/g)?.length, CODE_LINES.length);
+    } finally {
+      restoreWindow();
+    }
+  });
 });
