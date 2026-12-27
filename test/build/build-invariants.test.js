@@ -70,6 +70,17 @@ describe("production build invariants", { timeout: 180_000 }, () => {
         html,
         /@highlightjs\/cdn-assets@11\.12\.0\/es\/languages\/javascript\.min\.js":\s*"sha384-/,
       );
+      // Google reads the site name from this block; it must survive minifying.
+      const siteName = html.match(
+        /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+      );
+      assert.ok(siteName, "missing WebSite structured data");
+      assert.deepEqual(JSON.parse(siteName[1]), {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "MushinDraft",
+        url: "https://markdown.ericperret.org/",
+      });
       assert.match(html, /href="styles\.[a-f0-9]{8}\.css"/);
       assert.match(html, /href="print\.[a-f0-9]{8}\.css"[^>]*media="print"/);
 
