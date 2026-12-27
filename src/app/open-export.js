@@ -121,6 +121,7 @@ export async function exportDocument(format) {
     exportBasename,
     exportStyleOptionsFromPreview,
     printPreviewAsPdf,
+    rasterizeMermaidDiagrams,
   } = await loadExportModule();
 
   const title = titleFromMarkdown(markdown);
@@ -149,11 +150,13 @@ export async function exportDocument(format) {
       hooks.showToast("Choose Save as PDF in the print dialog");
       await printPreviewAsPdf(preview, title, styleOptions);
     } else if (format === "docx") {
-      downloadBlob(buildDocxBlob(preview, title), `${base}.docx`);
+      const diagrams = await rasterizeMermaidDiagrams(preview);
+      downloadBlob(buildDocxBlob(preview, title, diagrams), `${base}.docx`);
       hooks.showToast("DOCX downloaded");
     } else if (format === "rtf") {
+      const diagrams = await rasterizeMermaidDiagrams(preview);
       downloadBlob(
-        buildRtfDocument(preview, title),
+        buildRtfDocument(preview, title, diagrams),
         `${base}.rtf`,
         "application/rtf;charset=utf-8",
       );

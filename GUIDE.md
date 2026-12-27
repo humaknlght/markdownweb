@@ -144,13 +144,13 @@ This is separate from **Export → PDF**, which builds a dedicated print documen
 
 From **Export**, choose:
 
-| Format       | Notes                                                           |
-| ------------ | --------------------------------------------------------------- |
-| **HTML**     | Self-contained document with styles                             |
-| **PDF**      | Browser print engine via a hidden frame (“Save as PDF”)         |
-| **Markdown** | Source plus YAML front matter (`title`, `generator`)            |
-| **DOCX**     | Basic Word document (images become `[Image: alt]` placeholders) |
-| **RTF**      | Rich Text Format export                                         |
+| Format       | Notes                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **HTML**     | Self-contained document with styles                                                                                 |
+| **PDF**      | Browser print engine via a hidden frame (“Save as PDF”)                                                             |
+| **Markdown** | Source plus YAML front matter (`title`, `generator`)                                                                |
+| **DOCX**     | Basic Word document with tables and Mermaid diagrams (as pictures); other images become `[Image: alt]` placeholders |
+| **RTF**      | Same content as DOCX in Rich Text Format; some apps, such as TextEdit, do not show the diagram pictures             |
 
 ### Share links
 
@@ -591,6 +591,6 @@ Common ASCII faces convert to emoji when surrounded by whitespace or punctuation
 
 - Structure long documents with `#` and `##` so Present and Slides mode feel natural.
 - Share links always open in **edit** so recipients can check the source before Accepting.
-- Mermaid and syntax highlighting work best in the live preview and in HTML / PDF export; DOCX / RTF are simpler text-oriented exports.
+- Mermaid and syntax highlighting work best in the live preview and in HTML / PDF export; DOCX / RTF use plain code text and simpler styling.
 - Use **Print** for a quick hard copy; use **Export → PDF** when you want a cleaner Mermaid-friendly save.
 - Install the PWA if you want offline editing and “Open with” for Markdown files.
