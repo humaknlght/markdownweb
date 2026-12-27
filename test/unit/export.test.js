@@ -309,4 +309,221 @@ describe("DOM exporters", () => {
       restoreWindow();
     }
   });
+
+  const CODE_LINES = ["function hi() {", "  return 1;", "", "}"];
+
+  /** Same shape as the preview: numbered lines with no newline between them. */
+  const NUMBERED_CODE_HTML = `<pre><code class="hljs">${CODE_LINES.map(
+    (line, i) =>
+      `<span class="code-line"><span class="line-num" aria-hidden="true">${i + 1}</span>` +
+      `<span class="line-src">${line.replace("return", '<span class="hljs-keyword">return</span>')}</span></span>`,
+  ).join("")}</code></pre>`;
+
+  /**
+   * The DOCX zip is stored uncompressed, so its XML is readable as UTF-8.
+   * @param {Blob} blob
+   */
+  async function docxTexts(blob) {
+    const xml = new TextDecoder().decode(await blob.arrayBuffer());
+    return Array.from(
+      xml.matchAll(/<w:t xml:space="preserve">([^<]*)<\/w:t>/g),
+      (m) => m[1],
+    );
+  }
+
+  /** @param {string} rtf */
+  function rtfMonoLines(rtf) {
+    return Array.from(
+      rtf.matchAll(/^\{\\f1 \\fs18 (.*)\\par\}$/gm),
+      (m) => m[1],
+    );
+  }
+
+  it("keeps code block lines intact in DOCX exports", async () => {
+    try {
+      const el = previewWith(NUMBERED_CODE_HTML);
+      assert.deepEqual(await docxTexts(buildDocxBlob(el, "Doc")), CODE_LINES);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  it("keeps code block lines intact in RTF exports", () => {
+    try {
+      const el = previewWith(NUMBERED_CODE_HTML);
+      assert.deepEqual(rtfMonoLines(buildRtfDocument(el, "Doc")), [
+        "function hi() \\{",
+        "  return 1;",
+        "",
+        "\\}",
+      ]);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  it("exports plain code blocks without line spans line by line", async () => {
+    try {
+      const el = previewWith("<pre><code>one\n  two\n\nthree\n</code></pre>");
+      const expected = ["one", "  two", "", "three"];
+      assert.deepEqual(await docxTexts(buildDocxBlob(el, "Doc")), expected);
+      assert.deepEqual(rtfMonoLines(buildRtfDocument(el, "Doc")), expected);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  /**
+   * Export the same HTML both ways. RTF is reduced to its visible lines.
+   * @param {string} html
+   * @param {Parameters<typeof buildDocxBlob>[2]} [diagrams]
+   */
+  async function exportBoth(html, diagrams) {
+    try {
+      const el = previewWith(html);
+      const blob = buildDocxBlob(el, "Doc", diagrams);
+      const rtf = buildRtfDocument(el, "Doc", diagrams);
+      return {
+        docx: await docxTexts(blob),
+        xml: new TextDecoder().decode(await blob.arrayBuffer()),
+        rtf,
+        rtfLines: Array.from(
+          rtf.matchAll(/^\{(?:\\li\d+)?\\f\d (?:\\b )?\\fs\d+ (.*)\\par\}$/gm),
+          (m) =>
+            m[1].replace(/\\u(-?\d+)\?/g, (_, n) =>
+              String.fromCharCode(Number(n) & 0xffff),
+            ),
+        ),
+      };
+    } finally {
+      restoreWindow();
+    }
+  }
+
+  it("keeps code blocks separate inside list items and blockquotes", async () => {
+    const code = NUMBERED_CODE_HTML.replace(/[{}]/g, "");
+    const lines = CODE_LINES.map((line) => line.replace(/[{}]/g, ""));
+    const { docx, rtfLines } = await exportBoth(
+      `<ol start="3"><li><p>Before</p>${code}<p>After</p></li><li>Next</li></ol>` +
+        `<blockquote><p>Quote</p>${code}</blockquote>`,
+    );
+    const expected = [
+      "3. Before",
+      ...lines,
+      "After",
+      "4. Next",
+      "Quote",
+      ...lines,
+    ];
+    assert.deepEqual(docx, expected);
+    assert.deepEqual(rtfLines, expected);
+  });
+
+  it("keeps nested list items on their own indented lines", async () => {
+    const { docx, xml, rtf, rtfLines } = await exportBoth(
+      "<ul>\n<li>One <strong>bold</strong>\n<ul>\n<li>Two</li>\n</ul>\n</li>\n<li><pre><code>x\n</code></pre></li></ul>",
+    );
+    const expected = ["• One bold", "• Two", "•", "x"];
+    assert.deepEqual(docx, expected);
+    assert.deepEqual(rtfLines, expected);
+    assert.match(xml, /<w:ind w:left="720"\/>[^\n]*• Two/);
+    assert.match(rtf, /\\li720\\f0 [^\n]*Two/);
+  });
+
+  it("exports task list checkbox state", async () => {
+    const box = (checked) =>
+      `<span class="task-list-item-checkbox" role="checkbox" aria-checked="${checked}" aria-disabled="true"></span> `;
+    const { docx, rtfLines } = await exportBoth(
+      `<ul><li class="task-list-item">${box(true)}Done</li>` +
+        `<li class="task-list-item"><p>${box(false)}To do</p></li></ul>`,
+    );
+    assert.deepEqual(docx, ["☑ Done", "☐ To do"]);
+    assert.deepEqual(rtfLines, ["☑ Done", "☐ To do"]);
+  });
+
+  it("drops footnote back arrows and numbers the notes", async () => {
+    const { docx, rtfLines } = await exportBoth(
+      `<p>Text<sup class="footnote-ref"><a href="#fn-a">1</a></sup></p>` +
+        `<section class="footnotes"><hr><ol><li id="fn-a">\n<p>Note. ` +
+        `<a href="#fnref-a" class="footnote-backref">↩</a> <a href="#fnref-a-2" class="footnote-backref">↩</a></p>\n</li></ol></section>`,
+    );
+    assert.deepEqual(docx, ["Text1", "―".repeat(20), "1. Note."]);
+    assert.deepEqual(rtfLines, ["Text1", "-".repeat(40), "1. Note."]);
+  });
+
+  it("exports tables with cells, header row, and alignment", async () => {
+    const { docx, xml, rtf } = await exportBoth(
+      `<table><thead><tr><th align="left">Name</th><th align="right">Qty</th></tr></thead>` +
+        `<tbody><tr><td align="left">A &amp; <code>b|c</code></td><td align="right">3</td></tr>` +
+        `<tr><td align="left"></td><td align="right">1<br>2</td></tr></tbody></table><p>End</p>`,
+    );
+    assert.deepEqual(docx, [
+      "Name",
+      "Qty",
+      "A &amp; b|c",
+      "3",
+      "",
+      "1",
+      "2",
+      "End",
+    ]);
+    assert.equal(xml.match(/<w:tr>/g)?.length, 3);
+    assert.equal(xml.match(/<w:tc>/g)?.length, 6);
+    assert.equal(xml.match(/<w:tblHeader\/>/g)?.length, 1);
+    assert.match(xml, /<w:jc w:val="right"\/>[^\n]*<w:b\/>[^\n]*Qty/);
+
+    assert.equal(rtf.match(/\\trowd/g)?.length, 3);
+    assert.equal(rtf.match(/\\cell\n/g)?.length, 6);
+    assert.equal(rtf.match(/\\trhdr/g)?.length, 1);
+    assert.match(rtf, /\\qr\{\\f0 \\b \\fs24 Qty\}\\cell/);
+    assert.match(rtf, /\\qr\{\\f0 \\fs24 1\\line 2\}\\cell/);
+    assert.match(rtf, /\\row\n\\pard\\par\n\{\\f0 \\fs24 End\\par\}/);
+  });
+
+  it("keeps columns lined up when cells are merged", async () => {
+    const { docx, xml } = await exportBoth(
+      `<table><tr><td rowspan="2">A</td><td colspan="2">B</td></tr><tr><td>C</td><td>D</td></tr></table>`,
+    );
+    assert.deepEqual(docx, ["A", "B", "", "", "C", "D"]);
+    assert.equal(xml.match(/<w:gridCol /g)?.length, 3);
+  });
+
+  it("embeds Mermaid diagrams as images, or as labels without one", async () => {
+    const diagram = (label) =>
+      `<div class="mermaid"><svg xmlns="http://www.w3.org/2000/svg"><text>${label}</text><text>End</text></svg></div>`;
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const { docx, xml, rtf, rtfLines } = await exportBoth(
+      diagram("First") +
+        diagram("Second") +
+        `<div class="mermaid">graph TD\n  broken</div>`,
+      [
+        null,
+        { png, width: 1248, height: 100, pixelWidth: 2496, pixelHeight: 200 },
+        null,
+      ],
+    );
+    const text = ["[Diagram: First, End]", "graph TD", "  broken"];
+    assert.deepEqual(docx, text);
+    assert.deepEqual(rtfLines, text);
+
+    // Twice the page width, so it is scaled down to half size.
+    assert.match(xml, /<wp:extent cx="5943600" cy="476250"\/>/);
+    assert.match(xml, /descr="Diagram: Second, End"/);
+    assert.match(xml, /r:embed="rIdImage1"/);
+    assert.match(xml, /Id="rIdImage1"[^>]*Target="media\/image1\.png"/);
+    assert.match(xml, /word\/media\/image1\.png/);
+    assert.match(
+      rtf,
+      /\\pngblip\\picw2496\\pich200\\picwgoal9360\\pichgoal750\n89504e47\}/,
+    );
+  });
+
+  it("keeps code line numbers in HTML exports", () => {
+    try {
+      const html = cleanPreviewHtml(previewWith(NUMBERED_CODE_HTML));
+      assert.equal(html.match(/class="line-num"/g)?.length, CODE_LINES.length);
+    } finally {
+      restoreWindow();
+    }
+  });
 });

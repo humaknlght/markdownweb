@@ -1,6 +1,7 @@
 import createDOMPurify from "dompurify";
 import { PREVIEW_FRAME_CSP, PRINT_FRAME_SANDBOX } from "../app/constants.js";
 import { matchFrontmatterBounds } from "../markdown/frontmatter-bounds.js";
+import { collectExportBlocks } from "./export-blocks.js";
 import { installMarkdownLinkHooks } from "./link-targets.js";
 import { sanitizeKeepingForeignObjects } from "./mermaid-svg.js";
 import { installSafeMediaHooks } from "./safe-media-uri.js";
@@ -9,6 +10,11 @@ import {
   trustedSanitizedHtml,
   writeTrustedHtml,
 } from "./trusted-html.js";
+
+export { rasterizeMermaidDiagrams } from "./diagram-png.js";
+
+/** @typedef {import("./export-blocks.js").DiagramImage} DiagramImage */
+/** @typedef {import("./export-blocks.js").ExportBlock} ExportBlock */
 
 /** Generator / provenance stamped into every export. */
 export const GENERATOR_URL = "https://markdown.ericperret.org/";
@@ -775,16 +781,28 @@ function printHtmlDocument(html) {
 /**
  * @param {HTMLElement} previewEl
  * @param {string} title
+ * @param {(DiagramImage | null)[]} [diagrams] From `rasterizeMermaidDiagrams()`.
+ *   Diagrams without an image export as their label text.
  * @returns {Blob}
  */
-export function buildDocxBlob(previewEl, title) {
-  const body = htmlToDocxBody(sanitizedPreviewRoot(previewEl));
+export function buildDocxBlob(previewEl, title, diagrams = []) {
+  const { body, images } = blocksToDocx(
+    collectExportBlocks(sanitizedPreviewRoot(previewEl), diagrams),
+  );
+  const imageRels = images
+    .map(
+      (_, i) =>
+        `\n  <Relationship Id="rIdImage${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i + 1}.png"/>`,
+    )
+    .join("");
   const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  /** @type {Record<string, string | Uint8Array>} */
   const files = {
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
@@ -798,9 +816,14 @@ export function buildDocxBlob(previewEl, title) {
   <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>
 </Relationships>`,
     "word/_rels/document.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`,
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${imageRels}
+</Relationships>`,
     "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+  xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+  xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
   <w:body>
 ${body}
     <w:sectPr>
@@ -837,6 +860,9 @@ ${body}
   </property>
 </Properties>`,
   };
+  images.forEach((image, i) => {
+    files[`word/media/image${i + 1}.png`] = image.png;
+  });
   return new Blob([createZip(files)], {
     type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   });
@@ -848,22 +874,39 @@ ${body}
  * @returns {HTMLElement}
  */
 function sanitizedPreviewRoot(previewEl) {
-  const html = sanitizeExportHtml(preparePreviewClone(previewEl).innerHTML);
+  const clone = preparePreviewClone(previewEl);
+  // Match each diagram to its image even if sanitizing drops an element.
+  clone.querySelectorAll(".mermaid").forEach((el, i) => {
+    el.setAttribute("data-export-diagram", String(i));
+  });
+  const html = sanitizeExportHtml(clone.innerHTML);
   const doc = previewEl.ownerDocument;
   const wrap = doc.createElement("div");
   wrap.innerHTML = /** @type {string & TrustedHTML} */ (
     trustedSanitizedHtml(html, doc)
   );
+  // Preview code lines are spans with a line number and no newline between
+  // them. Rebuild the plain source so the text exporters can split on "\n".
+  // They strip one trailing newline, so add it to keep a blank last line.
+  for (const code of wrap.querySelectorAll("pre > code")) {
+    const lines = code.querySelectorAll(":scope > .code-line > .line-src");
+    if (!lines.length) continue;
+    code.textContent = `${Array.from(lines, (l) => l.textContent ?? "").join("\n")}\n`;
+  }
   return wrap;
 }
 
 /**
  * @param {HTMLElement} previewEl
  * @param {string} title
+ * @param {(DiagramImage | null)[]} [diagrams] From `rasterizeMermaidDiagrams()`.
+ *   Diagrams without an image export as their label text.
  * @returns {string}
  */
-export function buildRtfDocument(previewEl, title) {
-  const body = htmlToRtf(sanitizedPreviewRoot(previewEl));
+export function buildRtfDocument(previewEl, title, diagrams = []) {
+  const body = blocksToRtf(
+    collectExportBlocks(sanitizedPreviewRoot(previewEl), diagrams),
+  );
   return (
     `{\\rtf1\\ansi\\deff0\\uc1\n` +
     `{\\fonttbl{\\f0\\froman\\fcharset0 Times New Roman;}{\\f1\\fmodern\\fcharset0 Courier New;}}\n` +
@@ -1009,16 +1052,62 @@ async function waitForImages(root) {
   );
 }
 
-/**
- * @param {HTMLElement} root
- * @returns {string}
- */
-function htmlToDocxBody(root) {
-  /** @type {string[]} */
-  const parts = [];
+/** Text width of a Letter page with 1in margins, in twips (1/1440 in). */
+const PAGE_TEXT_WIDTH = 9360;
+/** Tallest image that still leaves room on that page, in CSS pixels. */
+const MAX_IMAGE_HEIGHT = 816;
+const TWIPS_PER_PX = 15;
+const EMU_PER_PX = 9525;
 
-  const para = (text, { bold = false, heading = 0, code = false } = {}) => {
-    const content = escapeXml(text);
+/** @param {number} level */
+function indentTwips(level) {
+  // Cap deep nesting so there is always room left for the content.
+  return Math.min(level, 10) * 360;
+}
+
+/**
+ * Image size in CSS pixels, shrunk to fit the page.
+ * @param {DiagramImage} image
+ * @param {number} indent
+ */
+function fitImage(image, indent) {
+  const maxWidth = (PAGE_TEXT_WIDTH - indentTwips(indent)) / TWIPS_PER_PX;
+  const scale = Math.min(
+    1,
+    maxWidth / image.width,
+    MAX_IMAGE_HEIGHT / image.height,
+  );
+  return { width: image.width * scale, height: image.height * scale };
+}
+
+/**
+ * @param {ExportBlock[]} blocks
+ * @returns {{ body: string, images: DiagramImage[] }}
+ */
+function blocksToDocx(blocks) {
+  /** @type {DiagramImage[]} */
+  const images = [];
+
+  const paragraph = (run, { heading = 0, indent = 0, align = "left" } = {}) => {
+    const pPr =
+      (heading
+        ? `<w:pStyle w:val="Heading${heading}"/><w:spacing w:before="240" w:after="120"/>`
+        : `<w:spacing w:after="120"/>`) +
+      (indent ? `<w:ind w:left="${indentTwips(indent)}"/>` : "") +
+      (align === "left" ? "" : `<w:jc w:val="${align}"/>`);
+    return `    <w:p><w:pPr>${pPr}</w:pPr><w:r>${run}</w:r></w:p>`;
+  };
+
+  const para = (
+    text,
+    {
+      bold = false,
+      code = false,
+      heading = 0,
+      indent = 0,
+      align = "left",
+    } = {},
+  ) => {
     let rPr = "";
     if (heading)
       rPr += `<w:b/><w:sz w:val="${Math.max(24, 48 - heading * 4)}"/>`;
@@ -1026,154 +1115,158 @@ function htmlToDocxBody(root) {
     if (code)
       rPr += `<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="18"/>`;
     const rPrXml = rPr ? `<w:rPr>${rPr}</w:rPr>` : "";
-    const pPr = heading
-      ? `<w:pPr><w:pStyle w:val="Heading${heading}"/><w:spacing w:before="240" w:after="120"/></w:pPr>`
-      : `<w:pPr><w:spacing w:after="120"/></w:pPr>`;
-    parts.push(
-      `    <w:p>${pPr}<w:r>${rPrXml}<w:t xml:space="preserve">${content}</w:t></w:r></w:p>`,
+    return paragraph(
+      `${rPrXml}<w:t xml:space="preserve">${escapeXml(text)}</w:t>`,
+      { heading, indent, align },
     );
   };
 
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      const text = (node.textContent || "").replace(/\s+/g, " ");
-      if (text.trim()) para(text.trim());
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const el = /** @type {HTMLElement} */ (node);
-    const tag = el.tagName;
-    if (tag === "SCRIPT" || tag === "STYLE") return;
-    if (/^H[1-6]$/.test(tag)) {
-      para(el.textContent || el.textContent || "", {
-        bold: true,
-        heading: Number(tag[1]),
-      });
-      return;
-    }
-    if (tag === "P" || tag === "LI" || tag === "BLOCKQUOTE") {
-      para(el.textContent || el.textContent || "");
-      return;
-    }
-    if (tag === "PRE") {
-      for (const line of (el.textContent || "")
-        .replace(/\n$/, "")
-        .split("\n")) {
-        para(line, { code: true });
-      }
-      return;
-    }
-    if (tag === "HR") {
-      para("―".repeat(20));
-      return;
-    }
-    if (tag === "TABLE") {
-      for (const row of el.querySelectorAll("tr")) {
-        const cells = [...row.children].map((c) =>
-          (c.textContent || "").trim(),
-        );
-        para(cells.join(" | "));
-      }
-      return;
-    }
-    if (tag === "IMG") {
-      para(`[Image: ${el.getAttribute("alt") || "image"}]`);
-      return;
-    }
-    if (tag === "BR") {
-      para("");
-      return;
-    }
-    if (tag === "UL" || tag === "OL") {
-      for (const child of el.children) walk(child);
-      return;
-    }
-    if (el.childNodes.length) {
-      for (const child of el.childNodes) walk(child);
-    } else if ((el.textContent || "").trim()) {
-      para(el.textContent || "");
-    }
+  const picture = ({ image, alt, indent }) => {
+    images.push(image);
+    const id = images.length;
+    const size = fitImage(image, indent);
+    const cx = Math.round(size.width * EMU_PER_PX);
+    const cy = Math.round(size.height * EMU_PER_PX);
+    return paragraph(
+      `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>` +
+        `<wp:docPr id="${id}" name="Diagram ${id}" descr="${escapeXml(alt)}"/>` +
+        `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>` +
+        `<pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}.png"/><pic:cNvPicPr/></pic:nvPicPr>` +
+        `<pic:blipFill><a:blip r:embed="rIdImage${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+        `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>` +
+        `</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`,
+      { indent },
+    );
   };
 
-  for (const child of root.childNodes) walk(child);
-  if (!parts.length) para("");
-  return parts.join("\n");
+  const table = ({ rows, indent }) => {
+    const left = indentTwips(indent);
+    const columns = rows[0].length;
+    const width = Math.floor((PAGE_TEXT_WIDTH - left) / columns);
+    const borders = ["top", "left", "bottom", "right", "insideH", "insideV"]
+      .map(
+        (side) =>
+          `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`,
+      )
+      .join("");
+    const body = rows.map((row) => {
+      const header = row.every((cell) => cell.header);
+      const cells = row.map((cell) => {
+        const lines = cell.lines.length ? cell.lines : [""];
+        const text = lines
+          .map((line) => para(line, { bold: cell.header, align: cell.align }))
+          .join("\n");
+        return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>\n${text}\n    </w:tc>`;
+      });
+      return `    <w:tr>${header ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells.join("")}</w:tr>`;
+    });
+    return [
+      `    <w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/>` +
+        (left ? `<w:tblInd w:w="${left}" w:type="dxa"/>` : "") +
+        `<w:tblBorders>${borders}</w:tblBorders></w:tblPr>` +
+        `<w:tblGrid>${`<w:gridCol w:w="${width}"/>`.repeat(columns)}</w:tblGrid>`,
+      ...body,
+      "    </w:tbl>",
+      // Word joins tables that touch, and wants a paragraph after the last one.
+      `    <w:p/>`,
+    ].join("\n");
+  };
+
+  const body = blocks.map((block) => {
+    const { indent } = block;
+    switch (block.kind) {
+      case "heading":
+        return para(block.text, { heading: block.level, indent });
+      case "code":
+        return para(block.text, { code: true, indent });
+      case "rule":
+        return para("―".repeat(20), { indent });
+      case "table":
+        return table(block);
+      case "image":
+        return picture(block);
+      default:
+        return para(block.text, { indent });
+    }
+  });
+  return { body: body.join("\n") || para(""), images };
 }
 
 /**
- * @param {HTMLElement} root
+ * @param {ExportBlock[]} blocks
  * @returns {string}
  */
-function htmlToRtf(root) {
-  /** @type {string[]} */
-  const parts = [];
-
-  const emit = (text, { bold = false, size = 24, mono = false } = {}) => {
+function blocksToRtf(blocks) {
+  const line = (
+    text,
+    { bold = false, size = 24, mono = false, indent = 0 } = {},
+  ) => {
+    const left = indent ? `\\li${indentTwips(indent)}` : "";
     const font = mono ? "\\f1 " : "\\f0 ";
     const weight = bold ? "\\b " : "";
-    parts.push(`{${font}${weight}\\fs${size} ${rtfUnicode(text)}\\par}\n`);
+    return `{${left}${font}${weight}\\fs${size} ${rtfUnicode(text)}\\par}\n`;
   };
 
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      const text = (node.textContent || "").replace(/\s+/g, " ").trim();
-      if (text) emit(text);
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const el = /** @type {HTMLElement} */ (node);
-    const tag = el.tagName;
-    if (tag === "SCRIPT" || tag === "STYLE") return;
-    if (/^H[1-6]$/.test(tag)) {
-      const level = Number(tag[1]);
-      emit(el.textContent || el.textContent || "", {
-        bold: true,
-        size: Math.max(24, 36 - level * 2),
+  const picture = ({ image, indent }) => {
+    const size = fitImage(image, indent);
+    const left = indent ? `\\li${indentTwips(indent)}` : "";
+    const hex = Array.from(image.png, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return (
+      `{${left}{\\pict\\pngblip\\picw${image.pixelWidth}\\pich${image.pixelHeight}` +
+      `\\picwgoal${Math.round(size.width * TWIPS_PER_PX)}\\pichgoal${Math.round(size.height * TWIPS_PER_PX)}\n` +
+      `${hex.replace(/.{128}/g, "$&\n")}}\\par}\n`
+    );
+  };
+
+  const table = ({ rows, indent }) => {
+    const left = indentTwips(indent);
+    const columns = rows[0].length;
+    const width = Math.floor((PAGE_TEXT_WIDTH - left) / columns);
+    const borders = ["t", "l", "b", "r"]
+      .map((side) => `\\clbrdr${side}\\brdrs\\brdrw10`)
+      .join("");
+    const edges = rows[0]
+      .map((_, i) => `${borders}\\cellx${left + width * (i + 1)}`)
+      .join("");
+    const body = rows.map((row) => {
+      const header = row.every((cell) => cell.header) ? "\\trhdr" : "";
+      const cells = row.map((cell) => {
+        const align = { left: "\\ql", center: "\\qc", right: "\\qr" }[
+          cell.align
+        ];
+        const text = cell.lines.map(rtfUnicode).join("\\line ");
+        return `\\pard\\intbl${align}{\\f0 ${cell.header ? "\\b " : ""}\\fs24 ${text}}\\cell\n`;
       });
-      return;
-    }
-    if (tag === "P" || tag === "LI" || tag === "BLOCKQUOTE") {
-      emit(el.textContent || el.textContent || "");
-      return;
-    }
-    if (tag === "PRE") {
-      for (const line of (el.textContent || "")
-        .replace(/\n$/, "")
-        .split("\n")) {
-        emit(line, { mono: true, size: 18 });
-      }
-      return;
-    }
-    if (tag === "HR") {
-      emit("----------------------------------------");
-      return;
-    }
-    if (tag === "TABLE") {
-      for (const row of el.querySelectorAll("tr")) {
-        const cells = [...row.children].map((c) =>
-          (c.textContent || "").trim(),
-        );
-        emit(cells.join(" | "));
-      }
-      return;
-    }
-    if (tag === "IMG") {
-      emit(`[Image: ${el.getAttribute("alt") || "image"}]`);
-      return;
-    }
-    if (tag === "BR") {
-      parts.push("\\par\n");
-      return;
-    }
-    if (el.childNodes.length) {
-      for (const child of el.childNodes) walk(child);
-    } else if ((el.textContent || "").trim()) {
-      emit(el.textContent || "");
-    }
+      return `\\trowd\\trgaph108\\trleft${left}${header}${edges}\n${cells.join("")}\\row\n`;
+    });
+    // \pard leaves the table; the blank line keeps the next one separate.
+    return `${body.join("")}\\pard\\par\n`;
   };
 
-  for (const child of root.childNodes) walk(child);
-  return parts.join("") || "\\par\n";
+  const body = blocks.map((block) => {
+    const { indent } = block;
+    switch (block.kind) {
+      case "heading":
+        return line(block.text, {
+          bold: true,
+          size: Math.max(24, 36 - block.level * 2),
+          indent,
+        });
+      case "code":
+        return line(block.text, { mono: true, size: 18, indent });
+      case "rule":
+        return line("-".repeat(40), { indent });
+      case "table":
+        return table(block);
+      case "image":
+        return picture(block);
+      default:
+        return line(block.text, { indent });
+    }
+  });
+  return body.join("") || "\\par\n";
 }
 
 function rtfEscape(text) {
@@ -1221,7 +1314,7 @@ function crc32(bytes) {
 }
 
 /**
- * @param {Record<string, string>} files
+ * @param {Record<string, string | Uint8Array>} files
  * @returns {Uint8Array}
  */
 function createZip(files) {
@@ -1245,7 +1338,8 @@ function createZip(files) {
 
   for (const [name, content] of Object.entries(files)) {
     const nameBytes = encoder.encode(name);
-    const data = encoder.encode(content);
+    const data =
+      typeof content === "string" ? encoder.encode(content) : content;
     const crc = crc32(data);
     const local = [
       u32(0x04034b50),
