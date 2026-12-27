@@ -1,5 +1,11 @@
 import { hooks } from "../hooks.js";
 
+/** Slices and their legend entries, matched by matchPieLegend() in the sandbox. */
+const PIE_COLOR_CSS = Array.from({ length: 12 }, (_, i) => {
+  const n = i + 1;
+  return `path.pieCircle:nth-of-type(12n+${n}),.pie-legend-${n} rect { fill: var(--mermaid-pie-${n}) !important; }`;
+}).join("\n  ");
+
 export const MERMAID_THEME_CSS = `
   .node rect,.node circle,.node polygon,.node path,.node ellipse {
     fill: var(--mermaid-node-bg) !important;
@@ -187,21 +193,15 @@ export const MERMAID_THEME_CSS = `
   }
 
   /* Categorical fills: series tokens (fancy mid-pop; other themes alias node/cluster/label). */
-  .pieCircle,.pieOuterCircle {
+  .pieCircle,.pieOuterCircle,g[class*="pie-legend-"] rect {
     stroke: var(--mermaid-node-border) !important;
   }
-  path.pieCircle:nth-of-type(3n+1) { fill: var(--mermaid-series-1) !important; }
-  path.pieCircle:nth-of-type(3n+2) { fill: var(--mermaid-series-2) !important; }
-  path.pieCircle:nth-of-type(3n+3) { fill: var(--mermaid-series-3) !important; }
-  /* Classes set by matchPieLegend() in the sandbox; 0 = slice too small to draw. */
+  /* Mermaid's 0.7 would make slices paler than their legend entries. */
+  .pieCircle { opacity: 1 !important; }
+  ${PIE_COLOR_CSS}
+  /* Listed in the legend, but too small for Mermaid to draw a slice. */
   .pie-legend-0 rect { fill: var(--mermaid-bg) !important; }
-  .pie-legend-1 rect { fill: var(--mermaid-series-1) !important; }
-  .pie-legend-2 rect { fill: var(--mermaid-series-2) !important; }
-  .pie-legend-3 rect { fill: var(--mermaid-series-3) !important; }
-  .pie-legend-0 rect,.pie-legend-1 rect,.pie-legend-2 rect,.pie-legend-3 rect {
-    stroke: var(--mermaid-node-border) !important;
-  }
-  /* Slice % sits on series fills — use series-fg. Title/legend on diagram bg keep fg. */
+  /* Slice % sits on pie fills — use series-fg. Title/legend on diagram bg keep fg. */
   text.slice,.slice {
     fill: var(--mermaid-series-fg) !important;
     color: var(--mermaid-series-fg) !important;

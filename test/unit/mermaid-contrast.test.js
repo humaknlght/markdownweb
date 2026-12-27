@@ -145,6 +145,22 @@ function resolveColor(tokens, value) {
  * @param {string} theme
  */
 function parseMermaidTokens(css, theme) {
+  const body = themeBlock(css, theme);
+  /** @type {Record<string, string>} */
+  const tokens = {};
+  for (const name of MERMAID_VARS) {
+    const re = new RegExp(
+      `${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*([^;]+);`,
+    );
+    const m = body.match(re);
+    assert.ok(m, `${theme} missing ${name}`);
+    tokens[name] = m[1].trim();
+  }
+  return tokens;
+}
+
+/** Body of a theme's token block. @param {string} css @param {string} theme */
+function themeBlock(css, theme) {
   const patterns =
     theme === "github-light"
       ? [
@@ -166,18 +182,34 @@ function parseMermaidTokens(css, theme) {
     }
   }
   assert.ok(body, `missing theme block for ${theme}`);
+  return body;
+}
 
-  /** @type {Record<string, string>} */
-  const tokens = {};
-  for (const name of MERMAID_VARS) {
-    const re = new RegExp(
-      `${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*([^;]+);`,
+/** The 12 pie colors declared in a CSS or JS block. @param {string} source */
+function pieColors(source) {
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = source.match(
+      new RegExp(`--mermaid-pie-${i + 1}"?\\s*:\\s*"?(#[0-9a-f]{6})`),
     );
-    const m = body.match(re);
-    assert.ok(m, `${theme} missing ${name}`);
-    tokens[name] = m[1].trim();
-  }
-  return tokens;
+    assert.ok(m, `missing --mermaid-pie-${i + 1}`);
+    return m[1];
+  });
+}
+
+/** Pie palette per theme: light is the :root default, the rest override it. */
+async function readPiePalettes() {
+  const source = await fs.readFile(
+    path.join(root, "src/styles/tokens-mermaid-pie.css"),
+    "utf8",
+  );
+  const blocks = [...source.matchAll(/([^{}]+)\{([^}]*)\}/g)];
+  return Object.fromEntries(
+    THEMES.map((theme) => {
+      const own = blocks.find(([, sel]) => sel.includes(`"${theme}"`));
+      const base = blocks.find(([, sel]) => sel.includes(":root"));
+      return [theme, pieColors((own || base)[2])];
+    }),
+  );
 }
 
 describe("Mermaid theme contrast (WCAG 2.2 AA)", () => {
@@ -418,6 +450,36 @@ describe("Mermaid theme contrast (WCAG 2.2 AA)", () => {
           `${theme} gantt-${i}/gantt-${i + 1} blend ΔRGB ${d.toFixed(1)} (need ≥18)`,
         );
       }
+    }
+  });
+
+  it("gives pies 12 distinct colors with readable slice text", async () => {
+    const css = await readThemeCss();
+    for (const [theme, colors] of Object.entries(await readPiePalettes())) {
+      const t = parseMermaidTokens(css, theme);
+      const ink = resolveColor(t, t["--mermaid-series-fg"]);
+      for (const [i, color] of colors.entries()) {
+        const ratio = contrastRatio(ink, color);
+        assert.ok(
+          ratio >= 4.5,
+          `${theme} pie-${i + 1} text is ${ratio.toFixed(2)}:1`,
+        );
+        for (let j = 0; j < i; j++) {
+          const d = rgbDistance(color, colors[j]);
+          assert.ok(
+            d >= 25,
+            `${theme} pie-${j + 1}/pie-${i + 1} ΔRGB ${d.toFixed(1)}`,
+          );
+        }
+      }
+    }
+  });
+
+  it("keeps print/export pie colors in sync with github-light", async () => {
+    const light = (await readPiePalettes())["github-light"];
+    for (const file of ["src/styles/print.css", "src/lib/export.js"]) {
+      const source = await fs.readFile(path.join(root, file), "utf8");
+      assert.deepEqual(pieColors(source), light, file);
     }
   });
 

@@ -270,6 +270,18 @@ const EXPORT_STYLE_VARS = [
   "--mermaid-gantt-2",
   "--mermaid-gantt-3",
   "--mermaid-gantt-section-opacity",
+  "--mermaid-pie-1",
+  "--mermaid-pie-2",
+  "--mermaid-pie-3",
+  "--mermaid-pie-4",
+  "--mermaid-pie-5",
+  "--mermaid-pie-6",
+  "--mermaid-pie-7",
+  "--mermaid-pie-8",
+  "--mermaid-pie-9",
+  "--mermaid-pie-10",
+  "--mermaid-pie-11",
+  "--mermaid-pie-12",
 ];
 
 /** Defaults match github-light / readable so unit tests stay stable offline. */
@@ -328,6 +340,18 @@ const DEFAULT_EXPORT_STYLE_VARS = {
   "--mermaid-gantt-2": "#e8a0b4",
   "--mermaid-gantt-3": "#7ebfa8",
   "--mermaid-gantt-section-opacity": "0.4",
+  "--mermaid-pie-1": "#c5b8f0",
+  "--mermaid-pie-2": "#f5d76e",
+  "--mermaid-pie-3": "#7af4de",
+  "--mermaid-pie-4": "#93ca9e",
+  "--mermaid-pie-5": "#cbf9a8",
+  "--mermaid-pie-6": "#efb569",
+  "--mermaid-pie-7": "#ecd7bf",
+  "--mermaid-pie-8": "#90d6d8",
+  "--mermaid-pie-9": "#f9b1b9",
+  "--mermaid-pie-10": "#f1e1fc",
+  "--mermaid-pie-11": "#bed6f9",
+  "--mermaid-pie-12": "#c6d797",
 };
 
 /**

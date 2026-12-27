@@ -1,0 +1,51 @@
+/*
+ * Pie slice colors. Chosen to stay apart for normal and red-green color-blind
+ * vision, with AA contrast for the slice text (--mermaid-series-fg). Early
+ * colors differ the most, so small pies are the easiest to read.
+ */
+:root {
+  --mermaid-pie-1: #c5b8f0;
+  --mermaid-pie-2: #f5d76e;
+  --mermaid-pie-3: #7af4de;
+  --mermaid-pie-4: #93ca9e;
+  --mermaid-pie-5: #cbf9a8;
+  --mermaid-pie-6: #efb569;
+  --mermaid-pie-7: #ecd7bf;
+  --mermaid-pie-8: #90d6d8;
+  --mermaid-pie-9: #f9b1b9;
+  --mermaid-pie-10: #f1e1fc;
+  --mermaid-pie-11: #bed6f9;
+  --mermaid-pie-12: #c6d797;
+}
+
+html[data-theme="github-dark"],
+html[data-theme="terminal"] {
+  --mermaid-pie-1: #38608f;
+  --mermaid-pie-2: #8f4a1c;
+  --mermaid-pie-3: #4d0154;
+  --mermaid-pie-4: #453606;
+  --mermaid-pie-5: #0b5351;
+  --mermaid-pie-6: #603288;
+  --mermaid-pie-7: #506549;
+  --mermaid-pie-8: #811733;
+  --mermaid-pie-9: #4d1928;
+  --mermaid-pie-10: #903773;
+  --mermaid-pie-11: #3c375d;
+  --mermaid-pie-12: #062372;
+}
+
+html[data-theme="zen"],
+html[data-theme="fancy"] {
+  --mermaid-pie-1: #1588a8;
+  --mermaid-pie-2: #f5c40d;
+  --mermaid-pie-3: #dfacff;
+  --mermaid-pie-4: #fe8b85;
+  --mermaid-pie-5: #a97500;
+  --mermaid-pie-6: #20c4b7;
+  --mermaid-pie-7: #84b01c;
+  --mermaid-pie-8: #d65076;
+  --mermaid-pie-9: #8e6de1;
+  --mermaid-pie-10: #8cf48c;
+  --mermaid-pie-11: #96e8ea;
+  --mermaid-pie-12: #79a0d9;
+}

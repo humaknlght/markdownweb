@@ -193,9 +193,9 @@ function matchPieLegend(svg) {
   for (const entry of svg.querySelectorAll("g.legend")) {
     const color = normalize(entry.querySelector("rect")?.style.fill);
     const drawn = slice < slices.length && color === slices[slice];
-    // Slice colors repeat every three (see path.pieCircle in theme-css.js).
+    // Slice colors repeat after 12 (see PIE_COLOR_CSS in theme-css.js).
     entry.classList.add(
-      drawn ? `pie-legend-${(slice % 3) + 1}` : "pie-legend-0",
+      drawn ? `pie-legend-${(slice % 12) + 1}` : "pie-legend-0",
     );
     if (drawn) slice++;
   }

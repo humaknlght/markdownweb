@@ -51,6 +51,20 @@ export function normalizeMermaidHandDrawnColors(svg) {
     if (rgb) roleByColor.set(hooks.cssColorKey(rgb), role);
   }
 
+  // Pie slices come first, in palette order, and legend boxes reuse their colors.
+  // Go by order, not by current token values: the theme may have changed while
+  // the diagram was being sketched.
+  const sliceCount = Math.min(svg.querySelectorAll("text.slice").length, 12);
+  if (sliceCount) {
+    const fills = Array.from(svg.querySelectorAll("path[fill]"), (path) =>
+      hooks.parseCssColorRgb(path.getAttribute("fill")),
+    ).filter(Boolean);
+    for (const [i, rgb] of fills.slice(0, sliceCount).entries()) {
+      varByRole[`pie${i + 1}`] = `--mermaid-pie-${i + 1}`;
+      roleByColor.set(hooks.cssColorKey(rgb), `pie${i + 1}`);
+    }
+  }
+
   const bgRgb = hooks.parseCssColorRgb(tokens.bg);
   const nodeBgRgb = hooks.parseCssColorRgb(tokens.nodeBg);
 
