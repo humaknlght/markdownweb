@@ -15,7 +15,7 @@
   <main>
     <p class="meta"><a href="./">← MushinDraft</a></p>
     <h1>Privacy Policy</h1>
-    <p class="meta">Last updated: 20 December 2026</p>
+    <p class="meta">Last updated: 27 December 2026</p>
 
     <p>
       MushinDraft (<a href="https://markdown.ericperret.org/">https://markdown.ericperret.org/</a>)
@@ -24,7 +24,8 @@
 
     <h2>Summary</h2>
     <ul>
-      <li>Your documents are processed in your browser.</li>
+      <li>Your documents are processed in your browser. By default, they never leave your device.</li>
+      <li>Document text is sent elsewhere only if you choose to share it, save it to Google Drive or GitHub Gist, or use a cloud voice for read-aloud.</li>
       <li>This site does not run a backend that stores the contents of your Markdown files.</li>
       <li>Optional Google Drive access is limited to files and folders you create or open with this app.</li>
       <li>We do not sell personal data and do not use advertising trackers in the app.</li>
@@ -82,18 +83,32 @@
       <li>Disconnect clears the in-memory token and any sealed copy. You can also revoke the token under your GitHub settings.</li>
     </ul>
 
+    <h2>Read aloud</h2>
+    <p>
+      Read-aloud uses the voices your browser and operating system provide, plus an optional voice called Phonon.
+      What happens to your text depends on the voice:
+    </p>
+    <ul>
+      <li><strong>Local voices</strong> — speech is generated on your device. The app uses a local voice by default when one is available.</li>
+      <li><strong>Phonon</strong> — speech is generated on your device. The first use asks before downloading the voice model from Hugging Face. Your text is not sent to Hugging Face.</li>
+      <li><strong>Cloud voices</strong> — the text being read is sent to the voice provider (for example, Google for Google voices in Chrome) and is governed by that provider’s privacy policy. These voices are labeled “cloud” in the voice menu. If no on-device voice is available, the app asks before using a cloud voice. It does not ask again when you pick a cloud voice from the menu yourself.</li>
+    </ul>
+    <p>Read-aloud text is not sent to the MushinDraft operator’s server.</p>
+
     <h2>Network requests</h2>
     <p>Besides loading the app itself, the browser may request:</p>
     <ul>
       <li>Libraries and assets from this site (and, when needed, from CDNs configured by the build, such as jsDelivr for Mermaid).</li>
       <li>Google Identity / Drive endpoints when you use Connect Drive.</li>
       <li><code>api.github.com</code> when you use Connect Gist.</li>
+      <li>Hugging Face when you download the Phonon voice.</li>
+      <li>The voice provider’s servers when you use a cloud voice for read-aloud. Your browser makes these requests.</li>
     </ul>
     <p>
       Preview Markdown does <strong>not</strong> load remote <code>https://</code> images or media (so hostile documents cannot phone home after Accept).
       Prefer paste-as-data-URI embeds. Clicking a normal link still navigates as you choose.
     </p>
-    <p>Third parties may receive standard technical data (for example IP address and User-Agent) as part of HTTPS requests you initiate (Drive, Gist, or clicked links).</p>
+    <p>Third parties may receive standard technical data (for example IP address and User-Agent) as part of HTTPS requests you initiate (Drive, Gist, voice downloads, cloud voices, or clicked links).</p>
 
     <h2>Cookies and analytics</h2>
     <p>
