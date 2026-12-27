@@ -193,9 +193,14 @@ export const MERMAID_THEME_CSS = `
   path.pieCircle:nth-of-type(3n+1) { fill: var(--mermaid-series-1) !important; }
   path.pieCircle:nth-of-type(3n+2) { fill: var(--mermaid-series-2) !important; }
   path.pieCircle:nth-of-type(3n+3) { fill: var(--mermaid-series-3) !important; }
-  g.legend:nth-of-type(3n+1) rect { fill: var(--mermaid-series-1) !important; }
-  g.legend:nth-of-type(3n+2) rect { fill: var(--mermaid-series-2) !important; }
-  g.legend:nth-of-type(3n+3) rect { fill: var(--mermaid-series-3) !important; }
+  /* Classes set by matchPieLegend() in the sandbox; 0 = slice too small to draw. */
+  .pie-legend-0 rect { fill: var(--mermaid-bg) !important; }
+  .pie-legend-1 rect { fill: var(--mermaid-series-1) !important; }
+  .pie-legend-2 rect { fill: var(--mermaid-series-2) !important; }
+  .pie-legend-3 rect { fill: var(--mermaid-series-3) !important; }
+  .pie-legend-0 rect,.pie-legend-1 rect,.pie-legend-2 rect,.pie-legend-3 rect {
+    stroke: var(--mermaid-node-border) !important;
+  }
   /* Slice % sits on series fills — use series-fg. Title/legend on diagram bg keep fg. */
   text.slice,.slice {
     fill: var(--mermaid-series-fg) !important;
