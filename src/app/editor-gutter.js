@@ -1,9 +1,10 @@
-import { setRootVars, setRule } from "../lib/dynamic-style.js";
+import { clearRule, setRootVars, setRule } from "../lib/dynamic-style.js";
 import {
   getCompareLeftLineNos,
   getCompareRightLineNos,
   isCompareAlignActive,
 } from "./compare-align.js";
+import { EDITOR_GUTTER_FULL_MAX } from "./constants.js";
 import { hooks } from "./hooks.js";
 import {
   aiProofEditor,
@@ -21,6 +22,13 @@ let lastProofKey = "";
 let lastDigits = 0;
 let lastEditorScroll = -1;
 let lastProofScroll = -1;
+/** @type {"full" | "hidden" | "window"} */
+let gutterMode = "full";
+/** @type {{ value: string, lines: number } | null} */
+let lineCountCache = null;
+/** @type {{ el: HTMLElement, lines: number, rowHeight: number } | null} */
+let gutterWindow = null;
+const WINDOW_OVERSCAN = 5;
 
 function isCompareActive() {
   return (
@@ -34,8 +42,8 @@ function isCompareActive() {
 export function sourceLineCount(value) {
   if (!value) return 1;
   let n = 1;
-  for (let i = 0; i < value.length; i++) {
-    if (value.charCodeAt(i) === 10) n += 1;
+  for (let i = value.indexOf("\n"); i !== -1; i = value.indexOf("\n", i + 1)) {
+    n += 1;
   }
   return n;
 }
@@ -122,6 +130,87 @@ function fillGutterRows(inner, value, lineNos = null) {
   inner.replaceChildren(frag);
 }
 
+/** @param {string} value */
+function cachedLineCount(value) {
+  if (lineCountCache?.value !== value) {
+    lineCountCache = { value, lines: sourceLineCount(value) };
+  }
+  return lineCountCache.lines;
+}
+
+/** @param {number} length */
+function pickGutterMode(length) {
+  if (length <= EDITOR_GUTTER_FULL_MAX || isCompareActive()) return "full";
+  return document.documentElement.dataset.lineWrap === "off"
+    ? "window"
+    : "hidden";
+}
+
+/** Switch modes and invalidate anything the previous one cached. */
+function setGutterMode(mode) {
+  if (mode === gutterMode) return;
+  gutterMode = mode;
+  editorGutterInner.replaceChildren();
+  gutterWindow = null;
+  lastEditorKey = "";
+  lastDigits = 0;
+  clearRule(".editor-gutter-window");
+  const gutter = editorGutterInner.parentElement;
+  if (gutter) gutter.hidden = mode === "hidden";
+  if (mode === "hidden") editor.dataset.noGutter = "1";
+  else delete editor.dataset.noGutter;
+  if (mode === "full") lineCountCache = null;
+  else if (aiProofGutterInner && lastProofKey) {
+    aiProofGutterInner.replaceChildren();
+    lastProofKey = "";
+  }
+}
+
+/** @param {number} lines */
+function prepareGutterWindow(lines) {
+  const cs = getComputedStyle(editor);
+  let rowHeight = Number.parseFloat(cs.lineHeight) || 21.7;
+  const content =
+    editor.scrollHeight -
+    (Number.parseFloat(cs.paddingTop) || 0) -
+    (Number.parseFloat(cs.paddingBottom) || 0);
+  // Browsers round each row; scrollHeight gives the pitch the textarea uses.
+  const measured = content / lines;
+  if (
+    editor.scrollHeight > editor.clientHeight &&
+    Math.abs(measured - rowHeight) < 1
+  ) {
+    rowHeight = measured;
+  }
+  let el = gutterWindow?.el;
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "editor-gutter-row editor-gutter-window";
+    editorGutterInner.replaceChildren(el);
+  }
+  setRule(".editor-gutter-window", { "line-height": `${rowHeight}px` });
+  gutterWindow = { el, lines, rowHeight };
+}
+
+/** @param {number} top */
+function drawGutterWindow(top) {
+  if (!gutterWindow) return;
+  const { el, lines, rowHeight } = gutterWindow;
+  const first = Math.min(
+    lines - 1,
+    Math.max(0, Math.floor(top / rowHeight) - WINDOW_OVERSCAN),
+  );
+  const count =
+    Math.ceil((editor.clientHeight || 800) / rowHeight) + 2 * WINDOW_OVERSCAN;
+  const end = Math.min(lines, first + count);
+  const nums = [];
+  for (let i = first; i < end; i++) nums.push(i + 1);
+  el.textContent = nums.join("\n");
+  setRule("#editor-gutter-inner", {
+    transform: `translateY(${first * rowHeight - top}px)`,
+  });
+}
+
 function applyGutterChrome(digits, editorSrcWidth, proofSrcWidth) {
   const ch = editor ? monoChWidth(editor) : 8;
   const width = Math.ceil(digits * ch + 19);
@@ -144,6 +233,11 @@ export function syncEditorGutterScroll() {
   const top = editor.scrollTop;
   if (top === lastEditorScroll) return;
   lastEditorScroll = top;
+  if (gutterMode === "hidden") return;
+  if (gutterMode === "window") {
+    drawGutterWindow(top);
+    return;
+  }
   setRule("#editor-gutter-inner", {
     transform: `translateY(${-top}px)`,
   });
@@ -162,7 +256,20 @@ export function syncProofGutterScroll() {
 export function refreshEditorGutters() {
   if (!editor || !editorGutterInner) return;
   const compare = isCompareActive();
-  const editorLines = sourceLineCount(editor.value);
+  const value = editor.value;
+  const mode = pickGutterMode(value.length);
+  setGutterMode(mode);
+  if (mode === "hidden") return;
+  const editorLines =
+    mode === "window" ? cachedLineCount(value) : sourceLineCount(value);
+  if (mode === "window") {
+    lastDigits = gutterDigitCount(editorLines);
+    applyGutterChrome(lastDigits, contentBoxWidth(editor), null);
+    prepareGutterWindow(editorLines);
+    lastEditorScroll = -1;
+    syncEditorGutterScroll();
+    return;
+  }
   const proofLines =
     compare && aiProofEditor ? sourceLineCount(aiProofEditor.value) : 0;
   const digits = gutterDigitCount(Math.max(editorLines, proofLines, 1));

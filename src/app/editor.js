@@ -45,6 +45,21 @@ export function updateEditorHighlight() {
   highlightedExternal = state.contentIsExternal;
   highlightedLangCount = hljs.listLanguages().length;
   highlightedHistoryBaseline = state.historyCompareBaseline;
+  const historyCompare =
+    document.body.dataset.diffPreview === "history" &&
+    state.historyCompareBaseline != null;
+  // Plain text needs no second copy in the DOM; the textarea draws it itself.
+  if (
+    value.length > EDITOR_HIGHLIGHT_MAX &&
+    !historyCompare &&
+    !isCompareAlignActive()
+  ) {
+    editor.dataset.plainText = "1";
+    editorHighlightCode.replaceChildren();
+    refreshEditorGutters();
+    return;
+  }
+  delete editor.dataset.plainText;
   let html = "";
   if (value) {
     // Untrusted external content: plain escaped text only — no highlighter.
@@ -62,9 +77,6 @@ export function updateEditorHighlight() {
   // marks belong on this overlay. Apply after embed decoration so offsets
   // match the visible source.
   let decorated = decorateEmbedTokens(html);
-  const historyCompare =
-    document.body.dataset.diffPreview === "history" &&
-    state.historyCompareBaseline != null;
   if (historyCompare) {
     decorated = applyDiffMarksToHighlightHtml(
       decorated,
@@ -157,7 +169,15 @@ export function scheduleEditorHighlight() {
   if (state.editorHighlightRaf) return;
   state.editorHighlightRaf = requestAnimationFrame(() => {
     state.editorHighlightRaf = 0;
-    updateEditorHighlight();
+    // Compare padding can change without any input tracked by the cache.
+    if (
+      isCompareAlignActive() ||
+      document.body.dataset.diffPreview === "history"
+    ) {
+      updateEditorHighlight();
+    } else {
+      refreshEditorHighlight();
+    }
   });
 }
 

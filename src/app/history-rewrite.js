@@ -161,6 +161,8 @@ export function acceptExternalContent() {
   hooks.writeSavedSnapshot(hooks.currentDocKey(), baseline);
   hooks.updateSaveButton();
   state.pendingExternalFromUrl = false;
+  // Drop the trust placeholder so renderMarkdown shows the spinner at once.
+  hooks.clearPreviewContent();
   hooks.renderMarkdown(content);
   hooks.scheduleEditorHighlight();
 }
@@ -205,6 +207,7 @@ export function rejectExternalContent() {
 
   void hooks.persistDraft(restored);
   hooks.clearShareMarkdownFromUrl();
+  hooks.clearPreviewContent();
   hooks.renderMarkdown(restored);
   hooks.setView("edit", { syncUrl: false });
   hooks.showToast("External content rejected");

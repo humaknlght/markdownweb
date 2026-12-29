@@ -65,6 +65,16 @@ html[data-theme="fancy"] .editor-wrap {
   background: color-mix(in srgb, var(--chrome-focus) 35%, transparent);
 }
 
+/* Above the highlight limit there is no overlay; show the textarea's text. */
+#editor[data-plain-text="1"],
+#editor[data-plain-text="1"]::selection {
+  color: var(--editor-text);
+}
+
+#editor[data-no-gutter="1"] {
+  padding-left: 1.1rem;
+}
+
 html[data-line-wrap="off"] .editor-highlight,
 html[data-line-wrap="off"] #editor,
 html[data-line-wrap="off"] #ai-proof-editor {

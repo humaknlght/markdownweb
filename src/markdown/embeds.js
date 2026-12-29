@@ -24,6 +24,11 @@ const EMBED_IMG_RE =
 const EMBED_REF_RE =
   /^([ \t]{0,3})\[([^\]]+)\]:[ \t]+<?(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]*…#\d+)>?(?:[ \t]+("[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/gm;
 
+// Cheap probes: every pattern above needs one of these, and most documents
+// have neither. The data-URI patterns ignore case.
+const HAS_DATA_URI_RE = /:image\//i;
+const EMBED_MARK = "…#";
+
 /** @type {Map<number, string>} */
 const imageEmbeds = new Map();
 let nextEmbedId = 1;
@@ -90,7 +95,9 @@ export function formatEmbedReference(label, dataUrl, opts = {}) {
  * @returns {string}
  */
 export function expandEmbeds(text) {
-  return String(text || "").replace(EMBED_URI_RE, (full, idStr) => {
+  const src = String(text || "");
+  if (!src.includes(EMBED_MARK)) return src;
+  return src.replace(EMBED_URI_RE, (full, idStr) => {
     const dataUrl = imageEmbeds.get(Number(idStr));
     return dataUrl || full;
   });
@@ -101,7 +108,9 @@ export function expandEmbeds(text) {
  * @returns {string}
  */
 export function collapseDataUris(text) {
-  let out = String(text || "").replace(DATA_URI_IMG_RE, (_, alt, dataUrl) =>
+  let out = String(text || "");
+  if (!HAS_DATA_URI_RE.test(out)) return out;
+  out = out.replace(DATA_URI_IMG_RE, (_, alt, dataUrl) =>
     formatEmbedMarkdown(alt, dataUrl),
   );
   out = out.replace(DATA_URI_REF_RE, (_, indent, label, dataUrl, title) =>
@@ -152,6 +161,9 @@ export function collapseDataUrisPreservingSelection(text, selStart, selEnd) {
   const src = String(text || "");
   /** @type {Array<{ start: number, end: number, replacement: string }>} */
   const edits = [];
+  if (!HAS_DATA_URI_RE.test(src)) {
+    return { text: src, caretStart: selStart, caretEnd: selEnd };
+  }
 
   for (const match of src.matchAll(DATA_URI_IMG_RE)) {
     const start = match.index ?? 0;
@@ -187,6 +199,7 @@ export function collapseDataUrisPreservingSelection(text, selStart, selEnd) {
 export function findCollapsedEmbeds(text) {
   const src = String(text || "");
   const embeds = [];
+  if (!src.includes(EMBED_MARK)) return embeds;
 
   for (const match of src.matchAll(EMBED_IMG_RE)) {
     const fullStart = match.index ?? 0;

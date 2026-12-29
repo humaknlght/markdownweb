@@ -123,10 +123,21 @@ export const PRINT_FRAME_SANDBOX = "allow-same-origin allow-modals";
 
 /** Delay before the preview loading spinner becomes visible (in-place edits). */
 export const RENDER_LOADING_DELAY_MS = 700;
+/**
+ * Source length from which in-place renders show the spinner immediately.
+ * A blocking parse this large would otherwise starve the reveal timer.
+ */
+export const RENDER_EAGER_LOADING_MIN = 1_000_000;
+/**
+ * Source length from which the preview re-parses only edited sections.
+ */
+export const RENDER_SECTIONS_MIN = 50_000;
 /** Soft warn when a share URL may exceed common app/OS paste limits. */
 export const SHARE_URL_WARN_CHARS = 16_384;
 export const HISTORY_DEBOUNCE_MS = 15_000;
 export const EDITOR_HIGHLIGHT_MAX = 100_000;
+/** Above this, the gutter is hidden (wrap on) or only draws visible rows. */
+export const EDITOR_GUTTER_FULL_MAX = 1_000_000;
 export const NARROW_MQ = "(max-width: 800px)";
 /** Book posture: two viewport segments side by side, seam vertical. */
 export const FOLD_BOOK_MQ = "(horizontal-viewport-segments: 2)";

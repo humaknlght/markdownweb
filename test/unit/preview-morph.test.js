@@ -229,4 +229,116 @@ describe("morphPreviewHtml", () => {
     assert.equal(preview.querySelector("svg"), null);
     assert.equal(host.textContent, "graph TD; A-->C");
   });
+
+  describe("large previews", () => {
+    const blocks = Array.from({ length: 400 }, (_, i) => `<p>Block ${i}</p>`);
+    const render = (list) =>
+      list
+        .map((b, i) => b.replace(/^<(\w+)/, `<$1 data-source-line="${i + 1}"`))
+        .join("\n");
+
+    it("keeps blocks around an edit attached and in place", () => {
+      morphPreviewHtml(preview, render(blocks));
+      const before = [...preview.children];
+      before[350].classList.add("md-section-folded");
+      const observer = new document.defaultView.MutationObserver(() => {});
+      observer.observe(preview, { childList: true });
+
+      const next = [...blocks];
+      next.splice(200, 1, "<p>Edited</p>", "<p>Inserted</p>");
+      next.splice(202, 1);
+      morphPreviewHtml(preview, render(next));
+
+      assert.equal(
+        preview.innerHTML.replace(' class="md-section-folded"', ""),
+        render(next),
+      );
+      const after = [...preview.children];
+      assert.equal(after[0], before[0]);
+      assert.equal(after[399], before[399]);
+      const touched = observer
+        .takeRecords()
+        .flatMap((r) => [...r.removedNodes]);
+      assert.ok(!touched.includes(before[0]) && !touched.includes(before[399]));
+
+      // Blocks patched in above are recognized by the next edit.
+      next[210] = "<p>Later</p>";
+      morphPreviewHtml(preview, render(next));
+      assert.equal(preview.children[201], after[201]);
+      assert.equal(preview.children[210].textContent, "Later");
+    });
+
+    it("shifts source lines and handles edits at either end", () => {
+      morphPreviewHtml(preview, render(blocks));
+      const tail = preview.lastElementChild;
+      let next = ["<h1>Top</h1>", ...blocks];
+      morphPreviewHtml(preview, render(next));
+      assert.equal(preview.innerHTML, render(next));
+      assert.equal(preview.lastElementChild, tail);
+      next = [...next.slice(0, 390), "<hr>", "<p>End</p>"];
+      morphPreviewHtml(preview, render(next));
+      assert.equal(preview.innerHTML, render(next));
+      morphPreviewHtml(preview, "");
+      assert.equal(preview.childNodes.length, 0);
+    });
+
+    it("applies attribute-only changes", () => {
+      const list = [...blocks];
+      list[100] = '<p><a href="https://a.example">link</a></p>';
+      morphPreviewHtml(preview, render(list));
+      list[100] = '<p><a href="https://b.example">link</a></p>';
+      morphPreviewHtml(preview, render(list));
+      assert.equal(
+        preview.querySelector("a").getAttribute("href"),
+        "https://b.example",
+      );
+    });
+
+    it("replaces a widely changed span", () => {
+      morphPreviewHtml(preview, render(blocks));
+      const first = preview.firstElementChild;
+      const next = [
+        blocks[0],
+        ...blocks.slice(1).map((b) => b.replace("Block", "New")),
+      ];
+      morphPreviewHtml(preview, render(next));
+      assert.equal(preview.innerHTML, render(next));
+      assert.equal(preview.firstElementChild, first);
+    });
+
+    it("reuses images inside and outside the edited span", () => {
+      const list = [...blocks];
+      list[10] = '<p><img alt="a" src="a.png"></p>';
+      list[100] = '<p>one <img alt="b" src="b.png"></p>';
+      morphPreviewHtml(preview, render(list));
+      const [a, b] = preview.querySelectorAll("img");
+      list[100] = '<blockquote>two <img alt="b" src="b.png"></blockquote>';
+      morphPreviewHtml(preview, render(list));
+      const imgs = preview.querySelectorAll("img");
+      assert.deepEqual(
+        [...imgs].map((img, i) => img === [a, b][i]),
+        [true, true],
+      );
+
+      const top = [
+        ...blocks.slice(0, 350),
+        '<img alt="c" src="c.png">',
+        ...blocks.slice(0, 1),
+      ];
+      morphPreviewHtml(preview, top.join(""));
+      const c = preview.lastElementChild.previousElementSibling;
+      top[350] = '<img alt="changed" src="c.png">';
+      morphPreviewHtml(preview, top.join(""));
+      assert.equal(c.getAttribute("alt"), "changed");
+      assert.equal(preview.innerHTML, top.join(""));
+    });
+
+    it("forgets markup of blocks that a small render rewrote", () => {
+      const big = Array.from({ length: 600 }, (_, i) => `<p>p${i}</p>`);
+      morphPreviewHtml(preview, big.join(""));
+      morphPreviewHtml(preview, "<p>small</p>");
+      morphPreviewHtml(preview, big.join(""));
+      assert.equal(preview.innerHTML, big.join(""));
+    });
+  });
 });

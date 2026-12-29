@@ -9,6 +9,7 @@
  */
 
 import { escapeHtml } from "./markdown-utils.js";
+import { lineStartIndex } from "./start-cache.js";
 
 /** @typedef {{ label: string, text: string, tokens: unknown[] }} FootnoteDef */
 
@@ -16,14 +17,19 @@ import { escapeHtml } from "./markdown-utils.js";
  * @returns {{
  *   defs: Map<string, FootnoteDef>,
  *   refOrder: string[],
+ *   refNumbers: Map<string, number>,
  *   refCounts: Map<string, number>,
+ *   refLog: { label: string }[] | null,
  * }}
  */
 function createFootnoteState() {
   return {
     defs: new Map(),
     refOrder: [],
+    refNumbers: new Map(),
     refCounts: new Map(),
+    // Every reference in lexing order, recorded only for incremental parses.
+    refLog: null,
   };
 }
 
@@ -32,6 +38,7 @@ let state = createFootnoteState();
 
 const DEF_START_RE = /^\[\^([^\]\n]+)\]:/;
 const DEF_LINE_RE = /^\[\^([^\]\n]+)\]:[ \t]?(.*)$/;
+const DEF_PROBE_RE = /\[\^[^\]\n]+\]:/;
 const REF_RE = /^\[\^([^\]\n]+)\]/;
 
 /**
@@ -137,7 +144,10 @@ function slugLabel(label) {
  * @param {string} label
  */
 function registerRef(label) {
-  if (!state.refOrder.includes(label)) state.refOrder.push(label);
+  if (!state.refNumbers.has(label)) {
+    state.refOrder.push(label);
+    state.refNumbers.set(label, state.refOrder.length);
+  }
   const n = (state.refCounts.get(label) || 0) + 1;
   state.refCounts.set(label, n);
   return n;
@@ -147,8 +157,7 @@ function registerRef(label) {
  * @param {string} label
  */
 function footnoteNumber(label) {
-  const index = state.refOrder.indexOf(label);
-  return index === -1 ? 0 : index + 1;
+  return state.refNumbers.get(label) ?? 0;
 }
 
 /**
@@ -159,34 +168,13 @@ function renderFootnotesSection(parser) {
   if (used.length === 0) return "";
 
   let body = "";
-  for (const label of used) {
-    const def = state.defs.get(label);
-    const num = footnoteNumber(label);
-    const slug = slugLabel(label);
-    const count = state.refCounts.get(label) || 1;
-    let content = parser.parse(def.tokens);
-    content = content.replace(/\n$/, "");
+  for (const label of used) body += renderFootnoteItem(parser, label);
+  return wrapFootnotesSection(body);
+}
 
-    let backrefs = "";
-    for (let i = 1; i <= count; i++) {
-      const refId = i === 1 ? `fnref-${slug}` : `fnref-${slug}-${i}`;
-      backrefs +=
-        `<a href="#${escapeHtml(refId)}" class="footnote-backref" ` +
-        `aria-label="Back to reference ${num}">↩</a>`;
-      if (i < count) backrefs += " ";
-    }
-
-    if (/<\/p>\s*$/i.test(content)) {
-      content = content.replace(/<\/p>\s*$/i, ` ${backrefs}</p>`);
-    } else if (content) {
-      content += `\n<p>${backrefs}</p>`;
-    } else {
-      content = `<p>${backrefs}</p>`;
-    }
-
-    body += `<li id="fn-${escapeHtml(slug)}">\n${content}\n</li>\n`;
-  }
-
+/** @param {string} body */
+export function wrapFootnotesSection(body) {
+  if (!body) return "";
   return (
     `<section class="footnotes" data-footnotes>\n` +
     `<hr>\n` +
@@ -195,15 +183,56 @@ function renderFootnotesSection(parser) {
   );
 }
 
+/**
+ * @param {{ parse: (tokens: unknown[]) => string }} parser
+ * @param {string} label
+ */
+export function renderFootnoteItem(parser, label) {
+  const def = state.defs.get(label);
+  const num = footnoteNumber(label);
+  const slug = slugLabel(label);
+  const count = state.refCounts.get(label) || 1;
+  let content = parser.parse(def.tokens);
+  content = content.replace(/\n$/, "");
+
+  let backrefs = "";
+  for (let i = 1; i <= count; i++) {
+    const refId = i === 1 ? `fnref-${slug}` : `fnref-${slug}-${i}`;
+    backrefs +=
+      `<a href="#${escapeHtml(refId)}" class="footnote-backref" ` +
+      `aria-label="Back to reference ${num}">↩</a>`;
+    if (i < count) backrefs += " ";
+  }
+
+  if (/<\/p>\s*$/i.test(content)) {
+    content = content.replace(/<\/p>\s*$/i, ` ${backrefs}</p>`);
+  } else if (content) {
+    content += `\n<p>${backrefs}</p>`;
+  } else {
+    content = `<p>${backrefs}</p>`;
+  }
+
+  return `<li id="fn-${escapeHtml(slug)}">\n${content}\n</li>\n`;
+}
+
 /** marked extension: `[^id]` refs + `[^id]:` definitions → endnotes */
 export function footnoteExtension() {
+  const defStarts = lineStartIndex({
+    mayMatch: (src) => DEF_PROBE_RE.test(src),
+    candidates: /\[\^[^\]\n]+\]:/g,
+    test: (line) => DEF_START_RE.test(line),
+    fallback: findFootnoteDefStart,
+  });
   return {
     hooks: {
       preprocess(src) {
         state = createFootnoteState();
+        defStarts.reset(src);
         return src;
       },
       processAllTokens(tokens) {
+        defStarts.release();
+        if (state.refLog) return tokens;
         const used = state.refOrder.some((label) => state.defs.has(label));
         if (used) {
           tokens.push({ type: "footnotesSection", raw: "" });
@@ -216,13 +245,17 @@ export function footnoteExtension() {
         name: "footnoteDef",
         level: "block",
         start(src) {
-          const index = findFootnoteDefStart(src);
+          const index = defStarts.find(src);
           return index === -1 ? undefined : index;
         },
-        tokenizer(src) {
+        tokenizer(src, siblings) {
+          if (!defStarts.enabled) return;
+          defStarts.enter(this.lexer, src, siblings);
           const parsed = parseFootnoteDef(src);
           if (!parsed) return;
 
+          // Block start indexes assume a tokenizer that lexes nested blocks
+          // always returns a token.
           const tokens = this.lexer.blockTokens(parsed.text, []);
           if (!state.defs.has(parsed.label)) {
             state.defs.set(parsed.label, {
@@ -258,12 +291,14 @@ export function footnoteExtension() {
 
           const label = match[1];
           const occurrence = registerRef(label);
-          return {
+          const token = {
             type: "footnoteRef",
             raw: match[0],
             label,
             occurrence,
           };
+          state.refLog?.push(token);
+          return token;
         },
         renderer(token) {
           const slug = slugLabel(token.label);
@@ -295,4 +330,16 @@ export function footnoteExtension() {
 /** Reset parse state (tests). */
 export function resetFootnoteState() {
   state = createFootnoteState();
+}
+
+/**
+ * Record references in lexing order and leave out the endnotes token. Call
+ * after preprocess in a parse driven outside `marked.parse`.
+ * @param {typeof state} [base] State at the start of a partial parse.
+ * @returns {typeof state}
+ */
+export function beginFootnoteCapture(base) {
+  if (base) state = { ...base };
+  state.refLog = [];
+  return state;
 }

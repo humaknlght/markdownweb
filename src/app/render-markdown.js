@@ -1,15 +1,51 @@
 import { trustedSanitizedHtml } from "../lib/trusted-html.js";
-import { RENDER_DEBOUNCE_MS } from "./constants.js";
+import { createIncrementalRenderer } from "../markdown/incremental.js";
+import {
+  RENDER_DEBOUNCE_MS,
+  RENDER_EAGER_LOADING_MIN,
+  RENDER_SECTIONS_MIN,
+} from "./constants.js";
 import { ensureHljsLanguagesForSource } from "./hljs-setup.js";
 import { hooks } from "./hooks.js";
 import { ensureMarkedExtrasForSource } from "./marked-extras.js";
 import { loadMermaidHost, sourceHasMermaid } from "./mermaid-load.js";
 import { afterCursorPaint } from "./preview-loading-cursor.js";
 import { morphPreviewHtml } from "./preview-morph.js";
+import {
+  forgetPreviewSections,
+  paintPreviewSections,
+} from "./preview-sections.js";
 import { mermaidSources, preview, state } from "./state.js";
 import { resyncAfterPreviewLayout } from "./sync-scroll.js";
 import { isRenderLoadingVisible } from "./ui-feedback.js";
-import { DOMPurify, marked, wrapHighlightedLines } from "./vendor-deps.js";
+import {
+  DOMPurify,
+  hljs,
+  marked,
+  wrapHighlightedLines,
+} from "./vendor-deps.js";
+
+const sanitizePreview = (raw) =>
+  DOMPurify.sanitize(raw, {
+    USE_PROFILES: { html: true, svg: true },
+    ADD_ATTR: ["data-source-line", "data-source-line-end"],
+    // Block phishing chrome (fake login forms) in the preview.
+    FORBID_TAGS: [
+      "form",
+      "input",
+      "button",
+      "select",
+      "textarea",
+      "option",
+      "optgroup",
+      "fieldset",
+      "legend",
+    ],
+  });
+const sectionRenderer = createIncrementalRenderer({
+  marked,
+  sanitize: sanitizePreview,
+});
 
 /**
  * @param {string} source
@@ -71,7 +107,10 @@ export async function renderMarkdown(source, options = {}) {
   hooks.refreshEditorHighlight();
   // Arm the eager spinner before the first yield so boot paints it with the
   // editor highlight and does not wait a second pair of frames.
-  if (!skipLoadingUi && preview.childNodes.length === 0) {
+  const largeSource =
+    (source?.length ?? 0) >= RENDER_EAGER_LOADING_MIN &&
+    !sectionRenderer.canReuse(source);
+  if (!skipLoadingUi && (largeSource || preview.childNodes.length === 0)) {
     hooks.beginRenderLoading({ eager: true });
   }
   // A spinner already up now (file open arms it first) is painted by this
@@ -83,9 +122,12 @@ export async function renderMarkdown(source, options = {}) {
   // Empty preview (boot / document switch) → show the spinner immediately.
   // In-place edits keep the existing DOM and the 700ms delay so fast morphs
   // never flash. Drawer opens clear the preview first so they take the eager
-  // path. Skip both on quiet language-load re-paints.
+  // path. Large sources also take the eager path, over the existing DOM,
+  // unless only edited sections need parsing, because a long synchronous
+  // parse blocks the delay timer.
+  // Skip both on quiet language-load re-paints.
   if (!skipLoadingUi) {
-    if (preview.childNodes.length === 0) {
+    if (largeSource || preview.childNodes.length === 0) {
       hooks.beginRenderLoading({ eager: true });
       if (!spinnerPaintedByFirstYield) {
         await hooks.yieldToPaint();
@@ -115,12 +157,13 @@ export async function renderMarkdown(source, options = {}) {
  * Re-highlight preview code blocks for grammars that just loaded, without a
  * full re-parse / morph / Mermaid pass.
  * @param {string[]} langs Canonical highlight.js language ids.
+ * @param {ParentNode} [root]
  */
-export function rehighlightPreviewCode(langs) {
+export function rehighlightPreviewCode(langs, root = preview) {
   const wanted = new Set(langs);
   const doc = preview.ownerDocument;
   let changed = false;
-  for (const code of preview.querySelectorAll("pre > code")) {
+  for (const code of root.querySelectorAll("pre > code")) {
     const langClass = [...code.classList].find((c) =>
       c.startsWith("language-"),
     );
@@ -135,7 +178,27 @@ export function rehighlightPreviewCode(langs) {
     );
     changed = true;
   }
-  if (changed) hooks.addCodeLineNumbers(preview);
+  if (changed && root === preview) hooks.addCodeLineNumbers(preview);
+}
+
+/** Grammars available when the cached sections were last built in full. */
+let sectionLangs = [];
+
+/** Highlight code in cached sections that predate a grammar's arrival. */
+function addLateHighlighting(nodes) {
+  if (!nodes.length || hljs.listLanguages().length === sectionLangs.length) {
+    return;
+  }
+  const known = new Set(sectionLangs);
+  const late = hljs.listLanguages().filter((lang) => !known.has(lang));
+  if (!late.length) return;
+  for (const node of nodes) {
+    if (node.nodeType !== 1) continue;
+    const holder = node.ownerDocument.createElement("div");
+    holder.appendChild(node);
+    rehighlightPreviewCode(late, holder);
+    holder.removeChild(node);
+  }
 }
 
 /**
@@ -143,23 +206,18 @@ export function rehighlightPreviewCode(langs) {
  * @param {number} [gen]
  */
 export function paintMarkdown(source, gen = state.paintGen) {
-  const raw = marked.parse(source || "", { async: false });
-  const clean = DOMPurify.sanitize(raw, {
-    USE_PROFILES: { html: true, svg: true },
-    ADD_ATTR: ["data-source-line", "data-source-line-end"],
-    // Block phishing chrome (fake login forms) in the preview.
-    FORBID_TAGS: [
-      "form",
-      "input",
-      "button",
-      "select",
-      "textarea",
-      "option",
-      "optgroup",
-      "fieldset",
-      "legend",
-    ],
-  });
+  const sectioned =
+    (source?.length ?? 0) >= RENDER_SECTIONS_MIN
+      ? sectionRenderer.render(source)
+      : null;
+  if (sectioned?.full) sectionLangs = hljs.listLanguages();
+  let clean = "";
+  if (!sectioned) {
+    clean =
+      sectionRenderer.takeUnsplit() ??
+      sanitizePreview(marked.parse(source || "", { async: false }));
+    sectionRenderer.reset();
+  }
 
   if (gen !== state.paintGen) return;
 
@@ -172,7 +230,17 @@ export function paintMarkdown(source, gen = state.paintGen) {
     const mermaid = sourceHasMermaid(source) ? await loadMermaidHost() : null;
     const mermaidReuse = mermaid ? mermaid.takeMermaidRenderReuse() : new Map();
     state.mermaidGen += 1;
-    morphPreviewHtml(preview, clean, (el) => mermaidSources.get(el));
+    if (sectioned) {
+      hooks.unwrapSectionAnims?.();
+      paintPreviewSections(
+        preview,
+        sectioned,
+        sectioned.full ? undefined : addLateHighlighting,
+      );
+    } else {
+      forgetPreviewSections();
+      morphPreviewHtml(preview, clean, (el) => mermaidSources.get(el));
+    }
     mermaid?.restoreMermaidRenders(mermaidReuse);
     hooks.addCodeLineNumbers(preview);
     hooks.enhanceSectionToggles({ renderMermaid: false });
