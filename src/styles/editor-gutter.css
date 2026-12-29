@@ -73,3 +73,10 @@ html[data-line-wrap="off"] .editor-gutter-src {
 #ai-proof-gutter .editor-gutter-src {
   width: var(--ai-proof-gutter-src-width, 0px);
 }
+
+/* Very large unwrapped documents: one text block of the visible numbers. */
+.editor-gutter-window {
+  padding: 0 0.45rem 0 0;
+  text-align: right;
+  white-space: pre;
+}

@@ -72,6 +72,27 @@ function sameFenceCloser(line, openTicks) {
   return closer[0] === openTicks[0] && closer.length >= openTicks.length;
 }
 
+/**
+ * Advance the fence tracking of `escapePipesInTableCodeSpans` over `text`.
+ * @param {string} text Whole lines.
+ * @returns {boolean} True when `text` ends inside a fence.
+ */
+export function endsInsideTableFence(text) {
+  if (!text.includes("```") && !text.includes("~~~")) return false;
+  let fence = null;
+  for (const line of text.split("\n")) {
+    if (fence) {
+      if (sameFenceCloser(line, fence)) fence = null;
+      continue;
+    }
+    const match = line.match(FENCE_OPEN);
+    if (match && (match[1][0] !== "`" || !match[2].includes("`"))) {
+      fence = match[1];
+    }
+  }
+  return fence !== null;
+}
+
 /** Escape `|` inside code spans that sit in GFM table rows. */
 export function escapePipesInTableCodeSpans(src) {
   const lines = src.split("\n");

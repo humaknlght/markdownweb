@@ -8,6 +8,7 @@
  */
 
 import { escapeHtml } from "./markdown-utils.js";
+import { lineStartIndex } from "./start-cache.js";
 
 /** @type {Map<string, string>} */
 let abbrs = new Map();
@@ -29,6 +30,14 @@ export function parseAbbrDef(src) {
   };
 }
 
+// Unanchored: DEF_RE can span lines, and nested blocks strip line prefixes.
+const DEF_PROBE_RE = /\*\[[^\]]+\]:/;
+
+/** @param {string} line */
+function isAbbrDefLine(line) {
+  return DEF_RE.test(`${line}\n`) || /^\*\[[^\]]+\]:\s+\S/.test(line);
+}
+
 /**
  * @param {string} src
  */
@@ -36,7 +45,7 @@ export function findAbbrDefStart(src) {
   const lines = src.split(/\r?\n/);
   let offset = 0;
   for (let i = 0; i < lines.length; i++) {
-    if (DEF_RE.test(`${lines[i]}\n`) || /^\*\[[^\]]+\]:\s+\S/.test(lines[i])) {
+    if (isAbbrDefLine(lines[i])) {
       return offset;
     }
     offset += lines[i].length;
@@ -97,13 +106,21 @@ function escapeRegExp(value) {
 
 /** marked extension: `*[ABBR]: title` → `<abbr title>` on matching words */
 export function abbrExtension() {
+  const defStarts = lineStartIndex({
+    mayMatch: (src) => DEF_PROBE_RE.test(src),
+    candidates: /\*\[[^\]]+\]:/g,
+    test: isAbbrDefLine,
+    fallback: findAbbrDefStart,
+  });
   return {
     hooks: {
       preprocess(src) {
         abbrs = new Map();
+        defStarts.reset(src);
         return src;
       },
       postprocess(html) {
+        defStarts.release();
         return applyAbbreviations(html, abbrs);
       },
     },
@@ -112,10 +129,12 @@ export function abbrExtension() {
         name: "abbrDef",
         level: "block",
         start(src) {
-          const index = findAbbrDefStart(src);
+          const index = defStarts.find(src);
           return index === -1 ? undefined : index;
         },
-        tokenizer(src) {
+        tokenizer(src, tokens) {
+          if (!defStarts.enabled) return;
+          defStarts.enter(this.lexer, src, tokens);
           const parsed = parseAbbrDef(src);
           if (!parsed) return;
           if (!abbrs.has(parsed.abbr)) {
@@ -134,6 +153,16 @@ export function abbrExtension() {
       },
     ],
   };
+}
+
+/** Abbreviations collected so far by the current parse. */
+export function getAbbreviations() {
+  return abbrs;
+}
+
+/** Use the whole document's abbreviations for a partial parse. */
+export function setAbbreviations(map) {
+  abbrs = new Map(map);
 }
 
 /** Reset parse state (tests). */

@@ -96,7 +96,8 @@ The editor overlays a highlighted view of your Markdown source (same highlightin
 
 - Highlighting is active for documents under about **100 KB**.
 - Larger files keep a plain textarea so typing stays fast.
-- Line numbers stay visible for large files and follow wrapped lines.
+- Line numbers stay visible for large files and follow wrapped lines, up to about **1 MB**.
+- Beyond that, line numbers are hidden while line wrap is on. Turn wrap off to see them.
 - Fenced code blocks in the **preview** are highlighted separately, with line numbers when a language is recognized.
 
 ### Themes

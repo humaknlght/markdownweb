@@ -12,7 +12,7 @@ const ELEMENT_NODE = 1;
 const MEDIA = new Set(["IMG", "VIDEO", "AUDIO", "SOURCE", "IFRAME"]);
 const RUNTIME_CLASS =
   /^(?:is-collapsed|md-section-folded|md-section-anim|is-expanded)$/;
-/** Skip LCS when sibling lists are huge; fall back to a full replace. */
+/** Above this, a full LCS is too costly (quadratic in the sibling count). */
 const LCS_CELL_LIMIT = 250_000;
 
 /**
@@ -26,7 +26,6 @@ export function morphPreviewHtml(
   html,
   mermaidSource = () => undefined,
 ) {
-  const pool = collectMedia(preview);
   const doc = preview.ownerDocument;
   const tpl = doc.createElement("template");
   tpl.innerHTML = /** @type {string & TrustedHTML} */ (
@@ -35,8 +34,135 @@ export function morphPreviewHtml(
   const oldKids = [...preview.childNodes];
   const newKids = [...tpl.content.childNodes];
 
+  // Large previews, including their first paint, remember each block's markup.
+  if (
+    oldKids.length * newKids.length > LCS_CELL_LIMIT ||
+    newKids.length * newKids.length > LCS_CELL_LIMIT
+  ) {
+    patchLarge(preview, oldKids, newKids);
+    return;
+  }
+  // These may be edited in place, so their remembered markup is stale.
+  for (const node of oldKids) sourceMarkup.delete(node);
+  const pool = collectMedia(preview);
   preview.replaceChildren(...alignNodes(oldKids, newKids, mermaidSource));
   adoptMedia(preview, pool);
+}
+
+const MEDIA_SELECTOR = "img, video, audio, source, iframe";
+const SOURCE_ATTRS = ["data-source-line", "data-source-line-end"];
+/** @type {WeakMap<Node, string>} Markup each large-preview block came from. */
+const sourceMarkup = new WeakMap();
+
+/**
+ * Markup of a freshly parsed node without its source-line markers, so a block
+ * that only moved still matches. Unlike `nodeKey`, this sees every attribute.
+ * @param {Node} node
+ */
+function markupKey(node) {
+  if (node.nodeType !== ELEMENT_NODE) {
+    return `${node.nodeType}\0${node.nodeValue ?? ""}`;
+  }
+  const el = /** @type {Element} */ (node);
+  const saved = SOURCE_ATTRS.map((name) => el.getAttribute(name));
+  for (const name of SOURCE_ATTRS) el.removeAttribute(name);
+  const key = el.outerHTML;
+  SOURCE_ATTRS.forEach((name, i) => {
+    if (saved[i] !== null) el.setAttribute(name, saved[i]);
+  });
+  return key;
+}
+
+/** @param {Document} doc @param {string} html */
+export function parsePreviewNodes(doc, html) {
+  const tpl = doc.createElement("template");
+  tpl.innerHTML = /** @type {string & TrustedHTML} */ (
+    trustedSanitizedHtml(html, doc)
+  );
+  return [...tpl.content.childNodes];
+}
+
+/**
+ * Bring `oldKids`, consecutive children of `parent` ending before `anchor`, in
+ * line with `newKids`. Returns the nodes now in that span.
+ * @param {HTMLElement} parent
+ * @param {ChildNode[]} oldKids
+ * @param {ChildNode[]} newKids
+ * @param {ChildNode | null} anchor
+ */
+export function patchPreviewSpan(parent, oldKids, newKids, anchor) {
+  if (!newKids.length) {
+    for (const node of oldKids) parent.removeChild(node);
+    return [];
+  }
+  return patchLarge(parent, oldKids, newKids, anchor);
+}
+
+/**
+ * Keep the unchanged blocks before and after an edit attached, and patch only
+ * the span between them.
+ * @param {HTMLElement} preview
+ * @param {Node[]} oldKids
+ * @param {Node[]} newKids
+ * @param {Node | null} [tail]
+ */
+function patchLarge(preview, oldKids, newKids, tail = null) {
+  const keys = newKids.map(markupKey);
+  const same = (i, j) => sourceMarkup.get(oldKids[i]) === keys[j];
+  const keep = (i, j) => {
+    if (oldKids[i].nodeType === ELEMENT_NODE) {
+      copySourceAttrs(
+        /** @type {Element} */ (oldKids[i]),
+        /** @type {Element} */ (newKids[j]),
+      );
+    }
+  };
+
+  const max = Math.min(oldKids.length, newKids.length);
+  let start = 0;
+  for (; start < max && same(start, start); start++) keep(start, start);
+  let oldEnd = oldKids.length;
+  let newEnd = newKids.length;
+  while (oldEnd > start && newEnd > start && same(oldEnd - 1, newEnd - 1)) {
+    keep(--oldEnd, --newEnd);
+  }
+  if (oldEnd === start && newEnd === start) return oldKids;
+
+  const oldMid = oldKids.slice(start, oldEnd);
+  const midKeys = keys.slice(start, newEnd);
+  const anchor = oldKids[oldEnd] ?? tail;
+  /** @type {Map<number, number>} */
+  let pairs = new Map();
+  if (oldMid.length * midKeys.length <= LCS_CELL_LIMIT) {
+    const oldKeys = oldMid.map((node) => sourceMarkup.get(node) ?? "\0");
+    pairs = new Map(lcsPairs(oldKeys, midKeys).map(([i, j]) => [j, i]));
+  }
+
+  const reused = new Set([...pairs.values()].map((i) => oldMid[i]));
+  /** @type {Map<string, Element[]>} */
+  const pool = new Map();
+  for (const node of oldMid) {
+    if (reused.has(node)) continue;
+    collectMedia(/** @type {ParentNode} */ (node), pool);
+    preview.removeChild(node);
+  }
+
+  const frag = preview.ownerDocument.createDocumentFragment();
+  const placed = midKeys.map((key, j) => {
+    const i = pairs.get(j);
+    let node = newKids[start + j];
+    if (i === undefined) {
+      node = adoptMediaIn(node, pool);
+      sourceMarkup.set(node, key);
+    } else {
+      keep(start + i, start + j);
+      node = oldMid[i];
+    }
+    frag.appendChild(node);
+    return node;
+  });
+  preview.insertBefore(frag, anchor);
+  return [...oldKids.slice(0, start), ...placed, ...oldKids.slice(oldEnd)];
 }
 
 /**
@@ -294,11 +420,10 @@ function lcsPairs(oldKeys, newKeys) {
 
 /**
  * @param {ParentNode} root
+ * @param {Map<string, Element[]>} [pool]
  */
-function collectMedia(root) {
-  /** @type {Map<string, Element[]>} */
-  const pool = new Map();
-  for (const el of root.querySelectorAll("img, video, audio, source, iframe")) {
+function collectMedia(root, pool = new Map()) {
+  for (const el of mediaIn(root)) {
     const key = mediaKey(el);
     if (!key) continue;
     const list = pool.get(key);
@@ -317,15 +442,32 @@ function mediaKey(el) {
   return `${el.nodeName}\0${src}\0${el.getAttribute("srcset") || ""}`;
 }
 
+/** @param {ParentNode} root Media inside `root`, including a block that is itself media. */
+function mediaIn(root) {
+  if (!root.querySelectorAll) return [];
+  if (root.matches?.(MEDIA_SELECTOR)) return [root];
+  return [...root.querySelectorAll(MEDIA_SELECTOR)];
+}
+
+/**
+ * @param {Node} node
+ * @param {Map<string, Element[]>} pool
+ * @returns {Node} The node to insert.
+ */
+function adoptMediaIn(node, pool) {
+  if (!pool.size) return node;
+  return adoptMedia(/** @type {ParentNode} */ (node), pool) ?? node;
+}
+
 /**
  * Swap newly parsed media for the already-decoded elements with the same src.
  * @param {ParentNode} root
  * @param {Map<string, Element[]>} pool
  */
 function adoptMedia(root, pool) {
-  for (const el of [
-    ...root.querySelectorAll("img, video, audio, source, iframe"),
-  ]) {
+  let placed = null;
+  if (!pool.size) return placed;
+  for (const el of mediaIn(root)) {
     const key = mediaKey(el);
     const list = key ? pool.get(key) : undefined;
     if (!list?.length) continue;
@@ -333,7 +475,9 @@ function adoptMedia(root, pool) {
     if (!old || old === el) continue;
     copyAttrs(el, old);
     el.replaceWith(old);
+    if (el === root) placed = old;
   }
+  return placed;
 }
 
 /**
