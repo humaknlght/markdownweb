@@ -113,7 +113,9 @@ body[data-diff-titlebar="1"] #ai-proof-gutter {
   background: transparent;
   /* Height is set from content so #preview-pane remains the scroll container. */
   height: var(--preview-frame-height, 1px);
-  vertical-align: top;
+  /* Slides/present make the pane a flex column; default shrink would crush
+     this iframe to the pane and clip long slides with no pane overflow. */
+  flex-shrink: 0;
 }
 
 /* Helper iframes — static layout (no element.style; CSP style-src 'self'). */
