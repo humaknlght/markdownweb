@@ -1,5 +1,10 @@
 import { expect, test } from "./fixtures.js";
-import { headingText, openFreshApp, previewLocator } from "./helpers.js";
+import {
+  fillEditor,
+  headingText,
+  openFreshApp,
+  previewLocator,
+} from "./helpers.js";
 
 test.describe("views / slides / present", () => {
   test.beforeEach(async ({ page }) => {
@@ -86,5 +91,57 @@ test.describe("views / slides / present", () => {
     await expect(page.locator("#present-progress")).toContainText("2 /");
     await page.keyboard.press("ArrowLeft");
     await expect(page.locator("#present-progress")).toContainText("1 /");
+  });
+
+  test("long slides scroll vertically in slides and present", async ({
+    page,
+  }) => {
+    const body = Array.from(
+      { length: 40 },
+      (_, i) => `Paragraph ${i + 1} of a tall slide that must overflow.`,
+    ).join("\n\n");
+    await fillEditor(page, `# Tall\n\n${body}\n\n## Next\n\nShort.`);
+    await page.locator("#view-mode-main-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("data-view", "slides");
+    await expect(page.locator("#present-progress")).toContainText("1 /");
+
+    const pane = page.locator("#preview-pane");
+    const frame = page.locator("#preview-frame");
+    await expect
+      .poll(async () =>
+        pane.evaluate((el) => el.scrollHeight - el.clientHeight),
+      )
+      .toBeGreaterThan(80);
+    // Flex slides layout must not crush the auto-height iframe to the pane.
+    await expect
+      .poll(async () =>
+        frame.evaluate((el) => {
+          const paneEl = document.getElementById("preview-pane");
+          return (
+            el.getBoundingClientRect().height - (paneEl?.clientHeight || 0)
+          );
+        }),
+      )
+      .toBeGreaterThan(80);
+
+    const box = await pane.boundingBox();
+    if (!box) throw new Error("preview pane has no box");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await pane.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.mouse.wheel(0, 480);
+    await expect
+      .poll(async () => pane.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+
+    await page.locator("#view-mode-menu-btn").click();
+    await page.locator("#present-menu-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("data-view", "present");
+    await expect
+      .poll(async () =>
+        pane.evaluate((el) => el.scrollHeight - el.clientHeight),
+      )
+      .toBeGreaterThan(80);
   });
 });
