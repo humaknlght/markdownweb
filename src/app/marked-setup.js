@@ -7,6 +7,7 @@ import {
   abbrExtension,
   alertExtension,
   applyLinkTargetAttributes,
+  arrowExtension,
   DOMPurify,
   defListExtension,
   footnoteExtension,
@@ -26,6 +27,7 @@ marked.setOptions({
 marked.use(tablePipesExtension());
 marked.use(lazyFrontmatterExtension());
 marked.use(lazyEmojiExtension());
+marked.use(arrowExtension());
 marked.use(alertExtension());
 marked.use(defListExtension());
 marked.use(footnoteExtension());

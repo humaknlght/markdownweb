@@ -195,7 +195,7 @@ Open **More → Install AI skill** to copy the coding-agent install command or d
 
 ## Supported Markdown
 
-The preview uses **GitHub Flavored Markdown** (GFM), plus Mermaid diagrams, GitHub alert callouts, definition lists, footnotes, heading IDs, highlight / sub / superscript, abbreviations, emoji shortcodes / emoticons, and YAML front matter as a metadata table.
+The preview uses **GitHub Flavored Markdown** (GFM), plus Mermaid diagrams, GitHub alert callouts, definition lists, footnotes, heading IDs, highlight / sub / superscript, abbreviations, emoji shortcodes / emoticons, ASCII arrows, and YAML front matter as a metadata table.
 
 > [!NOTE]
 > Soft line breaks are off: a single newline does **not** become a `<br>`. End a line with two spaces for a hard break, or use a blank line for a new paragraph.
@@ -561,6 +561,19 @@ Common ASCII faces convert to emoji when surrounded by whitespace or punctuation
 
 ---
 
+## Arrows
+
+ASCII arrows in prose become Unicode arrows in the preview:
+
+| Type this | Get |
+| --------- | --- |
+| `->`      | →   |
+| `<-`      | ←   |
+
+Longer sequences such as `-->`, `<--`, and `<->` stay as typed. Code spans, fenced code (including Mermaid), and URLs keep the ASCII form.
+
+---
+
 ## Quick reference
 
 | Feature                               | Supported                    |
@@ -576,6 +589,7 @@ Common ASCII faces convert to emoji when surrounded by whitespace or punctuation
 | GitHub alerts (`NOTE`, `TIP`, …)      | Yes                          |
 | YAML front matter (metadata table)    | Yes                          |
 | Emoji shortcodes and emoticons        | Yes                          |
+| Arrows `->` / `<-`                    | Yes                          |
 | Definition lists                      | Yes                          |
 | Footnotes                             | Yes                          |
 | Heading IDs `{#id}`                   | Yes                          |
