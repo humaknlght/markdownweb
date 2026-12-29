@@ -4,6 +4,7 @@ import { marked, Renderer } from "marked";
 import { applyLinkTargetAttributes } from "../../src/lib/link-targets.js";
 import { abbrExtension } from "../../src/markdown/abbr.js";
 import { alertExtension } from "../../src/markdown/alert.js";
+import { arrowExtension } from "../../src/markdown/arrows.js";
 import { defListExtension } from "../../src/markdown/deflist.js";
 import { emojiExtension } from "../../src/markdown/emoji.js";
 import { footnoteExtension } from "../../src/markdown/footnotes.js";
@@ -29,6 +30,7 @@ function ensureMarked() {
   marked.use(tablePipesExtension());
   marked.use(frontmatterExtension());
   marked.use(emojiExtension());
+  marked.use(arrowExtension());
   marked.use(alertExtension());
   marked.use(defListExtension());
   marked.use(footnoteExtension());

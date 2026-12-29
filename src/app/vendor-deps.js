@@ -137,6 +137,7 @@ export {
 } from "../lib/speech-text.js";
 export { abbrExtension } from "../markdown/abbr.js";
 export { alertExtension } from "../markdown/alert.js";
+export { arrowExtension } from "../markdown/arrows.js";
 export { defListExtension } from "../markdown/deflist.js";
 export {
   collapseDataUris,

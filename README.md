@@ -25,6 +25,7 @@ A fast, client-side Markdown editor. Paste upload, or open Markdown and see rend
 - Theme dropdown: GitHub Light, GitHub Dark, Sepia, Terminal, Salesforce Cosmos, Fancy
 - Syntax highlighting in the Markdown editor and for fenced code blocks in the preview
 - Emoji shortcodes (`:wink:`) and emoticons (`:-)`, `;)`)
+- ASCII arrows (`->` → `→`, `<-` → `←`)
 - GitHub alert callouts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`)
 - Definition lists (`Term` / `: definition`)
 - YAML front matter at the start of a document → metadata table in the preview
