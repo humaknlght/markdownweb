@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import {
   headingText,
+  installIsolatedClipboard,
   openFreshApp,
   preparePage,
   previewLocator,
@@ -76,7 +77,7 @@ test.describe("share + trust modal", () => {
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await installIsolatedClipboard(page, context);
     await openFreshApp(page);
 
     await page.locator("#editor").fill("# Share Target\n\nHello.");

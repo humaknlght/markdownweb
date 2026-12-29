@@ -1068,9 +1068,9 @@ test.describe("editor + render", () => {
   test("document without diagrams does not request Mermaid after load", async ({
     page,
   }) => {
-    // Run before Mermaid-loading tests. Settle on a no-diagram doc first so a
-    // GUIDE seed / idle sandbox prewarm cannot leave an in-flight boot, then
-    // measure that plain-text edits do not recreate the frame.
+    // Settle on a no-diagram doc first so a GUIDE seed / idle sandbox prewarm
+    // cannot leave an in-flight boot, then measure that plain-text edits do
+    // not recreate the frame.
     await openFreshApp(page);
     await page.locator("#editor").fill("# No diagrams\n\nJust text.");
     await expect

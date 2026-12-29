@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { startDistApache } from "./apache-dist-server.js";
 import { expect, test } from "./fixtures.js";
-import { openFreshApp } from "./helpers.js";
+import { installIsolatedClipboard, openFreshApp } from "./helpers.js";
 
 const distDir = path.resolve(process.cwd(), "dist");
 
@@ -13,7 +13,7 @@ const distDir = path.resolve(process.cwd(), "dist");
  * @param {string} [appPath]
  */
 async function copyLocalFilePath(page, context, appPath = "/") {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await installIsolatedClipboard(page, context);
   await page.addInitScript(() => {
     window.showDirectoryPicker = async () => {
       const opfs = await navigator.storage.getDirectory();

@@ -109,12 +109,62 @@ export async function acceptEncodingsFor(distDir, urlPath) {
   return encodings;
 }
 
+const APACHE_START_ATTEMPTS = 8;
+
+/**
+ * @param {unknown} err
+ */
+function isBindRace(err) {
+  const text =
+    err instanceof Error ? `${err.message}\n${err.cause ?? ""}` : String(err);
+  return /EADDRINUSE|Address already in use|could not bind|no listening sockets/i.test(
+    text,
+  );
+}
+
+/**
+ * @param {import("node:child_process").ChildProcess} child
+ */
+async function stopChild(child) {
+  try {
+    if (child.pid) process.kill(-child.pid, "SIGTERM");
+  } catch {
+    child.kill("SIGTERM");
+  }
+  await new Promise((resolve) => {
+    if (child.exitCode != null) {
+      resolve(undefined);
+      return;
+    }
+    child.once("exit", resolve);
+    setTimeout(resolve, 2000);
+  });
+}
+
 /**
  * @param {string} distDir
  */
 export async function startDistApache(distDir) {
   distDir = path.resolve(distDir);
   const httpd = await findHttpd();
+  /** @type {unknown} */
+  let lastError;
+  for (let attempt = 1; attempt <= APACHE_START_ATTEMPTS; attempt += 1) {
+    try {
+      return await startDistApacheOnce(distDir, httpd);
+    } catch (err) {
+      lastError = err;
+      if (!isBindRace(err) || attempt === APACHE_START_ATTEMPTS) throw err;
+    }
+  }
+  throw lastError;
+}
+
+/**
+ * @param {string} distDir
+ * @param {{ bin: string, moduleDir: string }} httpd
+ */
+async function startDistApacheOnce(distDir, httpd) {
   const port = await freePort();
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "md-apache-"));
   const errorLog = path.join(tmp, "error.log");
@@ -134,23 +184,16 @@ export async function startDistApache(distDir) {
   try {
     await waitUntilReady(port, child, errorLog);
   } catch (err) {
-    child.kill("SIGTERM");
+    await stopChild(child);
     const logged = await fs.readFile(errorLog, "utf8").catch(() => "");
+    await fs.rm(tmp, { recursive: true, force: true });
     throw new Error(`${err.message}\n${logged}\n${stderr}`, { cause: err });
   }
 
   return {
     origin: `http://127.0.0.1:${port}`,
     async stop() {
-      try {
-        if (child.pid) process.kill(-child.pid, "SIGTERM");
-      } catch {
-        child.kill("SIGTERM");
-      }
-      await new Promise((resolve) => {
-        child.once("exit", resolve);
-        setTimeout(resolve, 2000);
-      });
+      await stopChild(child);
       await fs.rm(tmp, { recursive: true, force: true });
     },
   };
@@ -293,9 +336,18 @@ async function waitUntilReady(port, child, errorLog) {
         response.status === 301 ||
         response.status === 403
       ) {
+        // Require this Apache child to still be running so a stolen port
+        // answering from another process does not count as ready.
+        if (child.exitCode != null) {
+          const logged = await fs.readFile(errorLog, "utf8").catch(() => "");
+          throw new Error(`Apache exited ${child.exitCode}\n${logged}`);
+        }
         return;
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && /^Apache exited /.test(err.message)) {
+        throw err;
+      }
       /* not listening yet */
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
