@@ -5,14 +5,24 @@ const PORT = Number(process.env.E2E_PORT || 18765);
 // Production bundle (dist/). Separate port so both servers can run together.
 const DIST_PORT = Number(process.env.E2E_DIST_PORT || 18766);
 
+/** @returns {number | undefined} */
+function e2eWorkers() {
+  if (process.env.E2E_WORKERS) return Number(process.env.E2E_WORKERS);
+  // ubuntu-latest is typically 4 vCPU; two Chromium workers leave headroom
+  // for the Node servers, Apache, and jsDelivr.
+  if (process.env.CI) return 2;
+  return undefined;
+}
+
 export default defineConfig({
   testDir: "./test/e2e",
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers: e2eWorkers(),
   // Linux CI runners occasionally see leftover CDN timing flakes across tests.
   retries: process.env.CI ? 2 : 0,
+  retryStrategy: process.env.CI ? "isolated" : "immediate",
   reporter: "list",
   use: {
     baseURL: `https://127.0.0.1:${PORT}`,

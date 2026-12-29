@@ -41,6 +41,34 @@ export async function preparePage(page, options = {}) {
 }
 
 /**
+ * Keep clipboard copy/read inside this page so parallel workers cannot share
+ * a process- or OS-wide clipboard. Call before the first navigation.
+ * @param {import('playwright/test').Page} page
+ * @param {import('playwright/test').BrowserContext} [context]
+ */
+export async function installIsolatedClipboard(page, context) {
+  if (context) {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    let text = "";
+    const clipboard = {
+      async writeText(value) {
+        text = String(value ?? "");
+      },
+      async readText() {
+        return text;
+      },
+    };
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: clipboard,
+    });
+  });
+}
+
+/**
  * Fill the editor and ensure dirty chrome updates.
  * CI Chromium has intermittently applied locator.fill() without reliable
  * `input`/`change` delivery; set the value in-page and dispatch both events.

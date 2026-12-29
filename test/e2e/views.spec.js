@@ -124,15 +124,17 @@ test.describe("views / slides / present", () => {
       )
       .toBeGreaterThan(80);
 
-    const box = await pane.boundingBox();
-    if (!box) throw new Error("preview pane has no box");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await pane.hover();
     await pane.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await page.mouse.wheel(0, 480);
     await expect
-      .poll(async () => pane.evaluate((el) => el.scrollTop))
+      .poll(async () => {
+        const top = await pane.evaluate((el) => el.scrollTop);
+        if (top > 0) return top;
+        await page.mouse.wheel(0, 480);
+        return pane.evaluate((el) => el.scrollTop);
+      })
       .toBeGreaterThan(0);
 
     await page.locator("#view-mode-menu-btn").click();

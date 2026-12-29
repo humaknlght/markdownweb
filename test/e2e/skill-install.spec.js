@@ -1,12 +1,17 @@
 import { expect, test } from "./fixtures.js";
-import { openSettings, preparePage, waitForAppReady } from "./helpers.js";
+import {
+  installIsolatedClipboard,
+  openSettings,
+  preparePage,
+  waitForAppReady,
+} from "./helpers.js";
 
 test.describe("install AI skill", () => {
   test("More menu opens the skill install dialog and serves the zip", async ({
     page,
     context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await installIsolatedClipboard(page, context);
     await preparePage(page);
     await page.goto("/");
     await waitForAppReady(page);
