@@ -72,6 +72,7 @@ export const DEV_PRECACHE = [
   "./mermaid-sandbox/",
   "./mermaid-sandbox/index.html",
   "./privacy.html",
+  "./guide.html",
   ...collectCssGraphSync(path.join(srcDir, "styles", "styles.css")).map(
     (abs) => `./${path.relative(srcDir, abs).split(path.sep).join("/")}`,
   ),
@@ -395,6 +396,8 @@ export function isMutableShellPath(pathname) {
   if (isContentHashedPath(pathname)) return false;
   return (
     file === "index.html" ||
+    file === "privacy.html" ||
+    file === "guide.html" ||
     file === "google-drive-config.json" ||
     file === "github-gist-config.json" ||
     file === "manifest.webmanifest" ||
@@ -430,6 +433,8 @@ function isMutableShell(pathname) {
   if (isContentHashedPath(pathname)) return false;
   return (
     file === "index.html" ||
+    file === "privacy.html" ||
+    file === "guide.html" ||
     file === "google-drive-config.json" ||
     file === "github-gist-config.json" ||
     file === "manifest.webmanifest" ||
@@ -605,7 +610,11 @@ self.addEventListener("fetch", (event) => {
           ? "index.html"
           : url.pathname.split("/").pop() || "index.html";
         const shell =
-          file === "privacy.html" ? "./privacy.html" : "./index.html";
+          file === "privacy.html"
+            ? "./privacy.html"
+            : file === "guide.html"
+              ? "./guide.html"
+              : "./index.html";
         try {
           const fresh = await fetch(request);
           const cache = await caches.open(CACHE);

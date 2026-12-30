@@ -23,9 +23,9 @@ Please report vulnerabilities privately. Do not open a public GitHub issue for a
 
 Use GitHub private vulnerability reporting:
 
-[https://github.com/humaknlght/markdownweb/security/advisories/new](https://github.com/humaknlght/markdownweb/security/advisories/new)
+[https://github.com/humaknlght/MushinDraft/security/advisories/new](https://github.com/humaknlght/MushinDraft/security/advisories/new)
 
-If that form is unavailable, email [markdown@ericperret.org](mailto:perree@gmail.com) with the subject line `markdownweb security`.
+If that form is unavailable, email [markdown@ericperret.org](mailto:perree@gmail.com) with the subject line `MushinDraft security`.
 
 Include:
 

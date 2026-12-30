@@ -75,12 +75,21 @@ describe("production build invariants", { timeout: 180_000 }, () => {
         /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
       );
       assert.ok(siteName, "missing WebSite structured data");
-      assert.deepEqual(JSON.parse(siteName[1]), {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "MushinDraft",
-        url: "https://markdown.ericperret.org/",
-      });
+      assert.doesNotMatch(
+        siteName[1],
+        /\n/,
+        "production JSON-LD must be minified",
+      );
+      const structured = JSON.parse(siteName[1]);
+      assert.equal(structured["@context"], "https://schema.org");
+      const website = structured["@graph"].find(
+        (node) => node["@type"] === "WebSite",
+      );
+      assert.equal(website.name, "MushinDraft");
+      assert.equal(website.url, "https://markdown.ericperret.org/");
+      assert.ok(
+        structured["@graph"].some((node) => node["@type"] === "WebApplication"),
+      );
       assert.match(html, /href="styles\.[a-f0-9]{8}\.css"/);
       assert.match(html, /href="print\.[a-f0-9]{8}\.css"[^>]*media="print"/);
 
@@ -214,6 +223,9 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       assert.ok(files.includes("sw.js"));
       assert.ok(files.includes("robots.txt"));
       assert.ok(files.includes("sitemap.xml"));
+      assert.ok(files.includes("llms.txt"));
+      assert.ok(files.includes("GUIDE.md"));
+      assert.ok(files.includes("guide.html"));
       assert.ok(!files.some((f) => /^sw\.[a-f0-9]{8}\.js$/.test(f)));
       assert.match(html, /window\.__MD_SW__="\.\/sw\.js"/);
       assert.doesNotMatch(html, /__SW_URL__/);
@@ -228,6 +240,14 @@ describe("production build invariants", { timeout: 180_000 }, () => {
         sitemap,
         /https:\/\/markdown\.ericperret\.org\/privacy\.html/,
       );
+      assert.match(sitemap, /https:\/\/markdown\.ericperret\.org\/guide\.html/);
+      const llms = await fs.readFile(path.join(dist, "llms.txt"), "utf8");
+      assert.match(llms, /GUIDE\.md/);
+      const guideHtml = await fs.readFile(
+        path.join(dist, "guide.html"),
+        "utf8",
+      );
+      assert.match(guideHtml, /privacy\.[a-f0-9]{8}\.css/);
 
       const appFile = files.find((f) => /^app\.[a-f0-9]{8}\.js$/.test(f));
       const original = await fs.readFile(path.join(dist, appFile));

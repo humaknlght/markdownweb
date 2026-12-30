@@ -33,6 +33,7 @@ import {
   MERMAID_SANDBOX_DIR,
   renderMermaidSandboxHtml,
 } from "./mermaid-sandbox.mjs";
+import { minifyJsonLdScripts } from "./minify-json-ld.mjs";
 import { minifyPreviewFrameDocWrite } from "./minify-preview-frame-html.mjs";
 import {
   buildManifest,
@@ -471,11 +472,12 @@ async function buildHtml({
     removeStyleLinkTypeAttributes: true,
     useShortDoctype: true,
   });
+  const compacted = minifyJsonLdScripts(minified);
 
-  const buffer = Buffer.from(minified, "utf8");
+  const buffer = Buffer.from(compacted, "utf8");
   await writeFile(path.join(distDir, "index.html"), buffer);
 
-  const hashes = inlineScriptHashes(minified);
+  const hashes = inlineScriptHashes(compacted);
   if (!hashes.length) {
     throw new Error("Expected at least one inline script for CSP hashing");
   }
@@ -572,15 +574,15 @@ async function buildMermaidSandboxHtml() {
   };
 }
 
-async function buildPrivacyHtml(privacyCssName) {
-  let html = await readFile(path.join(srcDir, "privacy.html"), "utf8");
+async function buildStaticDocHtml(fileName, privacyCssName) {
+  let html = await readFile(path.join(srcDir, fileName), "utf8");
   html = html.replace(
     /href="styles\/privacy\.css"/,
     `href="${privacyCssName}"`,
   );
   const minified = await minifyStaticHtml(html);
   const buffer = Buffer.from(minified, "utf8");
-  await writeFile(path.join(distDir, "privacy.html"), buffer);
+  await writeFile(path.join(distDir, fileName), buffer);
   return { bytes: buffer.length };
 }
 
@@ -614,6 +616,7 @@ async function buildPwa({
     // The content-hashed sandbox document is immutable; index.html names it.
     mermaidSandboxUrl,
     "./privacy.html",
+    "./guide.html",
     `./${cssName}`,
     `./${printCssName}`,
     `./${privacyCssName}`,
@@ -849,6 +852,10 @@ async function writeApacheConfig(
     path.join(root, "public", "sitemap.xml"),
     path.join(distDir, "sitemap.xml"),
   );
+  await copyFile(
+    path.join(root, "public", "llms.txt"),
+    path.join(distDir, "llms.txt"),
+  );
   await copyPhononVendor(distDir);
 }
 
@@ -898,7 +905,11 @@ async function main() {
   const urlFetchHelperHtml = await buildUrlFetchHelperHtml({
     jsName: js.urlFetchHelper.name,
   });
-  const privacyHtml = await buildPrivacyHtml(css.privacy.name);
+  const privacyHtml = await buildStaticDocHtml(
+    "privacy.html",
+    css.privacy.name,
+  );
+  const guideHtml = await buildStaticDocHtml("guide.html", css.privacy.name);
   await writeApacheConfig(
     html.scriptSrc,
     guide.url,
@@ -936,6 +947,7 @@ async function main() {
     `  ${mermaidSandboxHtml.name.padEnd(22)} ${formatBytes(mermaidSandboxHtml.bytes)}  (mermaid sandbox)`,
   );
   console.log(`  privacy.html  ${formatBytes(privacyHtml.bytes)}`);
+  console.log(`  guide.html    ${formatBytes(guideHtml.bytes)}`);
   console.log(
     `  skills/${"review-markdown.zip".padEnd(14)} ${formatBytes(skillPack.bytes)}`,
   );

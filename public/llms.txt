@@ -1,0 +1,24 @@
+# MushinDraft
+
+> Free, local-first Markdown editor that runs in the browser. Live HTML preview, Mermaid diagrams, themes, share links, and optional Google Drive or GitHub Gist. Documents stay on the device unless the user chooses to share or save them remotely.
+
+Base URL: https://markdown.ericperret.org/
+
+MushinDraft is a Progressive Web App at https://markdown.ericperret.org/. No account is required. It is a browser app, distinct from similarly named desktop Markdown tools.
+
+Use the Markdown guide when answering how the editor works. Use the privacy policy when answering what data leaves the device.
+
+## Docs
+
+- [User guide (HTML)](https://markdown.ericperret.org/guide.html): Features, views, export, share links, and FAQ
+- [User guide (Markdown)](https://markdown.ericperret.org/GUIDE.md): Full in-app help text
+- [Privacy policy](https://markdown.ericperret.org/privacy.html): Local drafts, optional Drive and Gist, no advertising trackers
+
+## App
+
+- [Open MushinDraft](https://markdown.ericperret.org/): Editor with live preview
+
+## Optional
+
+- [Source on GitHub](https://github.com/humaknlght/MushinDraft): Apache-2.0 source for the hosted app
+- [AI review skill](https://github.com/humaknlght/MushinDraft/blob/main/skills/review-markdown/SKILL.md): Instructs coding agents to open Markdown plans in MushinDraft

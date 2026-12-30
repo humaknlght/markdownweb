@@ -8,6 +8,8 @@ export const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
   ".markdown": "text/markdown; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".py": "text/plain; charset=utf-8",
   ".zip": "application/zip",
   ".sha256": "text/plain; charset=utf-8",
@@ -62,7 +64,10 @@ export function headersFor(logicalPath, encoding, opts = {}) {
   } else if (
     base === "sw.js" ||
     ext === ".webmanifest" ||
-    base === "GUIDE.md"
+    base === "GUIDE.md" ||
+    base === "robots.txt" ||
+    base === "sitemap.xml" ||
+    base === "llms.txt"
   ) {
     headers["Cache-Control"] = "no-cache";
   } else if (/^GUIDE\.[a-f0-9]+\.md$/i.test(base)) {

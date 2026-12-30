@@ -28,6 +28,11 @@ export async function copyGuideTo(destDir, { hash = false } = {}) {
   const name = digest ? `GUIDE.${digest}.md` : "GUIDE.md";
   const outPath = path.join(destDir, name);
   await writeFile(outPath, buffer);
+  // Stable URL for crawlers, llms.txt, and the HTML guide. The app still
+  // fetches the content-hashed copy so caches stay immutable.
+  if (digest) {
+    await writeFile(path.join(destDir, "GUIDE.md"), buffer);
+  }
   return {
     bytes: buffer.length,
     name,

@@ -29,22 +29,33 @@
     }
   }
   </script>
-  <title>MushinDraft: secure Markdown editor with live preview</title>
+  <title>MushinDraft: free browser Markdown editor with live preview</title>
   <meta
     name="description"
-    content="Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, and optional Drive or Gist. Everything runs securely in your browser."
+    content="Free Markdown editor that runs in your browser. Live preview, Mermaid, themes, share links, and optional Drive or Gist. No account; documents stay on your device."
   />
   <link rel="canonical" href="https://markdown.ericperret.org/" />
+  <link rel="describedby" href="https://markdown.ericperret.org/llms.txt" />
+  <link
+    rel="alternate"
+    type="text/markdown"
+    href="https://markdown.ericperret.org/GUIDE.md"
+    title="MushinDraft user guide"
+  />
+  <link rel="help" href="https://markdown.ericperret.org/guide.html" />
 
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="MushinDraft" />
-  <meta property="og:title" content="MushinDraft: secure Markdown editor with live preview" />
+  <meta
+    property="og:title"
+    content="MushinDraft: free browser Markdown editor with live preview"
+  />
   <meta
     property="og:description"
-    content="Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, and optional Drive or Gist. Everything runs securely in your browser."
+    content="Free Markdown editor that runs in your browser. Live preview, Mermaid, themes, share links, and optional Drive or Gist. No account; documents stay on your device."
   />
   <meta property="og:url" content="https://markdown.ericperret.org/" />
-  <meta property="og:type" content="website" />
   <meta
     property="og:image"
     content="https://markdown.ericperret.org/og-image.png"
@@ -52,17 +63,27 @@
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="MushinDraft" />
+  <meta
+    property="og:image:alt"
+    content="MushinDraft Markdown editor with live preview"
+  />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MushinDraft: secure Markdown editor with live preview" />
+  <meta
+    name="twitter:title"
+    content="MushinDraft: free browser Markdown editor with live preview"
+  />
   <meta
     name="twitter:description"
-    content="Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, and optional Drive or Gist. Everything runs securely in your browser."
+    content="Free Markdown editor that runs in your browser. Live preview, Mermaid, themes, share links, and optional Drive or Gist. No account; documents stay on your device."
   />
   <meta
     name="twitter:image"
     content="https://markdown.ericperret.org/og-image.png"
+  />
+  <meta
+    name="twitter:image:alt"
+    content="MushinDraft Markdown editor with live preview"
   />
   <meta name="theme-color" content="#0d1117" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -703,7 +724,7 @@
         <a
           class="btn svg-btn"
           id="report-bug-btn"
-          href="https://github.com/humaknlght/markdownweb/issues"
+          href="https://github.com/humaknlght/MushinDraft/issues"
           target="_blank"
           rel="noopener"
           title="Report a bug"
@@ -779,8 +800,20 @@
     </div>
   </header>
   <p class="site-intro">
-    Edit Markdown with a live HTML preview. Mermaid, themes, share links, and optional Drive or Gist — everything runs securely in your browser.
+    Free Markdown editor with a live HTML preview. Mermaid, themes, share links,
+    and optional Drive or Gist — everything runs in your browser, with no account.
+    <a href="./guide.html">Guide</a>
+    ·
+    <a href="./privacy.html">Privacy</a>
   </p>
+  <noscript>
+    <p class="site-intro">
+      MushinDraft needs JavaScript to edit Markdown.
+      Read the <a href="./guide.html">user guide</a>,
+      the <a href="./GUIDE.md">Markdown guide</a>,
+      or the <a href="./privacy.html">privacy policy</a>.
+    </p>
+  </noscript>
 
   <div class="workspace" id="workspace">
     <aside class="files-drawer" id="files-drawer" aria-label="Files" hidden>
@@ -1606,7 +1639,49 @@
   <div id="preview-loading-cursor" class="preview-loading-cursor" hidden aria-hidden="true"></div>
 
   <script type="module" src="app/app.js"></script>
-  <!-- Site name for Google Search results. -->
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"MushinDraft","url":"https://markdown.ericperret.org/"}</script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "name": "MushinDraft",
+          "url": "https://markdown.ericperret.org/",
+          "description": "Free, local-first Markdown editor with live preview that runs in the browser.",
+          "publisher": {
+            "@type": "Person",
+            "name": "Eric Perret",
+            "url": "https://www.ericperret.org/"
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "name": "MushinDraft",
+          "url": "https://markdown.ericperret.org/",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Any",
+          "browserRequirements": "Requires JavaScript",
+          "isAccessibleForFree": true,
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "description": "Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, optional Google Drive or GitHub Gist, and offline PWA install. Documents stay in the browser unless you choose to share or save them.",
+          "featureList": [
+            "Live Markdown preview",
+            "Mermaid diagrams",
+            "Share links",
+            "Optional Google Drive and GitHub Gist",
+            "Installable offline PWA"
+          ],
+          "softwareHelp": {
+            "@type": "CreativeWork",
+            "url": "https://markdown.ericperret.org/guide.html"
+          }
+        }
+      ]
+    }
+  </script>
 </body>
 </html>
