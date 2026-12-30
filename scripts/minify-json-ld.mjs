@@ -1,5 +1,5 @@
 /**
- * Compact JSON-LD script bodies. html-minifier-terser leaves
+ * Compact JSON-LD script bodies. html-minifier leaves
  * `application/ld+json` untouched because it is not executable JavaScript.
  * @param {string} html
  */

@@ -14,7 +14,7 @@ import { promisify } from "node:util";
 import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import { gzip as zopfliGzip } from "@gfx/zopfli";
 import * as esbuild from "esbuild";
-import { minify as minifyHtml } from "html-minifier-terser";
+import { minify as minifyHtml } from "html-minifier";
 import sharp from "sharp";
 import { applyCdnIntegrity, loadCdnIntegrity } from "./cdn-integrity.mjs";
 import {
@@ -468,8 +468,6 @@ async function buildHtml({
     minifyJS: true,
     removeComments: true,
     removeRedundantAttributes: true,
-    removeScriptTypeAttributes: false,
-    removeStyleLinkTypeAttributes: true,
     useShortDoctype: true,
   });
   const compacted = minifyJsonLdScripts(minified);
@@ -502,8 +500,6 @@ async function minifyStaticHtml(html) {
     minifyJS: true,
     removeComments: true,
     removeRedundantAttributes: true,
-    removeScriptTypeAttributes: false,
-    removeStyleLinkTypeAttributes: true,
     useShortDoctype: true,
   });
 }

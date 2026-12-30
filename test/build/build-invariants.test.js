@@ -175,7 +175,7 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       );
       const sw = await fs.readFile(path.join(dist, "sw.js"), "utf8");
       assert.match(sw, new RegExp(`\\./mermaid-sandbox/${sandboxName}`));
-      // html-minifier-terser minifyJS may drop the space after `:`.
+      // html-minifier minifyJS may drop the space after `:`.
       assert.match(mermaidSandboxHtml, /action:\s*["']boot["']/);
       assert.match(
         mermaidSandboxHtml,

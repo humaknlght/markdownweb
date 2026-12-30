@@ -2,7 +2,7 @@
  * Minify the `writeTrustedHtml(doc, \`…\`)` HTML shell in preview-frame.js for
  * production bundles. Dev still serves the readable source template.
  */
-import { minify as minifyHtml } from "html-minifier-terser";
+import { minify as minifyHtml } from "html-minifier";
 
 // Biome may format as writeTrustedHtml(\n  doc,\n  `…`,\n);
 const DOC_WRITE_RE = /writeTrustedHtml\(\s*doc,\s*`([\s\S]*?)`\s*,?\s*\);/;
@@ -21,8 +21,6 @@ const HTML_MINIFY_OPTIONS = {
   minifyJS: false,
   removeComments: true,
   removeRedundantAttributes: true,
-  removeScriptTypeAttributes: false,
-  removeStyleLinkTypeAttributes: true,
   useShortDoctype: true,
 };
 
