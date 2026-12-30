@@ -368,6 +368,22 @@ async function tryServeSkill(logicalPath, res) {
   return true;
 }
 
+const PUBLIC_DEV_FILES = new Set(["robots.txt", "sitemap.xml", "llms.txt"]);
+
+/** Serve public/ discovery files when `npm run dev` is rooted at src/. */
+async function tryServePublic(logicalPath, res) {
+  if (path.resolve(rootDir) !== path.resolve(repoRoot, "src")) return false;
+  const base = path.basename(logicalPath);
+  if (!PUBLIC_DEV_FILES.has(base)) return false;
+  if (path.dirname(logicalPath) !== path.resolve(rootDir)) return false;
+  const publicPath = path.join(repoRoot, "public", base);
+  if (!(await exists(publicPath))) return false;
+  const data = await fs.readFile(publicPath);
+  res.writeHead(200, headersFor(logicalPath, null));
+  res.end(data);
+  return true;
+}
+
 /** Serve repo-root GUIDE.md when the request mapped to GUIDE.md under rootDir. */
 async function tryServeGuide(logicalPath, res) {
   if (path.basename(logicalPath) !== "GUIDE.md") return false;
@@ -656,6 +672,7 @@ async function handleRequest(req, res) {
       if (err.code === "ENOENT" || err.code === "ENOTDIR") {
         // When serving src/, GUIDE.md and the Agent Skill live at the repo root.
         if (await tryServeGuide(logicalPath, res)) return;
+        if (await tryServePublic(logicalPath, res)) return;
         if (await tryServeSkill(logicalPath, res)) return;
         // Phonon runtime (same-origin under COEP) from node_modules in src/dev.
         if (await tryServePhononVendor(logicalPath, req, res)) return;

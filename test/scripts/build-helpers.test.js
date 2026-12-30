@@ -19,6 +19,7 @@ import {
   sha256Base64,
 } from "../../scripts/csp.mjs";
 import { inlineMermaidSandboxBootstrap } from "../../scripts/mermaid-sandbox.mjs";
+import { minifyJsonLdScripts } from "../../scripts/minify-json-ld.mjs";
 import { minifyPreviewFrameDocWrite } from "../../scripts/minify-preview-frame-html.mjs";
 import {
   buildDevServiceWorker,
@@ -52,6 +53,25 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
+
+describe("minify-json-ld.mjs", () => {
+  it("compacts JSON-LD bodies and leaves other scripts alone", () => {
+    const html = [
+      '<script type="module" src="app.js"></script>',
+      '<script type="application/ld+json">',
+      "{",
+      '  "name": "MushinDraft"',
+      "}",
+      "</script>",
+    ].join("\n");
+    const out = minifyJsonLdScripts(html);
+    assert.match(
+      out,
+      /<script type="application\/ld\+json">\{"name":"MushinDraft"\}<\/script>/,
+    );
+    assert.match(out, /<script type="module" src="app.js"><\/script>/);
+  });
+});
 
 describe("minify-preview-frame-html.mjs", () => {
   it("minifies the doc.write HTML shell and keeps interpolations", async () => {
@@ -343,6 +363,8 @@ describe("pwa.mjs", () => {
     assert.equal(isMutableShellPath("/manifest.webmanifest"), true);
     assert.equal(isMutableShellPath("/sw.js"), true);
     assert.equal(isMutableShellPath("/GUIDE.md"), true);
+    assert.equal(isMutableShellPath("/privacy.html"), true);
+    assert.equal(isMutableShellPath("/guide.html"), true);
     assert.equal(isMutableShellPath("/styles/styles.css"), true);
     assert.equal(isMutableShellPath("/styles/print.css"), true);
     assert.equal(isMutableShellPath("/styles/toolbar.css"), true);
@@ -750,6 +772,8 @@ describe("pwa.mjs", () => {
     );
     assert.ok(DEV_PRECACHE.includes("./styles/styles.css"));
     assert.ok(DEV_PRECACHE.includes("./styles/privacy.css"));
+    assert.ok(DEV_PRECACHE.includes("./guide.html"));
+    assert.ok(DEV_PRECACHE.includes("./privacy.html"));
     for (const url of CDN_PRECACHE) {
       assert.ok(DEV_PRECACHE.includes(url));
     }
@@ -783,6 +807,9 @@ describe("sync-guide.mjs", () => {
     const hashed = await copyGuideTo(tmp, { hash: true });
     assert.match(hashed.name, /^GUIDE\.[a-f0-9]{8}\.md$/);
     assert.equal(hashed.hash.length, 8);
+    const stable = await fs.readFile(path.join(tmp, "GUIDE.md"));
+    const hashedBytes = await fs.readFile(path.join(tmp, hashed.name));
+    assert.deepEqual(stable, hashedBytes);
   });
 });
 

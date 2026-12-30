@@ -28,6 +28,11 @@ html.site-intro-seen .site-intro {
   display: none;
 }
 
+.site-intro a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .brand-group {
   display: flex;
   align-items: center;

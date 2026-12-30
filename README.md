@@ -1,10 +1,12 @@
 # MushinDraft
 
-[![CI](https://github.com/humaknlght/markdownweb/actions/workflows/ci.yml/badge.svg)](https://github.com/humaknlght/markdownweb/actions/workflows/ci.yml)
+[![CI](https://github.com/humaknlght/MushinDraft/actions/workflows/ci.yml/badge.svg)](https://github.com/humaknlght/MushinDraft/actions/workflows/ci.yml)
 
 A fast, client-side Markdown editor. Paste upload, or open Markdown and see rendered HTML beside it. Everything runs in the browser — no server processing.
 
 **Try it:** [https://markdown.ericperret.org/](https://markdown.ericperret.org/)
+
+**Guide:** [https://markdown.ericperret.org/guide.html](https://markdown.ericperret.org/guide.html) · [GUIDE.md](GUIDE.md) · [llms.txt](https://markdown.ericperret.org/llms.txt)
 
 ![MushinDraft — split editor and live HTML preview with Mermaid and GitHub alerts](docs/screenshot.png)
 

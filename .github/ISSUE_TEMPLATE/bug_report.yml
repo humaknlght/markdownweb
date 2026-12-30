@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for a clear report. Security issues → use [private vulnerability reporting](https://github.com/humaknlght/markdownweb/security/advisories/new), not a public issue.
+        Thanks for a clear report. Security issues → use [private vulnerability reporting](https://github.com/humaknlght/MushinDraft/security/advisories/new), not a public issue.
   - type: input
     id: url
     attributes:

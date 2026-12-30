@@ -440,6 +440,8 @@ describe("static source invariants", () => {
     assert.match(robots, /Disallow:\s*\/drive-helper\//);
     assert.match(robots, /Disallow:\s*\/url-fetch-helper\//);
     assert.match(robots, /Disallow:\s*\/mermaid-sandbox\//);
+    assert.match(robots, /User-agent:\s*GPTBot/);
+    assert.match(robots, /User-agent:\s*ClaudeBot/);
     assert.match(
       robots,
       /Sitemap:\s*https:\/\/markdown\.ericperret\.org\/sitemap\.xml/,
@@ -451,10 +453,37 @@ describe("static source invariants", () => {
       "utf8",
     );
     assert.match(sitemap, /https:\/\/markdown\.ericperret\.org\//);
+    assert.match(sitemap, /https:\/\/markdown\.ericperret\.org\/guide\.html/);
+    assert.match(sitemap, /https:\/\/markdown\.ericperret\.org\/GUIDE\.md/);
     assert.match(sitemap, /https:\/\/markdown\.ericperret\.org\/privacy\.html/);
     assert.doesNotMatch(sitemap, /drive-helper/);
     assert.doesNotMatch(sitemap, /url-fetch-helper/);
     assert.doesNotMatch(sitemap, /dev\.ericperret\.org/);
+
+    const llms = await fs.readFile(path.join(root, "public/llms.txt"), "utf8");
+    assert.match(llms, /^# MushinDraft/m);
+    assert.match(llms, /https:\/\/markdown\.ericperret\.org\/guide\.html/);
+    assert.match(llms, /https:\/\/markdown\.ericperret\.org\/GUIDE\.md/);
+    assert.match(llms, /https:\/\/markdown\.ericperret\.org\/privacy\.html/);
+
+    const index = await fs.readFile(path.join(srcDir, "index.html"), "utf8");
+    assert.match(index, /rel="describedby"/);
+    assert.match(index, /href="\.\/guide\.html"/);
+    assert.match(index, /"@type": "WebApplication"/);
+    const jsonLdAt = index.lastIndexOf('type="application/ld+json"');
+    const appScriptAt = index.lastIndexOf('src="app/app.js"');
+    assert.ok(jsonLdAt > appScriptAt, "JSON-LD belongs at the end of <body>");
+    assert.ok(
+      jsonLdAt < index.lastIndexOf("</body>"),
+      "JSON-LD must stay inside <body>",
+    );
+
+    const guide = await fs.readFile(path.join(srcDir, "guide.html"), "utf8");
+    assert.match(
+      guide,
+      /rel="canonical" href="https:\/\/markdown\.ericperret\.org\/guide\.html"/,
+    );
+    assert.match(guide, /What is MushinDraft\?/);
   });
 
   it("htaccess has security and cache rules", async () => {

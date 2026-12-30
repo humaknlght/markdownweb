@@ -4,7 +4,7 @@
 set -euo pipefail
 
 OWNER="${OWNER:-humaknlght}"
-REPO="${REPO:-markdownweb}"
+REPO="${REPO:-MushinDraft}"
 FULL="$OWNER/$REPO"
 
 echo "==> About: description, homepage, topics"
@@ -71,7 +71,7 @@ Client-side Markdown editor with live HTML rendering.
 - PWA install / offline, local history, export and print
 - CI on every push and pull request
 
-See the [README](https://github.com/humaknlght/markdownweb#readme) for develop and deploy instructions.
+See the [README](https://github.com/humaknlght/MushinDraft#readme) for develop and deploy instructions.
 NOTES
 )" \
     --target main

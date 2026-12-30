@@ -4,8 +4,8 @@ Thanks for helping improve MushinDraft. This is a client-side app; keep changes 
 
 ## Before you start
 
-- Open an [issue](https://github.com/humaknlght/markdownweb/issues) for bugs or features when the change is non-trivial.
-- **Security:** do not file a public issue. Use [private vulnerability reporting](https://github.com/humaknlght/markdownweb/security/advisories/new). See [SECURITY.md](SECURITY.md).
+- Open an [issue](https://github.com/humaknlght/MushinDraft/issues) for bugs or features when the change is non-trivial.
+- **Security:** do not file a public issue. Use [private vulnerability reporting](https://github.com/humaknlght/MushinDraft/security/advisories/new). See [SECURITY.md](SECURITY.md).
 
 ## Develop
 

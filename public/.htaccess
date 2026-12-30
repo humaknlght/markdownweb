@@ -33,6 +33,8 @@ RewriteEngine On
   AddType audio/mpeg .mp3
   AddType application/wasm .wasm
   AddType application/manifest+json .webmanifest
+  AddType text/plain .txt
+  AddType application/xml .xml
   # Precompressed siblings keep the original MIME via ForceType below
   AddEncoding br .br
   AddEncoding gzip .gz
@@ -180,7 +182,7 @@ FileETag MTime Size
   <FilesMatch "\.webmanifest(\.(br|gz))?$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "^(robots\.txt|sitemap\.xml)$">
+  <FilesMatch "^(robots\.txt|sitemap\.xml|llms\.txt|GUIDE\.md)$">
     Header unset Expires
     Header set Cache-Control "no-cache"
   </FilesMatch>
