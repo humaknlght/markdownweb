@@ -399,6 +399,25 @@ describe("static source invariants", () => {
         "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/es/languages/javascript.min.js"
       ],
     );
+    assert.equal(
+      integrity[
+        "https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff2"
+      ]?.startsWith("sha384-"),
+      true,
+      "Excalifont woff2 must have an SRI hash",
+    );
+    assert.equal(
+      integrity[
+        "https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff"
+      ]?.startsWith("sha384-"),
+      true,
+      "Excalifont woff must have an SRI hash",
+    );
+    assert.equal(
+      Object.keys(integrity).some((url) => url.includes("phonon-tts@")),
+      false,
+      "Phonon is same-origin; CDN integrity must not list a stale phonon-tts URL",
+    );
   });
 
   it("injects the CDN integrity map into the import map", async () => {

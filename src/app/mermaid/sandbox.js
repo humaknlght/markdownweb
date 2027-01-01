@@ -1,4 +1,5 @@
 import { fetchEsmCdnGraph } from "../../lib/esm-cdn-graph.js";
+import { loadExcalifontBytes } from "../../lib/excalifont.js";
 import { configureDomPurifyTrustedTypes } from "../../lib/trusted-html.js";
 import {
   MERMAID_HAND_FONT,
@@ -407,6 +408,17 @@ export async function renderMermaidInSandbox(
   // Progress callbacks are not part of the key — joiners only get the final
   // results array (the first caller owns incremental adopt).
   const key = JSON.stringify(payload);
+  if (sketch) {
+    try {
+      const bytes = await loadExcalifontBytes();
+      payload.handFontBytes = bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      );
+    } catch {
+      /* sandbox falls back to the next family in MERMAID_HAND_FONT */
+    }
+  }
   const shared = inflightRenders.get(key);
   if (shared) return shared;
   const promise = postSandboxRender(win, payload, onProgress).finally(() => {

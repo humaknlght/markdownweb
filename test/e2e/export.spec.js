@@ -114,6 +114,13 @@ test.describe("hand-drawn diagram export", () => {
   test("hand-drawn labels keep their font, and export without it", async ({
     page,
   }) => {
+    // Preview and export share one SRI fetch, so block it before the look loads.
+    let blocked = 0;
+    const fontUrl = "**/Excalifont-Regular.woff2";
+    await page.route(fontUrl, (route) => {
+      blocked++;
+      return route.abort();
+    });
     await openFreshApp(page);
     await fillEditor(page, MARKDOWN);
     await openSettings(page);
@@ -121,16 +128,9 @@ test.describe("hand-drawn diagram export", () => {
     await closeSettings(page);
     await expect(previewLocator(page, ".mermaid > svg")).toBeVisible();
 
-    // The page's own @font-face is already loaded; only block the export's.
-    let blocked = 0;
-    const fontUrl = "**/Excalifont-Regular.woff2";
-    await page.route(fontUrl, (route) => {
-      if (route.request().resourceType() !== "fetch") return route.continue();
-      blocked++;
-      return route.abort();
-    });
     const fallback = firstPng(await exportAs(page, "docx"));
-    expect(blocked).toBe(1);
+    expect(blocked).toBeGreaterThan(0);
+    expect(fallback).not.toBeNull();
     expect(await countColors(page, fallback)).toBeGreaterThan(10);
 
     // Sketch strokes are seeded, so only the label font can differ.

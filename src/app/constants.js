@@ -81,7 +81,7 @@ export function buildPreviewFrameCsp(
     `style-src 'self' 'unsafe-inline'${withOrigin}`,
     `img-src 'self' data: blob:${withOrigin}`,
     `media-src 'self' data: blob:${withOrigin}`,
-    "font-src https://cdn.jsdelivr.net",
+    "font-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Generate Subresource Integrity hashes for every CDN module the app may load
- * (import-map entries, Mermaid nested chunks, on-demand highlight.js languages).
+ * Generate Subresource Integrity hashes for every CDN file the app may load
+ * (import-map entries, Mermaid nested chunks, on-demand highlight.js languages,
+ * and Excalifont files).
  *
  * Usage:
  *   node scripts/cdn-integrity.mjs
@@ -22,6 +23,12 @@ export const CDN_INTEGRITY_JSON = path.join(srcDir, "cdn-integrity.json");
 const HLJS_LANG_DIR =
   "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/es/languages/";
 const FETCH_CONCURRENCY = 8;
+
+/** Cross-origin font files the app loads (CSS cannot carry SRI). */
+export const CDN_FONT_URLS = [
+  "https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff2",
+  "https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff",
+];
 
 function sha384Integrity(buffer) {
   return `sha384-${createHash("sha384").update(buffer).digest("base64")}`;
@@ -145,7 +152,11 @@ export async function computeCdnIntegrity() {
 
   const langUrls = await listHljsLanguageUrls();
   const remaining = [
-    ...new Set([...CDN_PRECACHE, ...langUrls].filter((u) => !(u in integrity))),
+    ...new Set(
+      [...CDN_PRECACHE, ...langUrls, ...CDN_FONT_URLS].filter(
+        (u) => !(u in integrity),
+      ),
+    ),
   ];
 
   const fetched = await mapPool(remaining, FETCH_CONCURRENCY, fetchBuffer);

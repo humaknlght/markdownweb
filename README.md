@@ -108,13 +108,13 @@ This writes a minified, bundled site to `dist/`:
 - Precompresses HTML/CSS/JS with Zopfli (gzip) and brotli q=11; Apache (and `npm run preview`) serve brotli first, then gzip
 - Injects a SHA-256 CSP hash for the inline theme boot script (no `unsafe-inline` for scripts)
 
-When bumping a CDN dependency version (marked, DOMPurify, highlight.js, gemoji, yaml, or Mermaid), regenerate the committed SRI manifest:
+When bumping a CDN dependency version (marked, DOMPurify, highlight.js, gemoji, yaml, Mermaid, or Excalifont) or `phonon-tts`, regenerate the committed SRI manifests:
 
 ```bash
 npm run update:cdn-sri
 ```
 
-That rewrites `src/cdn-integrity.json`. `npm run build` / `npm run dev` inject the hashes into the import map; the app reads the allowlist from that map at runtime.
+That rewrites `src/cdn-integrity.json` and `src/app/speech/phonon-runtime-integrity.js`. `npm run build` / `npm run dev` inject the CDN hashes into the import map; the app reads the allowlist from that map at runtime. Phonon JS and WASM files are checked against the runtime map before the worker starts.
 
 Preview the build:
 

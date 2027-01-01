@@ -319,13 +319,21 @@ function makeHost(item) {
  * Render one diagram at a time and report each result via `onProgress` so the
  * parent can paint before the full batch finishes (avoids a multi-second
  * main-thread wait that looks like an unexplained gap in DevTools).
- * @param {{ items?: { source?: string, width?: number }[], config?: object, env?: object, sketch?: boolean, handFont?: string }} msg
+ * @param {{ items?: { source?: string, width?: number }[], config?: object, env?: object, sketch?: boolean, handFont?: string, handFontBytes?: ArrayBuffer }} msg
  * @param {(index: number, result: object) => void} [onProgress]
  */
 async function render(msg, onProgress) {
   const items = Array.isArray(msg.items) ? msg.items : [];
   applyEnvironment(/** @type {any} */ (msg.env));
-  if (msg.sketch && msg.handFont && document.fonts?.load) {
+  if (msg.sketch && msg.handFontBytes && document.fonts) {
+    try {
+      const face = new FontFace("Excalifont", msg.handFontBytes);
+      await face.load();
+      document.fonts.add(face);
+    } catch {
+      /* labels use the next family in the hand-drawn stack */
+    }
+  } else if (msg.sketch && msg.handFont && document.fonts?.load) {
     await document.fonts.load(`16px ${msg.handFont}`).catch(() => {});
   }
   const mermaid = await loadMermaid();
