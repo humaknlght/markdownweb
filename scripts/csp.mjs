@@ -61,7 +61,7 @@ export function buildContentSecurityPolicy(scriptSrc) {
     // No https: — Markdown preview must not phone home via remote images.
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
-    "font-src 'self' https://cdn.jsdelivr.net",
+    "font-src 'self'",
     // Drive REST + GitHub Gist API from the main app (tokens never in Markdown).
     // Hugging Face: optional Phonon 31M on-device TTS weights (first download only).
     // blob: = the Phonon worker reads model files the app has already verified.
@@ -119,7 +119,7 @@ export function buildMermaidSandboxContentSecurityPolicy(_hashes = []) {
     "script-src blob: 'unsafe-inline'",
     "style-src 'unsafe-inline'",
     "img-src data:",
-    "font-src https://cdn.jsdelivr.net",
+    "font-src 'none'",
     "sandbox allow-scripts",
   ].join("; ");
 }

@@ -54,7 +54,7 @@ Examples: `feat: add export`, `fix(drive): handle token refresh`, `docs: update 
 1. Branch from `main`.
 2. Keep the diff scoped to one concern.
 3. Ensure `npm run lint` and `npm run test:all` pass.
-4. If you add or bump a package used from `src/` (including CDN-only ones like Mermaid), add it to the import map when it is a bare specifier, list its URL in `CDN_PRECACHE` (`scripts/pwa.mjs`), run `npm run update:cdn-sri`, and commit `src/cdn-integrity.json`. Unit invariants reject bare imports that are missing from the import map.
+4. If you add or bump a package used from `src/` (including CDN-only ones like Mermaid), add it to the import map when it is a bare specifier, list its URL in `CDN_PRECACHE` (`scripts/pwa.mjs`), run `npm run update:cdn-sri`, and commit `src/cdn-integrity.json` and `src/app/speech/phonon-runtime-integrity.js`. Unit invariants reject bare imports that are missing from the import map.
 5. Open a PR against `main`. The **commitlint**, **lint**, and **test** status checks must pass before merge.
 
 ## Code notes

@@ -1,4 +1,5 @@
 import { patchElementDecls } from "../../lib/doc-style.js";
+import { registerExcalifont } from "../../lib/excalifont.js";
 import { MERMAID_HAND_FONT } from "../constants.js";
 import { hooks } from "../hooks.js";
 import { state } from "../state.js";
@@ -115,14 +116,20 @@ export function mermaidThemeVariablesFromCss() {
 
 /** Load Excalifont before measuring/sketching hand-drawn diagrams. */
 export function ensureExcalifontLoaded() {
-  if (typeof document === "undefined" || !document.fonts?.load) {
+  if (typeof document === "undefined" || !document.fonts) {
     return Promise.resolve();
   }
-  // Warm the face; failures (offline) fall back to the sans stack in MERMAID_HAND_FONT.
-  return document.fonts.load(`16px ${MERMAID_HAND_FONT}`).then(
-    () => undefined,
-    () => undefined,
-  );
+  // Failures (offline / SRI miss) fall back to the sans stack in MERMAID_HAND_FONT.
+  return registerExcalifont(document)
+    .then(async () => {
+      const previewDoc =
+        document.getElementById("preview-frame")?.contentDocument;
+      if (previewDoc) await registerExcalifont(previewDoc);
+    })
+    .then(
+      () => undefined,
+      () => undefined,
+    );
 }
 
 /**

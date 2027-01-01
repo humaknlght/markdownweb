@@ -311,8 +311,15 @@ describe("Mermaid theme contrast (WCAG 2.2 AA)", () => {
       mermaid,
       /patchElementDecls\(el,\s*\{\s*\[attr\]:\s*`\$\{value\} !important`\s*\}\)/,
     );
-    assert.match(css, /font-family:\s*"Excalifont"/);
-    assert.match(css, /excalifont@1\.0\.0/);
+    assert.match(css, /--mermaid-font:\s*"Excalifont"/);
+    assert.doesNotMatch(css, /excalifont@1\.0\.0/);
+    assert.doesNotMatch(css, /cdn\.jsdelivr\.net/);
+    const excalifont = await fs.readFile(
+      path.join(root, "src/lib/excalifont.js"),
+      "utf8",
+    );
+    assert.match(excalifont, /excalifont@1\.0\.0/);
+    assert.match(excalifont, /integrity:/);
     assert.match(css, /data-mermaid-look="handDrawn"/);
   });
 

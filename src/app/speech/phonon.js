@@ -1,7 +1,8 @@
 /**
  * Optional on-device TTS via Phonon 31M (gradium/phonon-31m-en on Hugging Face).
- * Runtime is same-origin under ./vendor/phonon-tts (COEP blocks CDN module workers).
- * Model weights download once from Hugging Face and stay in Cache API.
+ * Runtime is same-origin under ./vendor/phonon-tts (COEP blocks CDN module workers)
+ * and every JS/WASM file is hash-checked before load. Model weights download
+ * once from Hugging Face and stay in Cache API.
  */
 
 import {
@@ -21,6 +22,7 @@ import { phononDownloadModal, state } from "../state.js";
 import { phononWorkerBootstrapSource } from "./phonon-bootstrap.js";
 import { phononHost } from "./phonon-host.js";
 import { PHONON_MODEL_FILES } from "./phonon-model.js";
+import { verifyPhononRuntime } from "./phonon-runtime.js";
 import {
   isPhononVoice,
   PHONON_VOICE,
@@ -182,26 +184,32 @@ export async function ensurePhononLoaded() {
 
   phononLoadPromise = (async () => {
     phononHost.showToast("Loading Phonon…");
-    const { PhononTTS } = await import("phonon-tts");
-    let lastToast = 0;
-    const model = await verifiedPhononModel((progress) => {
-      const now = Date.now();
-      if (now - lastToast < 400 && !progress.cached) return;
-      lastToast = now;
-      phononHost.showToast(formatDownloadProgress(progress));
-    });
+    const runtime = await verifyPhononRuntime(phononVendorUrl);
     let tts;
     try {
-      tts = await PhononTTS.load({
-        lang: "en",
-        quant: "q8",
-        device: "auto",
-        model: model.spec,
-        cache: false,
-        workerUrl: /** @type {string} */ (phononWorkerBootstrapUrl()),
+      const { PhononTTS } = await import("phonon-tts");
+      let lastToast = 0;
+      const model = await verifiedPhononModel((progress) => {
+        const now = Date.now();
+        if (now - lastToast < 400 && !progress.cached) return;
+        lastToast = now;
+        phononHost.showToast(formatDownloadProgress(progress));
       });
+      try {
+        tts = await PhononTTS.load({
+          lang: "en",
+          quant: "q8",
+          device: "auto",
+          model: model.spec,
+          cache: false,
+          workerUrl: /** @type {string} */ (phononWorkerBootstrapUrl()),
+          ...runtime.wasmUrls,
+        });
+      } finally {
+        model.revoke();
+      }
     } finally {
-      model.revoke();
+      runtime.revoke();
     }
     phononInstance = tts;
     phononHost.showToast("Phonon voice ready");

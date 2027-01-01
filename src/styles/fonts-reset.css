@@ -1,16 +1,5 @@
-/* Excalidraw’s hand-drawn face — used when Diagrams → Hand-drawn is selected.
-   Font files stay on jsDelivr (font-src); CSS is local (style-src 'self'). */
-@font-face {
-  font-family: "Excalifont";
-  src:
-    url("https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff2")
-    format("woff2"),
-    url("https://cdn.jsdelivr.net/npm/excalifont@1.0.0/fonts/Excalifont-Regular.woff")
-    format("woff");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
+/* Excalidraw’s hand-drawn face is registered from JS after an SRI fetch
+   (`src/lib/excalifont.js`). */
 
 *,
 *::before,

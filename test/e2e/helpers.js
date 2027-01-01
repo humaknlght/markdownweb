@@ -185,6 +185,17 @@ export class PhononTTS {
     // What the app hands the library must be readable under the page's CSP.
     const weights = await (await fetch(options.model.weights.q8)).text();
     window.__MD_E2E_PHONON__.loadedWeights = weights;
+    window.__MD_E2E_PHONON__.wasmUrls = {
+      wasmUrl: options.wasmUrl,
+      simdWasmUrl: options.simdWasmUrl,
+      threadsWasmUrl: options.threadsWasmUrl,
+      threadsSimdWasmUrl: options.threadsSimdWasmUrl,
+    };
+    for (const url of Object.values(window.__MD_E2E_PHONON__.wasmUrls)) {
+      if (typeof url !== "string" || !url.startsWith("blob:")) {
+        throw new Error("Phonon WASM must be passed as a verified blob: URL");
+      }
+    }
     return new PhononTTS();
   }
 
@@ -262,6 +273,21 @@ export async function installPhononSpeechFixture(page) {
       body: PHONON_HIGHLIGHT_FIXTURE_MODULE,
     });
   });
+  const { PHONON_RUNTIME_INTEGRITY } = await import(
+    "../../src/app/speech/phonon-runtime-integrity.js"
+  );
+  const integrity = {
+    ...PHONON_RUNTIME_INTEGRITY,
+    "index.js": `sha384-${createHash("sha384")
+      .update(PHONON_HIGHLIGHT_FIXTURE_MODULE)
+      .digest("base64")}`,
+  };
+  await page.route("**/app/speech/phonon-runtime-integrity.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript; charset=utf-8",
+      body: `export const PHONON_RUNTIME_INTEGRITY = Object.freeze(${JSON.stringify(integrity)});`,
+    }),
+  );
 }
 
 const PHONON_STUB_BASE = "https://huggingface.co/e2e-stub/";
