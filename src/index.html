@@ -1644,36 +1644,56 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Person",
+          "@id": "https://www.ericperret.org/#person",
+          "name": "Eric Perret",
+          "url": "https://www.ericperret.org/",
+          "jobTitle": "Software Architect"
+        },
+        {
           "@type": "WebSite",
+          "@id": "https://markdown.ericperret.org/#website",
           "name": "MushinDraft",
           "url": "https://markdown.ericperret.org/",
           "description": "Free, local-first Markdown editor with live preview that runs in the browser.",
           "publisher": {
-            "@type": "Person",
-            "name": "Eric Perret",
-            "url": "https://www.ericperret.org/"
+            "@id": "https://www.ericperret.org/#person"
           }
         },
         {
           "@type": "WebApplication",
+          "@id": "https://markdown.ericperret.org/#app",
           "name": "MushinDraft",
           "url": "https://markdown.ericperret.org/",
           "applicationCategory": "BusinessApplication",
           "operatingSystem": "Any",
           "browserRequirements": "Requires JavaScript",
           "isAccessibleForFree": true,
+          "author": {
+            "@id": "https://www.ericperret.org/#person"
+          },
+          "publisher": {
+            "@id": "https://www.ericperret.org/#person"
+          },
+          "isPartOf": {
+            "@id": "https://markdown.ericperret.org/#website"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
             "priceCurrency": "USD"
           },
-          "description": "Edit Markdown with a live HTML preview. Mermaid diagrams, themes, share links, optional Google Drive or GitHub Gist, and offline PWA install. Documents stay in the browser unless you choose to share or save them.",
+          "description": "Free, local-first browser Markdown editor with live HTML preview, Mermaid diagrams, presentation slides, on-device AI proofreading, offline voice read-aloud, URL-encoded share links, and optional Google Drive or GitHub Gist sync.",
           "featureList": [
-            "Live Markdown preview",
-            "Mermaid diagrams",
-            "Share links",
-            "Optional Google Drive and GitHub Gist",
-            "Installable offline PWA"
+            "Live Markdown preview with custom themes",
+            "Mermaid diagrams (classic and hand-drawn)",
+            "On-device Chrome AI writing, rewriting, and proofreading",
+            "Offline Phonon neural text-to-speech read-aloud",
+            "Serverless URL-encoded share links",
+            "Export to HTML, PDF, DOCX, RTF, and Markdown",
+            "Presentation and Slides views",
+            "Local File System Access, Google Drive, and GitHub Gist integration",
+            "Installable offline Progressive Web App (PWA)"
           ],
           "softwareHelp": {
             "@type": "CreativeWork",

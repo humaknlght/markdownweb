@@ -82,14 +82,23 @@ describe("production build invariants", { timeout: 180_000 }, () => {
       );
       const structured = JSON.parse(siteName[1]);
       assert.equal(structured["@context"], "https://schema.org");
+      const ids = structured["@graph"].map((node) => node["@id"]);
+      assert.equal(
+        new Set(ids).size,
+        ids.length,
+        "JSON-LD @id values must be unique",
+      );
       const website = structured["@graph"].find(
         (node) => node["@type"] === "WebSite",
       );
       assert.equal(website.name, "MushinDraft");
       assert.equal(website.url, "https://markdown.ericperret.org/");
-      assert.ok(
-        structured["@graph"].some((node) => node["@type"] === "WebApplication"),
+      assert.equal(website["@id"], "https://markdown.ericperret.org/#website");
+      const app = structured["@graph"].find(
+        (node) => node["@type"] === "WebApplication",
       );
+      assert.equal(app["@id"], "https://markdown.ericperret.org/#app");
+      assert.equal(app.isPartOf["@id"], website["@id"]);
       assert.match(html, /href="styles\.[a-f0-9]{8}\.css"/);
       assert.match(html, /href="print\.[a-f0-9]{8}\.css"[^>]*media="print"/);
 
