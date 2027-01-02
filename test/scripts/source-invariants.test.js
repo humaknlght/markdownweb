@@ -488,7 +488,32 @@ describe("static source invariants", () => {
     const index = await fs.readFile(path.join(srcDir, "index.html"), "utf8");
     assert.match(index, /rel="describedby"/);
     assert.match(index, /href="\.\/guide\.html"/);
-    assert.match(index, /"@type": "WebApplication"/);
+    const jsonLdMatch = index.match(
+      /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+    );
+    assert.ok(jsonLdMatch, "missing JSON-LD structured data");
+    const structured = JSON.parse(jsonLdMatch[1]);
+    assert.equal(structured["@context"], "https://schema.org");
+    const graph = structured["@graph"];
+    const ids = graph.map((node) => node["@id"]);
+    assert.equal(
+      new Set(ids).size,
+      ids.length,
+      "JSON-LD @id values must be unique",
+    );
+    const person = graph.find((node) => node["@type"] === "Person");
+    const website = graph.find((node) => node["@type"] === "WebSite");
+    const app = graph.find((node) => node["@type"] === "WebApplication");
+    assert.equal(person["@id"], "https://www.ericperret.org/#person");
+    assert.equal(person.url, "https://www.ericperret.org/");
+    assert.equal(website["@id"], "https://markdown.ericperret.org/#website");
+    assert.equal(website.name, "MushinDraft");
+    assert.equal(website.url, "https://markdown.ericperret.org/");
+    assert.equal(website.publisher["@id"], person["@id"]);
+    assert.equal(app["@id"], "https://markdown.ericperret.org/#app");
+    assert.equal(app.url, "https://markdown.ericperret.org/");
+    assert.equal(app.author["@id"], person["@id"]);
+    assert.equal(app.isPartOf["@id"], website["@id"]);
     const jsonLdAt = index.lastIndexOf('type="application/ld+json"');
     const appScriptAt = index.lastIndexOf('src="app/app.js"');
     assert.ok(jsonLdAt > appScriptAt, "JSON-LD belongs at the end of <body>");
